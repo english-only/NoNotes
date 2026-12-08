@@ -259,7 +259,7 @@ export function CourseWorkspace({ courseId }: { courseId: string }) {
                   Courses
                 </Link>
               </li>
-              <li aria-hidden="true" className="text-muted-foreground/50">
+              <li aria-hidden="true" className="text-muted-foreground">
                 /
               </li>
               <li aria-current="page" className="truncate text-foreground">
@@ -267,10 +267,7 @@ export function CourseWorkspace({ courseId }: { courseId: string }) {
               </li>
             </ol>
           </nav>
-          <p className="mb-3 text-xs font-medium tracking-[0.18em] text-primary uppercase">
-            Course workspace
-          </p>
-          <h1 className="font-heading text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
+          <h1 className="font-heading text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl">
             {course.title}
           </h1>
           {course.description && (

@@ -40,7 +40,7 @@ function ScoreBar({ label, score }: { label: string; score: number }) {
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted/50">
         <div
           className={cn(
-            "h-full rounded-full transition-all duration-300",
+            "h-full rounded-full transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-300",
             pct >= 70
               ? "bg-success"
               : pct >= 40
@@ -50,7 +50,7 @@ function ScoreBar({ label, score }: { label: string; score: number }) {
           style={{ width: `${pct}%` }}
         />
       </div>
-      <p className="w-10 text-right text-sm tabular-nums text-muted-foreground/70">
+      <p className="w-10 text-right text-sm tabular-nums text-muted-foreground">
         {pct}%
       </p>
     </div>
@@ -119,7 +119,7 @@ export function FeynmanEvaluation() {
   const handleSubmit = useCallback(async () => {
     if (!canSubmit) return;
 
-    if (!isProviderConfigured()) {
+    if (!(await isProviderConfigured())) {
       setApiKeyMissing(true);
       return;
     }
@@ -232,15 +232,11 @@ export function FeynmanEvaluation() {
             <ArrowLeft aria-hidden="true" className="size-4" />
             Dashboard
           </Link>
-          <p className="mb-3 text-xs font-medium tracking-[0.18em] text-primary uppercase">
-            Feynman technique
-          </p>
-          <h1 className="font-heading text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
-            Explain it simply.
+          <h1 className="font-heading text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl">
+            Explain
           </h1>
-          <p className="mt-4 max-w-xl text-base leading-7 text-muted-foreground">
-            Choose a concept, explain it in your own words, and get structured
-            feedback grounded in your source material.
+          <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+            Explain a concept in your own words and get grounded feedback.
           </p>
         </div>
       </section>
@@ -334,7 +330,7 @@ export function FeynmanEvaluation() {
 
           {apiKeyMissing && (
             <div
-              className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-300"
+              className="rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning"
               role="alert"
             >
               Please connect an AI provider ({getActiveProviderLabel()}) in{" "}
@@ -356,7 +352,7 @@ export function FeynmanEvaluation() {
 
           {sourceTruncated && (
             <div
-              className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-300"
+              className="rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning"
               role="status"
             >
               Source truncated for generation — only the beginning of the
@@ -390,7 +386,7 @@ export function FeynmanEvaluation() {
         <div className="flex flex-col gap-6">
           {sourceTruncated && (
             <div
-              className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-300"
+              className="rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning"
               role="status"
             >
               Source truncated for generation — the evaluation was grounded in
@@ -402,7 +398,7 @@ export function FeynmanEvaluation() {
               <CardTitle className="flex items-center gap-2">
                 <CheckCircle2
                   aria-hidden="true"
-                  className="size-5 text-emerald-400"
+                  className="size-5 text-success"
                 />
                 Evaluation complete
               </CardTitle>
@@ -410,7 +406,7 @@ export function FeynmanEvaluation() {
             <CardContent className="flex flex-col gap-5">
               {/* Scores */}
               <div className="flex flex-col gap-3">
-                <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
+                <p className="text-xs font-medium tracking-caps text-muted-foreground uppercase">
                   Scores
                 </p>
                 <ScoreBar label="Correctness" score={feedback.correctness} />
@@ -425,7 +421,7 @@ export function FeynmanEvaluation() {
 
               {/* Summary */}
               <div>
-                <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
+                <p className="text-xs font-medium tracking-caps text-muted-foreground uppercase">
                   Summary
                 </p>
                 <p className="mt-2 text-base leading-relaxed text-foreground/90">
@@ -436,7 +432,7 @@ export function FeynmanEvaluation() {
               {/* Misconceptions */}
               {feedback.misconceptions.length > 0 && (
                 <div>
-                  <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
+                  <p className="text-xs font-medium tracking-caps text-muted-foreground uppercase">
                     Misconceptions
                   </p>
                   <ul className="mt-2 flex flex-col gap-1">
@@ -445,7 +441,7 @@ export function FeynmanEvaluation() {
                         className="flex items-start gap-2 text-sm text-foreground/80"
                         key={i}
                       >
-                        <span className="mt-1 size-1.5 shrink-0 rounded-full bg-amber-400" />
+                        <span className="mt-1 size-1.5 shrink-0 rounded-full bg-warning" />
                         {m}
                       </li>
                     ))}
@@ -456,7 +452,7 @@ export function FeynmanEvaluation() {
               {/* Missing concepts */}
               {feedback.missingConcepts.length > 0 && (
                 <div>
-                  <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
+                  <p className="text-xs font-medium tracking-caps text-muted-foreground uppercase">
                     Missing concepts
                   </p>
                   <ul className="mt-2 flex flex-col gap-1">
@@ -465,7 +461,7 @@ export function FeynmanEvaluation() {
                         className="flex items-start gap-2 text-sm text-foreground/80"
                         key={i}
                       >
-                        <span className="mt-1 size-1.5 shrink-0 rounded-full bg-cyan-400" />
+                        <span className="mt-1 size-1.5 shrink-0 rounded-full bg-info" />
                         {m}
                       </li>
                     ))}
@@ -476,7 +472,7 @@ export function FeynmanEvaluation() {
               {/* Corrections */}
               {feedback.corrections.length > 0 && (
                 <div>
-                  <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
+                  <p className="text-xs font-medium tracking-caps text-muted-foreground uppercase">
                     Corrections
                   </p>
                   <ul className="mt-2 flex flex-col gap-1">
@@ -485,7 +481,7 @@ export function FeynmanEvaluation() {
                         className="flex items-start gap-2 text-sm text-foreground/80"
                         key={i}
                       >
-                        <span className="mt-1 size-1.5 shrink-0 rounded-full bg-violet-400" />
+                        <span className="mt-1 size-1.5 shrink-0 rounded-full bg-destructive" />
                         {c}
                       </li>
                     ))}
@@ -499,7 +495,7 @@ export function FeynmanEvaluation() {
               <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-card/60 p-4">
                 <Lightbulb
                   aria-hidden="true"
-                  className="mt-0.5 size-5 shrink-0 text-amber-300"
+                  className="mt-0.5 size-5 shrink-0 text-warning"
                 />
                 <div>
                   <p className="text-sm font-medium text-foreground">
@@ -571,7 +567,7 @@ export function FeynmanEvaluation() {
       {/* History */}
       {history.length > 0 && (
         <section>
-          <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
+          <p className="text-xs font-medium tracking-caps text-muted-foreground uppercase">
             Recent attempts
           </p>
           <div className="mt-4 flex flex-col gap-3">
@@ -590,7 +586,7 @@ export function FeynmanEvaluation() {
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-2 text-xs tabular-nums text-muted-foreground">
-                    <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">
+                    <span className="rounded bg-success/15 px-1.5 py-0.5 text-success">
                       {Math.round(attempt.feedback.correctness * 100)}%
                     </span>
                     <span>

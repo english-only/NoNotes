@@ -15,11 +15,6 @@ export function ProductPreview() {
       className="relative mx-auto w-full max-w-4xl"
       data-product-preview
     >
-      {/* Ambient glow (landing only) — contained to prevent overflow */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
-        <div className="absolute -inset-x-8 -top-10 -bottom-10 rounded-full bg-primary/10 blur-3xl" />
-      </div>
-
       {/* Window / app frame */}
       <div className="relative overflow-hidden rounded-2xl border border-border/60 bg-card shadow-2xl">
         {/* Fake window chrome */}
@@ -27,7 +22,7 @@ export function ProductPreview() {
           <span className="size-2.5 rounded-full bg-muted-foreground/30" />
           <span className="size-2.5 rounded-full bg-muted-foreground/30" />
           <span className="size-2.5 rounded-full bg-muted-foreground/30" />
-          <span className="ml-3 text-xs font-mono text-muted-foreground/70">
+          <span className="ml-3 text-xs font-mono text-muted-foreground">
             nonotes · Study
           </span>
         </div>
@@ -45,7 +40,7 @@ export function ProductPreview() {
               { icon: LayoutDashboard, label: "Dashboard" },
               { icon: Layers, label: "Courses" },
               { icon: BookOpen, label: "Study", active: true },
-              { icon: Brain, label: "Feynman" },
+              { icon: Brain, label: "Explain" },
             ].map(({ icon: Icon, label, active }) => (
               <div
                 className={cn(
@@ -75,7 +70,7 @@ export function ProductPreview() {
 
             {/* Flashcard */}
             <div className="rounded-xl border border-border/60 bg-card/80 p-4 sm:p-6">
-              <span className="text-[10px] font-medium tracking-[0.16em] text-primary uppercase">
+              <span className="text-2xs font-medium tracking-caps text-primary uppercase">
                 Biology · Photosynthesis
               </span>
               <p className="mt-3 font-heading text-sm font-medium sm:text-base">

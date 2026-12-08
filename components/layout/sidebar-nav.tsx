@@ -5,8 +5,9 @@ import { usePathname } from "next/navigation";
 
 import {
   isNavigationItemActive,
-  navigationItems,
+  primaryNavigationItems,
   secondaryNavigationItems,
+  utilityNavigationItems,
 } from "@/components/layout/navigation";
 import { cn } from "@/lib/utils";
 
@@ -26,10 +27,10 @@ function SidebarLink({
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group relative flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm transition-all duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "group relative flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         active
           ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-          : "text-sidebar-foreground/60 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground/90",
+          : "text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
       )}
     >
       {/* Active indicator bar */}
@@ -53,11 +54,26 @@ export function SidebarNav() {
 
   return (
     <nav aria-label="Main navigation" className="flex flex-1 flex-col gap-1">
+      {/* PRD §7.2: Study first — the core loop is primary, everything
+          else is visually subordinate. */}
       <div className="space-y-0.5">
-        <p className="px-3 pb-2 text-[0.68rem] font-medium tracking-[0.16em] text-muted-foreground/60 uppercase">
+        <p className="px-3 pb-2 text-micro font-medium tracking-caps text-muted-foreground uppercase">
+          Study
+        </p>
+        {primaryNavigationItems.map((item) => (
+          <SidebarLink
+            key={item.href}
+            {...item}
+            active={isNavigationItemActive(pathname, item.href)}
+          />
+        ))}
+      </div>
+
+      <div className="mt-6 space-y-0.5">
+        <p className="px-3 pb-2 text-micro font-medium tracking-caps text-muted-foreground uppercase">
           Workspace
         </p>
-        {navigationItems.map((item) => (
+        {secondaryNavigationItems.map((item) => (
           <SidebarLink
             key={item.href}
             {...item}
@@ -67,10 +83,10 @@ export function SidebarNav() {
       </div>
 
       <div className="mt-auto space-y-0.5 pt-8">
-        <p className="px-3 pb-2 text-[0.68rem] font-medium tracking-[0.16em] text-muted-foreground/60 uppercase">
+        <p className="px-3 pb-2 text-micro font-medium tracking-caps text-muted-foreground uppercase">
           System
         </p>
-        {secondaryNavigationItems.map((item) => (
+        {utilityNavigationItems.map((item) => (
           <SidebarLink
             key={item.href}
             {...item}

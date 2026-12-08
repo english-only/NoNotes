@@ -12,7 +12,7 @@ const routeLabels: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/courses": "Courses",
   "/study": "Study",
-  "/feynman": "Feynman",
+  "/feynman": "Explain",
   "/analytics": "Analytics",
   "/settings": "Settings",
 };
@@ -42,14 +42,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       <DesktopSidebar />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Header */}
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-border/60 bg-background/80 px-4 backdrop-blur-sm supports-[backdrop-filter]:bg-background/60 sm:px-6 lg:px-8">
+        {/* Header — sticky veiled glass: content scrolls beneath it, so the
+            blur is earned by real layering (PRD §7.2 material shell) rather
+            than decorative. glass-veiled-edge keeps only the bottom seam. */}
+        <header className="glass-veiled glass-veiled-edge sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2.5">
             <MobileNavigation />
             <Separator className="hidden h-4 sm:block" orientation="vertical" />
             {/* Page title — only shown as breadcrumb-style on non-nested routes */}
             <p className="text-sm">
-              <span className="hidden text-muted-foreground/50 sm:inline">Workspace / </span>
+              <span className="hidden text-muted-foreground sm:inline">Workspace / </span>
               <span className="font-medium text-foreground">{pageTitle}</span>
             </p>
           </div>

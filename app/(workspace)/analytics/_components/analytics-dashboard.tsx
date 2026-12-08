@@ -142,15 +142,11 @@ export function AnalyticsDashboard() {
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
       <section className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
         <div className="max-w-2xl">
-          <p className="mb-3 text-xs font-medium tracking-[0.18em] text-primary uppercase">
-            Useful signals
-          </p>
-          <h1 className="font-heading text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
-            Progress, without the noise.
+          <h1 className="font-heading text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl">
+            Analytics
           </h1>
-          <p className="mt-4 max-w-xl text-base leading-7 text-muted-foreground">
-            Real metrics from your review history. See what&apos;s working and
-            where to focus next.
+          <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+            Real metrics from your review history.
           </p>
         </div>
       </section>
@@ -183,14 +179,14 @@ export function AnalyticsDashboard() {
       <section className="grid gap-4 lg:grid-cols-2">
         {/* Rating distribution */}
         <div className="rounded-xl border border-border/60 bg-card/40 p-6 transition-colors hover:bg-card/60">
-          <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground/60 uppercase">
+          <p className="text-xs font-medium tracking-caps text-muted-foreground uppercase">
             Rating distribution
           </p>
           <div className="mt-6 flex flex-col gap-3">
             {[
               { label: "Again", value: data?.ratingDistribution.again ?? 0, color: "bg-destructive" },
-              { label: "Hard", value: data?.ratingDistribution.hard ?? 0, color: "bg-amber-500" },
-              { label: "Good", value: data?.ratingDistribution.good ?? 0, color: "bg-emerald-500" },
+              { label: "Hard", value: data?.ratingDistribution.hard ?? 0, color: "bg-warning" },
+              { label: "Good", value: data?.ratingDistribution.good ?? 0, color: "bg-success" },
               { label: "Easy", value: data?.ratingDistribution.easy ?? 0, color: "bg-cyan-500" },
             ].map((item) => {
               const total = data
@@ -205,7 +201,7 @@ export function AnalyticsDashboard() {
                   <p className="w-12 text-sm text-muted-foreground">{item.label}</p>
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                     <div
-                      className={cn("h-full rounded-full transition-all", item.color)}
+                      className={cn("h-full rounded-full transition-[color,background-color,border-color,box-shadow,transform,opacity]", item.color)}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -220,7 +216,7 @@ export function AnalyticsDashboard() {
 
         {/* Study summary */}
         <div className="rounded-xl border border-border/60 bg-card/40 p-6 transition-colors hover:bg-card/60">
-          <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground/60 uppercase">
+          <p className="text-xs font-medium tracking-caps text-muted-foreground uppercase">
             Study summary
           </p>
           <div className="mt-6 flex flex-col gap-4">
@@ -249,7 +245,7 @@ export function AnalyticsDashboard() {
       {/* Weak decks / Needs attention */}
       {data && data.weakDecks.length > 0 && (
         <section>
-          <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
+          <p className="text-xs font-medium tracking-caps text-muted-foreground uppercase">
             Needs attention
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -261,7 +257,7 @@ export function AnalyticsDashboard() {
                 <div className="flex items-center gap-2">
                   <AlertTriangle
                     aria-hidden="true"
-                    className="size-4 text-amber-400"
+                    className="size-4 text-warning"
                   />
                   <p className="text-sm font-medium truncate">{deck.deckTitle}</p>
                 </div>

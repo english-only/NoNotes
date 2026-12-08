@@ -7,8 +7,9 @@ import { Menu, NotebookPen } from "lucide-react";
 
 import {
   isNavigationItemActive,
-  navigationItems,
+  primaryNavigationItems,
   secondaryNavigationItems,
+  utilityNavigationItems,
 } from "@/components/layout/navigation";
 import {
   Sheet,
@@ -62,20 +63,21 @@ export function MobileNavigation() {
 
         {/* Navigation links */}
         <nav aria-label="Mobile navigation" className="flex flex-col gap-0.5 p-4">
-          <p className="px-3 pb-2 text-[0.68rem] font-medium tracking-[0.16em] text-muted-foreground/60 uppercase">
-            Workspace
+          {/* PRD §7.2: Study leads; core loop first. */}
+          <p className="px-3 pb-2 text-micro font-medium tracking-caps text-muted-foreground uppercase">
+            Study
           </p>
-          {navigationItems.map((item) => {
+          {primaryNavigationItems.map((item) => {
             const Icon = item.icon;
             const active = isNavigationItemActive(pathname, item.href);
             return (
               <Link
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "group relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-all duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  "group relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                   active
                     ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                    : "text-sidebar-foreground/65 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+                    : "text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
                 )}
                 href={item.href}
                 key={item.href}
@@ -84,15 +86,15 @@ export function MobileNavigation() {
                 {active && (
                   <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-primary" />
                 )}
-                <Icon aria-hidden="true" className={cn("size-4 transition-colors", active ? "text-primary" : "text-current/50")} />
+                <Icon aria-hidden="true" className={cn("size-4 transition-colors", active ? "text-primary" : "text-sidebar-foreground")} />
                 <span>{item.label}</span>
               </Link>
             );
           })}
 
           <div className="my-3 h-px bg-sidebar-border/50" />
-          <p className="px-3 pb-2 text-[0.68rem] font-medium tracking-[0.16em] text-muted-foreground/60 uppercase">
-            System
+          <p className="px-3 pb-2 text-micro font-medium tracking-caps text-muted-foreground uppercase">
+            Workspace
           </p>
           {secondaryNavigationItems.map((item) => {
             const Icon = item.icon;
@@ -101,10 +103,10 @@ export function MobileNavigation() {
               <Link
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "group relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-all duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  "group relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                   active
                     ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                    : "text-sidebar-foreground/65 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+                    : "text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
                 )}
                 href={item.href}
                 key={item.href}
@@ -113,7 +115,36 @@ export function MobileNavigation() {
                 {active && (
                   <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-primary" />
                 )}
-                <Icon aria-hidden="true" className={cn("size-4 transition-colors", active ? "text-primary" : "text-current/50")} />
+                <Icon aria-hidden="true" className={cn("size-4 transition-colors", active ? "text-primary" : "text-sidebar-foreground")} />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+
+          <div className="my-3 h-px bg-sidebar-border/50" />
+          <p className="px-3 pb-2 text-micro font-medium tracking-caps text-muted-foreground uppercase">
+            System
+          </p>
+          {utilityNavigationItems.map((item) => {
+            const Icon = item.icon;
+            const active = isNavigationItemActive(pathname, item.href);
+            return (
+              <Link
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "group relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  active
+                    ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                    : "text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+                )}
+                href={item.href}
+                key={item.href}
+                onClick={() => setOpen(false)}
+              >
+                {active && (
+                  <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-primary" />
+                )}
+                <Icon aria-hidden="true" className={cn("size-4 transition-colors", active ? "text-primary" : "text-sidebar-foreground")} />
                 <span>{item.label}</span>
               </Link>
             );

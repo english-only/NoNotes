@@ -5,7 +5,10 @@ import { SidebarNav } from "@/components/layout/sidebar-nav";
 
 export function DesktopSidebar() {
   return (
-    <aside className="hidden w-64 shrink-0 border-r border-sidebar-border bg-sidebar lg:flex lg:flex-col">
+    // Sticky + viewport height: the sidebar (and with it the escape hatch to
+    // every destination) stays reachable on tall pages — nonotes rule 19
+    // ("deep pages keep navigation reachable") — without a JS scroll handler.
+    <aside className="hidden w-64 shrink-0 border-r border-sidebar-border bg-sidebar lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:self-start">
       <div className="flex h-full flex-col px-4 py-5">
         {/* Logo area */}
         <div className="flex items-center gap-3 px-2">
@@ -16,7 +19,7 @@ export function DesktopSidebar() {
             <p className="font-heading text-sm font-semibold tracking-tight text-sidebar-foreground">
               NoNotes
             </p>
-            <p className="text-xs text-muted-foreground/70">
+            <p className="text-xs text-muted-foreground">
               Recall, not reread.
             </p>
           </div>
@@ -30,10 +33,10 @@ export function DesktopSidebar() {
         {/* Footer badge */}
         <div className="mt-auto rounded-xl border border-sidebar-border/60 bg-background/20 p-3 transition-colors hover:bg-background/30">
           <div className="flex items-center gap-2 text-xs font-medium text-sidebar-foreground/80">
-            <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px] shadow-emerald-400/60" />
+            <span className="size-1.5 rounded-full bg-success" />
             Local-first workspace
           </div>
-          <p className="mt-1.5 text-[0.68rem] leading-relaxed text-muted-foreground/60">
+          <p className="mt-1.5 text-micro leading-relaxed text-muted-foreground">
             Your study data stays on this device.
           </p>
         </div>

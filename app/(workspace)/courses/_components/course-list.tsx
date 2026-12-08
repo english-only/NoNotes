@@ -164,7 +164,7 @@ export function CourseList() {
           <h2 className="mt-4 font-heading text-lg font-semibold">
             No courses yet
           </h2>
-          <p className="mt-1.5 max-w-sm text-sm leading-6 text-muted-foreground/70">
+          <p className="mt-1.5 max-w-sm text-sm leading-6 text-muted-foreground">
             Create a course to give each subject a home for your study
             material.
           </p>

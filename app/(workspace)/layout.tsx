@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 
 import { DbInitializer } from "@/components/db-initializer";
 import { AppShell } from "@/components/layout/app-shell";
@@ -14,7 +14,8 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
     <>
       <DbInitializer />
       <AppShell>
-        <AnimatePresence mode="wait" initial={false}>
+        <MotionConfig reducedMotion="user">
+          <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={pathname}
             variants={fadeUp}
@@ -24,8 +25,9 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
             transition={motionForPreference(SHORT)}
           >
             {children}
-          </motion.div>
-        </AnimatePresence>
+            </motion.div>
+          </AnimatePresence>
+        </MotionConfig>
       </AppShell>
     </>
   );

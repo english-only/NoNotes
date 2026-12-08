@@ -16,17 +16,18 @@ import {
   Sparkles,
   Upload,
 } from "lucide-react";
-import { motion } from "framer-motion";
+import { MotionConfig, motion } from "framer-motion";
 
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { fadeUp, MEDIUM, SHORT, motionForPreference } from "@/lib/motion";
+import { HeroAtmosphere } from "@/components/landing/hero-atmosphere";
 import { ProductPreview } from "@/components/landing/product-preview";
 
 const NAV_LINKS = [
   { label: "Learn the loop", href: "#loop" },
   { label: "AI cards", href: "#ai" },
-  { label: "Feynman", href: "#feynman" },
+  { label: "Explain", href: "#feynman" },
   { label: "Privacy", href: "#privacy" },
 ];
 
@@ -44,7 +45,7 @@ function Reveal({
       className={cn(className)}
       transition={motionForPreference({ delay, ...SHORT })}
       variants={fadeUp}
-      initial="hidden"
+      initial="visible"
       whileInView="visible"
       viewport={{ once: true, margin: "-60px" }}
     >
@@ -65,7 +66,7 @@ function SectionHeading({
   return (
     <div className="mx-auto max-w-2xl text-center">
       <Reveal>
-        <p className="text-xs font-medium tracking-[0.18em] text-primary uppercase">
+        <p className="text-xs font-medium tracking-eyebrow text-primary uppercase">
           {overline}
         </p>
       </Reveal>
@@ -95,14 +96,12 @@ export default function LandingPage() {
   }, []);
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <MotionConfig reducedMotion="user"><div className="min-h-dvh bg-background text-foreground">
       {/* ── Navbar ─────────────────────────────────────────────────── */}
       <header
         className={cn(
-          "sticky top-0 z-50 border-b transition-shadow",
-          scrolled
-            ? "border-border/60 bg-background/85 shadow-[0_8px_30px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl"
-            : "border-transparent bg-background/60 backdrop-blur-xl"
+          "glass-veiled glass-veiled-edge sticky top-0 z-50 transition-shadow",
+          scrolled && "shadow-lg shadow-background/40"
         )}
       >
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -151,25 +150,23 @@ export default function LandingPage() {
       <main className="app-backdrop" id="top">
         {/* ── Hero ─────────────────────────────────────────────────── */}
         <section className="mx-auto max-w-7xl px-4 pb-20 pt-16 sm:px-6 sm:pt-20 lg:px-8 lg:pt-24">
+          <HeroAtmosphere>
           <motion.div
             className="mx-auto max-w-3xl text-center"
             variants={fadeUp}
             transition={motionForPreference({ ...MEDIUM, delay: 0.1 })}
-            initial="hidden"
+            initial="visible"
             animate="visible"
           >
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/[0.04] px-4 py-1.5">
               <Shield aria-hidden="true" className="size-3.5 text-primary/80" />
               <span className="text-xs font-medium text-primary/80">
-                Local-first · No account · Works offline
+                No account. Works offline. Your data stays on your device.
               </span>
             </div>
             <h1 className="font-heading text-4xl font-semibold leading-[1.08] tracking-[-0.03em] sm:text-5xl lg:text-6xl">
-              Study with{" "}
-              <span className="bg-gradient-to-r from-primary via-primary to-accent-foreground bg-clip-text text-transparent">
-                intention
-              </span>
-              <br className="hidden sm:block" /> not repetition.
+              Know it.
+              <br className="hidden sm:block" /> Not just read it.
             </h1>
             <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
               Turn your notes, PDFs, and web pages into source-grounded
@@ -180,7 +177,7 @@ export default function LandingPage() {
               <Link
                 className={cn(
                   buttonVariants({ size: "lg" }),
-                  "h-11 px-6 text-base",
+                  "h-11 px-6 text-base transition-transform duration-(--motion-micro) [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5",
                 )}
                 href="/courses"
               >
@@ -199,16 +196,8 @@ export default function LandingPage() {
             </div>
           </motion.div>
 
-          {/* Product visual */}
-          <motion.div
-            className="mt-16 sm:mt-20"
-            variants={fadeUp}
-            transition={motionForPreference({ ...MEDIUM, delay: 0.25 })}
-            initial="hidden"
-            animate="visible"
-          >
-            <ProductPreview />
-          </motion.div>
+          <div className="scroll-preview mt-16 [perspective:1200px] sm:mt-20"><ProductPreview /></div>
+          </HeroAtmosphere>
         </section>
 
         {/* ── Core Loop (narrative) ────────────────────────────────── */}
@@ -221,11 +210,21 @@ export default function LandingPage() {
             />
 
             <div className="relative mt-16">
-              {/* Connector line (desktop) */}
-              <div
+              {/* A single drawn loop for the four-step story. */}
+              <svg
                 aria-hidden="true"
-                className="absolute top-7 right-[12%] left-[12%] hidden h-px bg-gradient-to-r from-transparent via-border to-transparent lg:block"
-              />
+                className="pointer-events-none absolute inset-x-[12%] top-2 hidden h-28 w-[76%] text-border lg:block"
+                fill="none"
+                viewBox="0 0 1000 112"
+              >
+                <path
+                  d="M20 56 C 180 8, 300 8, 420 56 S 700 104, 820 56 S 940 8, 980 56"
+                  stroke="currentColor"
+                  strokeDasharray="2 10"
+                  strokeLinecap="round"
+                  strokeWidth="1.5"
+                />
+              </svg>
               <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {[
                   {
@@ -262,7 +261,7 @@ export default function LandingPage() {
                     key={step}
                     transition={motionForPreference({ delay: i * 0.08, ...SHORT })}
                     variants={fadeUp}
-                    initial="hidden"
+                    initial="visible"
                     whileInView="visible"
                     viewport={{ once: true, margin: "-50px" }}
                   >
@@ -292,13 +291,13 @@ export default function LandingPage() {
           <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
             <div className="max-w-2xl">
               <Reveal>
-                <p className="text-xs font-medium tracking-[0.18em] text-primary uppercase">
+                <p className="text-xs font-medium tracking-eyebrow text-primary uppercase">
                   Source-grounded AI
                 </p>
               </Reveal>
               <Reveal delay={0.05}>
                 <h2 className="mt-3 font-heading text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
-                  Cards that come from your material — not a model&apos;s imagination.
+                  Cards built from your own source. Nothing invented.
                 </h2>
               </Reveal>
               <Reveal delay={0.1}>
@@ -331,7 +330,7 @@ export default function LandingPage() {
             {/* Source → chunks → card mockup */}
             <Reveal delay={0.1}>
               <div className="rounded-2xl border border-border/60 bg-card/40 p-5 sm:p-6">
-                <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
+                <p className="text-xs font-medium tracking-caps text-muted-foreground uppercase">
                   From source to accepted card
                 </p>
                 <div className="mt-4 flex flex-col gap-3">
@@ -347,14 +346,14 @@ export default function LandingPage() {
                   <div className="grid grid-cols-3 gap-2">
                     {["Chunk 1", "Chunk 2", "Chunk 3"].map((c) => (
                       <div
-                        className="flex items-center justify-center rounded-md border border-border/40 bg-card px-2 py-1.5 text-[10px] text-muted-foreground"
+                        className="flex items-center justify-center rounded-md border border-border/40 bg-card px-2 py-1.5 text-2xs text-muted-foreground"
                         key={c}
                       >
                         {c}
                       </div>
                     ))}
                   </div>
-                  <div className="flex items-center justify-center text-muted-foreground/50">
+                  <div className="flex items-center justify-center text-muted-foreground">
                     <Sparkles aria-hidden="true" className="size-4" />
                   </div>
                   <div className="rounded-lg border border-primary/25 bg-primary/5 p-3">
@@ -365,10 +364,10 @@ export default function LandingPage() {
                       What role does chlorophyll play in photosynthesis?
                     </p>
                     <div className="mt-3 flex gap-2">
-                      <span className="rounded bg-destructive/10 px-2 py-0.5 text-[10px] text-destructive">
+                      <span className="rounded bg-destructive/10 px-2 py-0.5 text-2xs text-destructive">
                         Reject
                       </span>
-                      <span className="rounded bg-success/15 px-2 py-0.5 text-[10px] text-success">
+                      <span className="rounded bg-success/15 px-2 py-0.5 text-2xs text-success">
                         Accept
                       </span>
                     </div>
@@ -430,7 +429,7 @@ export default function LandingPage() {
                   key={title}
                   transition={motionForPreference({ delay: i * 0.06, ...SHORT })}
                   variants={fadeUp}
-                  initial="hidden"
+                  initial="visible"
                   whileInView="visible"
                   viewport={{ once: true, margin: "-50px" }}
                 >
@@ -454,7 +453,7 @@ export default function LandingPage() {
           <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
             <Reveal className="order-2 lg:order-1">
               <div className="rounded-2xl border border-border/60 bg-card/40 p-5 sm:p-6">
-                <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
+                <p className="text-xs font-medium tracking-caps text-muted-foreground uppercase">
                   Feynman technique
                 </p>
                 <div className="mt-4 flex flex-col gap-3">
@@ -469,10 +468,10 @@ export default function LandingPage() {
                       Feedback
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-success/15 px-1.5 py-0.5 text-[10px] text-success">
+                      <span className="rounded bg-success/15 px-1.5 py-0.5 text-2xs text-success">
                         Correctness 80%
                       </span>
-                      <span className="rounded bg-warning/15 px-1.5 py-0.5 text-[10px] text-warning">
+                      <span className="rounded bg-warning/15 px-1.5 py-0.5 text-2xs text-warning">
                         Missing: chlorophyll
                       </span>
                     </div>
@@ -487,13 +486,13 @@ export default function LandingPage() {
 
             <div className="order-1 max-w-2xl lg:order-2">
               <Reveal>
-                <p className="text-xs font-medium tracking-[0.18em] text-primary uppercase">
+                <p className="text-xs font-medium tracking-eyebrow text-primary uppercase">
                   Feynman evaluation
                 </p>
               </Reveal>
               <Reveal delay={0.05}>
                 <h2 className="mt-3 font-heading text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
-                  The best test of understanding is explaining it simply.
+                  Explain it out loud. See what you actually know.
                 </h2>
               </Reveal>
               <Reveal delay={0.1}>
@@ -518,7 +517,7 @@ export default function LandingPage() {
               </Reveal>
               <Reveal delay={0.05}>
                 <h2 className="mt-5 font-heading text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
-                  Your study data stays yours.
+                  Your data never leaves this browser.
                 </h2>
               </Reveal>
               <Reveal delay={0.1}>
@@ -575,12 +574,12 @@ export default function LandingPage() {
               className="mx-auto max-w-2xl rounded-2xl border border-primary/20 bg-primary/[0.04] p-8 text-center sm:p-12"
               variants={fadeUp}
               transition={motionForPreference(SHORT)}
-              initial="hidden"
+              initial="visible"
               whileInView="visible"
               viewport={{ once: true, margin: "-60px" }}
             >
               <h2 className="font-heading text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">
-                Your material remembers you.
+                Start with one course. Two minutes.
               </h2>
               <p className="mx-auto mt-3 max-w-md text-base leading-7 text-muted-foreground">
                 No accounts, no lock-in. Add your first course and turn it into
@@ -619,7 +618,7 @@ export default function LandingPage() {
             <NotebookPen aria-hidden="true" className="size-4 text-muted-foreground" />
             <span className="text-sm font-medium text-foreground">NoNotes</span>
             <span className="text-xs text-muted-foreground">
-              — Study with intention
+              — Recall, not reread
             </span>
           </div>
           <div className="flex items-center gap-6 text-xs text-muted-foreground">
@@ -650,6 +649,6 @@ export default function LandingPage() {
           </div>
         </div>
       </footer>
-    </div>
+    </div></MotionConfig>
   );
 }

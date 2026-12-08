@@ -165,7 +165,7 @@ export function DashboardStats() {
             >
               <div
                 className={cn(
-                  "rounded-xl border bg-card/50 p-5 transition-all duration-150 hover:bg-card/70",
+                  "rounded-xl border bg-card/50 p-5 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 hover:bg-card/70",
                   item.borderTone
                 )}
               >
@@ -178,7 +178,7 @@ export function DashboardStats() {
                 <p className="mt-4 font-heading text-3xl font-semibold tracking-tight tabular-nums">
                   {item.value}
                 </p>
-                <p className="mt-1.5 text-xs text-muted-foreground/70">
+                <p className="mt-1.5 text-xs text-muted-foreground">
                   {item.detail}
                 </p>
               </div>
@@ -192,7 +192,7 @@ export function DashboardStats() {
         <div className="rounded-xl border border-border/60 bg-card/40 p-6 transition-colors hover:bg-card/60 sm:p-8">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground/60 uppercase">
+              <p className="text-xs font-medium tracking-caps text-muted-foreground uppercase">
                 Your study loop
               </p>
               <h2 className="mt-2 font-heading text-xl font-semibold tracking-tight">
@@ -220,7 +220,7 @@ export function DashboardStats() {
                 )}
                 <p className="text-xs font-medium text-primary/80">{number}</p>
                 <p className="mt-2 text-sm font-medium">{title}</p>
-                <p className="mt-1 max-w-[13rem] text-xs leading-relaxed text-muted-foreground/70">
+                <p className="mt-1 max-w-[13rem] text-xs leading-relaxed text-muted-foreground">
                   {detail}
                 </p>
               </div>
@@ -231,13 +231,13 @@ export function DashboardStats() {
         {/* CTA card */}
         <div className="flex flex-col justify-between rounded-xl border border-primary/15 bg-primary/[0.04] p-6 transition-colors hover:bg-primary/[0.06] sm:p-8">
           <div>
-            <p className="text-xs font-medium tracking-[0.16em] text-primary/80 uppercase">
+            <p className="text-xs font-medium tracking-caps text-primary/80 uppercase">
               Start here
             </p>
             <h2 className="mt-2 font-heading text-xl font-semibold tracking-tight">
               Set up your first course.
             </h2>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground/70">
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">
               Keep subjects separate so your cards stay focused and your progress
               stays meaningful.
             </p>

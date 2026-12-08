@@ -140,8 +140,8 @@ export function CreateCourseDialog({
           )}
 
           {createdCourseId ? (
-            <div className="flex flex-col gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-4">
-              <p className="text-sm font-medium text-emerald-300">
+            <div className="flex flex-col gap-3 rounded-lg border border-success/30 bg-success/5 p-4">
+              <p className="text-sm font-medium text-success">
                 Course created!
               </p>
               <p className="text-xs text-muted-foreground">

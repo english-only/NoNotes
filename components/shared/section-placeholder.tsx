@@ -20,11 +20,11 @@ export function SectionPlaceholder({
 }) {
   return (
     <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-4xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
-      <div className="w-full max-w-xl border border-border/80 bg-card/60 p-8 text-center shadow-[0_24px_70px_-48px_rgba(0,0,0,0.9)] sm:p-12">
+      <div className="glass-veiled w-full max-w-xl rounded-2xl p-8 text-center sm:p-12">
         <div className="mx-auto flex size-12 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-primary">
           <Icon aria-hidden="true" className="size-5" />
         </div>
-        <p className="mt-6 text-xs font-medium tracking-[0.18em] text-primary uppercase">
+        <p className="mt-6 text-xs font-medium tracking-eyebrow text-primary uppercase">
           {eyebrow}
         </p>
         <h1 className="mt-3 font-heading text-2xl font-semibold tracking-tight sm:text-3xl">

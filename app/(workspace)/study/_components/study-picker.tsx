@@ -184,7 +184,7 @@ export function StudyPicker() {
                   All caught up
                 </Badge>
               )}
-              <span className="text-xs text-muted-foreground/60">
+              <span className="text-xs text-muted-foreground">
                 {deck.cardCount} {deck.cardCount === 1 ? "card" : "cards"}
               </span>
             </div>

@@ -36,6 +36,7 @@
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
+  --color-primary-ink: var(--primary-ink);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
   --color-popover-foreground: var(--popover-foreground);
@@ -49,89 +50,146 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
   --radius-2xl: calc(var(--radius) * 1.8);
+  --text-micro: 0.68rem;
+  --text-micro--line-height: 1.45;
+  --text-3xs: 0.7rem;
+  --text-3xs--line-height: 1.4;
+  --text-2xs: 0.625rem;
+  --text-2xs--line-height: 1.4;
+  --tracking-caps: 0.16em;
+  --tracking-eyebrow: 0.18em;
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --duration-press: 120ms;
+  --duration-hover: 160ms;
+  --duration-popover: 200ms;
+  --duration-modal: 250ms;
+  --duration-page: 300ms;
 }
 
+/* Light theme.
+ * Designed, not inherited: dark is the default, but this is a full token set
+ * that has to clear the same floor. Worst-case backdrop for a near-white
+ * translucent panel is a dark photo behind it, so the glass tiers are measured
+ * against black rather than white. See docs/generational-makeover/STYLE-TILE.md.
+ */
 :root {
-  --background: oklch(0.985 0.005 260);
-  --foreground: oklch(0.16 0.02 260);
+  --background: oklch(0.985 0.006 215);
+  --foreground: oklch(0.165 0.02 215);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.16 0.02 260);
+  --card-foreground: oklch(0.165 0.02 215);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.16 0.02 260);
-  --primary: oklch(0.48 0.2 287);
-  --primary-foreground: oklch(0.98 0.01 260);
-  --secondary: oklch(0.95 0.015 260);
-  --secondary-foreground: oklch(0.24 0.03 260);
-  --muted: oklch(0.95 0.01 260);
-  --muted-foreground: oklch(0.48 0.03 260);
-  --accent: oklch(0.94 0.035 280);
-  --accent-foreground: oklch(0.3 0.1 287);
-  --destructive: oklch(0.58 0.22 25);
-  --success: oklch(0.44 0.14 155);
-  --warning: oklch(0.55 0.15 85);
-  --info: oklch(0.45 0.12 235);
-  --border: oklch(0.89 0.02 260);
-  --input: oklch(0.89 0.02 260);
-  --ring: oklch(0.62 0.16 287);
-  --surface-2: oklch(0.96 0.008 260);
-  --surface-3: oklch(0.93 0.01 260);
-  --chart-1: oklch(0.62 0.18 287);
-  --chart-2: oklch(0.7 0.14 190);
-  --chart-3: oklch(0.72 0.15 145);
-  --chart-4: oklch(0.76 0.16 75);
-  --chart-5: oklch(0.68 0.18 340);
+  --popover-foreground: oklch(0.165 0.02 215);
+  --primary: oklch(0.5 0.11 200);
+  /* The accent when it IS the text colour (links, values, active labels). */
+  --primary-ink: oklch(0.44 0.1 200);
+  --primary-foreground: oklch(0.99 0.005 195);
+  --secondary: oklch(0.95 0.012 215);
+  --secondary-foreground: oklch(0.255 0.025 215);
+  --muted: oklch(0.95 0.01 215);
+  --muted-foreground: oklch(0.45 0.025 215);
+  --accent: oklch(0.94 0.028 195);
+  --accent-foreground: oklch(0.32 0.08 200);
+  --destructive: oklch(0.5 0.2 25);
+  --success: oklch(0.44 0.12 160);
+  --warning: oklch(0.47 0.12 75);
+  --info: oklch(0.43 0.11 215);
+  --border: oklch(0.9 0.012 215);
+  --input: oklch(0.9 0.012 215);
+  --ring: oklch(0.52 0.1 200);
+  --surface-2: oklch(0.965 0.008 215);
+  --surface-3: oklch(0.93 0.012 215);
+  --chart-1: oklch(0.52 0.12 200);
+  --chart-2: oklch(0.5 0.11 165);
+  --chart-3: oklch(0.56 0.12 75);
+  --chart-4: oklch(0.52 0.14 265);
+  --chart-5: oklch(0.54 0.14 340);
   --radius: 0.75rem;
-  --sidebar: oklch(0.98 0.006 260);
-  --sidebar-foreground: oklch(0.22 0.025 260);
-  --sidebar-primary: oklch(0.48 0.2 287);
-  --sidebar-primary-foreground: oklch(0.98 0.01 260);
-  --sidebar-accent: oklch(0.94 0.035 280);
-  --sidebar-accent-foreground: oklch(0.3 0.1 287);
-  --sidebar-border: oklch(0.89 0.02 260);
-  --sidebar-ring: oklch(0.62 0.16 287);
-  --glow-violet: oklch(0.55 0.19 287 / 0.16);
-  --glow-cyan: oklch(0.7 0.14 195 / 0.1);
+  --sidebar: oklch(0.975 0.007 215);
+  --sidebar-foreground: oklch(0.24 0.025 215);
+  --sidebar-primary: oklch(0.5 0.11 200);
+  --sidebar-primary-foreground: oklch(0.99 0.005 195);
+  --sidebar-accent: oklch(0.94 0.028 195);
+  --sidebar-accent-foreground: oklch(0.32 0.08 200);
+  --sidebar-border: oklch(0.9 0.012 215);
+  --sidebar-ring: oklch(0.52 0.1 200);
+  --glow-primary: oklch(0.72 0.1 200 / 0.16);
+  --glow-secondary: oklch(0.8 0.08 175 / 0.1);
+  --glass-surface: oklch(1 0 0);
 }
 
+/* Dark theme — the primary theme. Teal accent, near-neutral cool surfaces so
+ * content carries the colour rather than the chrome. */
 .dark {
-  --background: oklch(0.11 0.028 260);
-  --foreground: oklch(0.935 0.015 260);
-  --card: oklch(0.15 0.03 260);
-  --card-foreground: oklch(0.935 0.015 260);
-  --popover: oklch(0.165 0.032 260);
-  --popover-foreground: oklch(0.935 0.015 260);
-  --primary: oklch(0.72 0.16 287);
-  --primary-foreground: oklch(0.13 0.025 260);
-  --secondary: oklch(0.195 0.028 260);
-  --secondary-foreground: oklch(0.88 0.018 260);
-  --muted: oklch(0.185 0.025 260);
-  --muted-foreground: oklch(0.76 0.022 260);
-  --accent: oklch(0.235 0.055 285);
-  --accent-foreground: oklch(0.88 0.08 285);
-  --destructive: oklch(0.65 0.2 25);
-  --success: oklch(0.72 0.17 155);
-  --warning: oklch(0.82 0.15 85);
-  --info: oklch(0.72 0.14 235);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.72 0.16 287);
-  --surface-2: oklch(0.13 0.028 260);
-  --surface-3: oklch(0.17 0.03 260);
-  --chart-1: oklch(0.72 0.16 287);
-  --chart-2: oklch(0.78 0.14 195);
-  --chart-3: oklch(0.78 0.15 155);
-  --chart-4: oklch(0.82 0.15 85);
-  --chart-5: oklch(0.72 0.16 340);
-  --sidebar: oklch(0.125 0.027 260);
-  --sidebar-foreground: oklch(0.88 0.018 260);
-  --sidebar-primary: oklch(0.72 0.16 287);
-  --sidebar-primary-foreground: oklch(0.13 0.025 260);
-  --sidebar-accent: oklch(0.215 0.05 285);
-  --sidebar-accent-foreground: oklch(0.88 0.08 285);
-  --sidebar-border: oklch(1 0 0 / 9%);
-  --sidebar-ring: oklch(0.72 0.16 287);
-  --glow-violet: oklch(0.55 0.19 287 / 0.16);
-  --glow-cyan: oklch(0.7 0.14 195 / 0.08);
+  --background: oklch(0.14 0.014 215);
+  --foreground: oklch(0.95 0.01 215);
+  --card: oklch(0.19 0.016 215);
+  --card-foreground: oklch(0.95 0.01 215);
+  --popover: oklch(0.19 0.016 215);
+  --popover-foreground: oklch(0.95 0.01 215);
+  --primary: oklch(0.74 0.12 195);
+  --primary-ink: oklch(0.86 0.09 195);
+  --primary-foreground: oklch(0.16 0.02 215);
+  --secondary: oklch(0.235 0.018 215);
+  --secondary-foreground: oklch(0.92 0.012 215);
+  --muted: oklch(0.235 0.018 215);
+  --muted-foreground: oklch(0.79 0.018 215);
+  --accent: oklch(0.26 0.03 195);
+  --accent-foreground: oklch(0.88 0.06 195);
+  --destructive: oklch(0.68 0.18 25);
+  --success: oklch(0.75 0.15 160);
+  --warning: oklch(0.83 0.13 85);
+  --info: oklch(0.75 0.12 215);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.74 0.12 195);
+  --surface-2: oklch(0.175 0.015 215);
+  --surface-3: oklch(0.22 0.017 215);
+  --chart-1: oklch(0.74 0.12 195);
+  --chart-2: oklch(0.78 0.13 165);
+  --chart-3: oklch(0.83 0.13 85);
+  --chart-4: oklch(0.72 0.14 265);
+  --chart-5: oklch(0.74 0.15 340);
+  --sidebar: oklch(0.165 0.015 215);
+  --sidebar-foreground: oklch(0.9 0.014 215);
+  --sidebar-primary: oklch(0.74 0.12 195);
+  --sidebar-primary-foreground: oklch(0.16 0.02 215);
+  --sidebar-accent: oklch(0.25 0.03 195);
+  --sidebar-accent-foreground: oklch(0.88 0.06 195);
+  --sidebar-border: oklch(1 0 0 / 11%);
+  --sidebar-ring: oklch(0.74 0.12 195);
+  --glow-primary: oklch(0.62 0.11 200 / 0.14);
+  --glow-secondary: oklch(0.7 0.1 175 / 0.08);
+  --glass-surface: oklch(0.19 0.016 215);
+}
+
+/* ── Glass material contract ──────────────────────────────────────────────
+ * Three tiers, and the tier decides what may sit on them. The numbers are not
+ * stylistic: translucent text surfaces fail WCAG the moment a bright page or
+ * photo sits behind them, so frosting is carried by BLUR and the tint stays
+ * near-opaque wherever copy lives. Verified by scripts/check-contrast.mjs.
+ *
+ *   frosted  decorative depth only — never carries text
+ *   veiled   cards and panels that carry copy
+ *   overlay  dialogs, sheets, command palette
+ */
+:root {
+  --glass-frosted-alpha: 72%;
+  --glass-frosted-blur: 14px;
+  --glass-veiled-alpha: 94%;
+  --glass-veiled-blur: 18px;
+  --glass-overlay-alpha: 96%;
+  --glass-overlay-blur: 22px;
+  --glass-highlight: inset 0 1px 0 0 oklch(1 0 0 / 6%);
+  --glass-shadow: 0 24px 60px -40px oklch(0 0 0 / 90%);
+  /* Scrim blur for dialog/sheet/palette backdrops — one governed value so
+   * component code never names a raw blur. */
+  --scrim-blur: 6px;
+  /* One governed ambient layer instead of scattered decorative glows.
+   * Set to 0% to switch the ambient wash off without touching components. */
+  --ambient-intensity: 100%;
 }
 
 @layer base {
@@ -163,6 +221,24 @@
   }
 }
 
+/* Touch targets: WCAG 2.5.5 on coarse pointers. Visual density stays the
+ * same on mouse/trackpad; controls grow to a safe 44px on touch. */
+  /* CSS scroll-linked settle for the landing preview. No JS; browsers without
+   * scroll-driven animations keep the static composition. */
+  @supports (animation-timeline: view()) {
+    .scroll-preview {
+      animation: preview-settle linear both;
+      animation-timeline: view();
+      animation-range: entry 8% cover 36%;
+      transform-origin: top center;
+    }
+  }
+
+  @keyframes preview-settle {
+    from { opacity: 0.92; transform: translate3d(0, 28px, 0) scale(0.98); }
+    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -172,12 +248,125 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+
+  .landing-ambient,
+  .hero-spotlight {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+
+  .scroll-preview {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
 @layer utilities {
+  /* The single ambient wash. `--ambient-intensity` is a token, so the layer can
+   * be dimmed or removed centrally rather than per-component. */
   .app-backdrop {
-    background-image: radial-gradient(circle at 12% 0%, var(--glow-violet), transparent 28rem),
-      radial-gradient(circle at 88% 8%, var(--glow-cyan), transparent 24rem);
+    background-image: radial-gradient(
+      120% 80% at 50% -8%,
+      color-mix(in oklab, var(--glow-primary) var(--ambient-intensity), transparent),
+      transparent 62%
+    );
+  }
+
+  /* Landing-only atmosphere. Kept behind the product surface and paused for
+   * reduced motion; the hero spotlight is driven by one rAF pointer listener. */
+  .landing-ambient {
+    background-image:
+      radial-gradient(52% 64% at 18% 18%, var(--glow-primary), transparent 72%),
+      radial-gradient(44% 58% at 82% 30%, var(--glow-secondary), transparent 74%);
+    animation: ambient-drift 22s var(--motion-ease-in-out) infinite alternate;
+    opacity: calc(var(--ambient-intensity) * 0.7);
+  }
+
+  .hero-spotlight {
+    background-image: radial-gradient(
+      520px circle at var(--spot-x, 50%) var(--spot-y, 36%),
+      color-mix(in oklab, var(--primary) 12%, transparent),
+      transparent 70%
+    );
+    opacity: 0;
+    transition: opacity var(--motion-short) var(--motion-ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .hero-spotlight {
+      opacity: 1;
+    }
+  }
+
+  @keyframes ambient-drift {
+    from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
+    to { transform: translate3d(1.5%, 1%, 0) scale(1.03); }
+  }
+}
+
+/* ── Glass tiers ─────────────────────────────────────────────────────────
+ * Use these classes rather than hand-rolling backdrop-filter, so a tier can
+ * never drift out of the measured contract.
+ */
+@layer utilities {
+  .glass-frosted,
+  .glass-veiled,
+  .glass-overlay {
+    border: 1px solid var(--border);
+  }
+
+  .glass-frosted {
+    background-color: color-mix(
+      in oklab,
+      var(--glass-surface) var(--glass-frosted-alpha),
+      transparent
+    );
+    -webkit-backdrop-filter: blur(var(--glass-frosted-blur));
+    backdrop-filter: blur(var(--glass-frosted-blur));
+  }
+
+  .glass-veiled {
+    background-color: color-mix(
+      in oklab,
+      var(--glass-surface) var(--glass-veiled-alpha),
+      transparent
+    );
+    -webkit-backdrop-filter: blur(var(--glass-veiled-blur));
+    backdrop-filter: blur(var(--glass-veiled-blur));
+    box-shadow: var(--glass-highlight);
+  }
+
+  /* Edge-mounted veiled glass (sticky header): keeps the tier's measured
+   * contract but borders only the bottom edge, so the viewport-top and
+   * sidebar seams don't double up. Declared after .glass-veiled so the
+   * width longhands win the cascade. */
+  .glass-veiled-edge {
+    border-width: 0 0 1px 0;
+  }
+
+  .glass-overlay {
+    background-color: color-mix(
+      in oklab,
+      var(--glass-surface) var(--glass-overlay-alpha),
+      transparent
+    );
+    -webkit-backdrop-filter: blur(var(--glass-overlay-blur));
+    backdrop-filter: blur(var(--glass-overlay-blur));
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+  }
+
+  /* Without backdrop-filter there is no frosting, only a half-transparent panel
+   * that would wreck text contrast. Go opaque instead of pretending. */
+  @supports not (backdrop-filter: blur(1px)) {
+    .glass-frosted {
+      background-color: color-mix(in oklab, var(--glass-surface) 92%, transparent);
+    }
+
+    .glass-veiled,
+    .glass-overlay {
+      background-color: var(--glass-surface);
+    }
   }
 }
 
