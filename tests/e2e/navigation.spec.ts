@@ -10,12 +10,30 @@ test.describe("Navigation", () => {
   test("all navigation links are present", async ({ page }) => {
     await gotoAndClear(page, "/dashboard");
     const nav = page.locator("nav[aria-label='Main navigation']");
-    await expect(nav.getByText("Dashboard")).toBeVisible();
-    await expect(nav.getByText("Courses")).toBeVisible();
-    await expect(nav.getByText("Study")).toBeVisible();
-    await expect(nav.getByText("Feynman")).toBeVisible();
-    await expect(nav.getByText("Analytics")).toBeVisible();
-    await expect(nav.getByText("Settings")).toBeVisible();
+    // §5.2/§7.2 (PRD §12.2 sanctioned): nav label renamed Feynman → Explain
+    // and the hierarchy now leads with Study — both deliberate changes.
+    // Scoped to links: the "Study" group heading shares its text with the
+    // Study link, so getByText would be ambiguous (strict-mode violation).
+    await expect(nav.getByRole("link", { name: "Study" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Courses" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Dashboard" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Explain" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Analytics" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Settings" })).toBeVisible();
+  });
+
+  test("Study leads the hierarchy (PRD §7.2)", async ({ page }) => {
+    await gotoAndClear(page, "/dashboard");
+    const nav = page.locator("nav[aria-label='Main navigation']");
+    const studyLink = nav.getByRole("link", { name: "Study", exact: true });
+    const dashLink = nav.getByRole("link", { name: "Dashboard", exact: true });
+    await expect(studyLink).toBeVisible();
+    await expect(dashLink).toBeVisible();
+    // Study appears before Dashboard in DOM order — hierarchy, not just
+    // colour, communicates priority.
+    const studyTop = (await studyLink.boundingBox())?.y ?? Infinity;
+    const dashTop = (await dashLink.boundingBox())?.y ?? -Infinity;
+    expect(studyTop).toBeLessThan(dashTop);
   });
 
   test("navigation links go to correct routes", async ({ page }) => {
@@ -27,7 +45,7 @@ test.describe("Navigation", () => {
     await page.getByRole("link", { name: /Study/i }).first().click();
     await expect(page).toHaveURL(/study/);
 
-    await page.getByRole("link", { name: /Feynman/i }).first().click();
+    await page.getByRole("link", { name: /Explain/i }).first().click();
     await expect(page).toHaveURL(/feynman/);
 
     await page.getByRole("link", { name: /Analytics/i }).first().click();

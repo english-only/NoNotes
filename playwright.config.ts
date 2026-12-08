@@ -2,6 +2,8 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  // Production-only worker/CSP/CSRF specs run under playwright.prod.config.ts.
+  testIgnore: ["tests/e2e/production.spec.ts"],
   fullyParallel: false,
   forbidOnly: true,
   retries: 0,

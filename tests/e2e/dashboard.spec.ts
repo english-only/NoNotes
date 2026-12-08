@@ -13,11 +13,12 @@ test.describe("Dashboard", () => {
     await gotoAndClear(page, "/dashboard");
     const nav = page.locator("nav[aria-label='Main navigation']");
     await expect(nav).toBeVisible();
-    await expect(nav.getByText("Dashboard")).toBeVisible();
-    await expect(nav.getByText("Courses")).toBeVisible();
-    await expect(nav.getByText("Study")).toBeVisible();
-    await expect(nav.getByText("Feynman")).toBeVisible();
-    await expect(nav.getByText("Analytics")).toBeVisible();
+    // Link-scoped: the "Study" group heading shares its text with the link.
+    await expect(nav.getByRole("link", { name: "Dashboard" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Courses" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Study" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Explain" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Analytics" })).toBeVisible();
   });
 
   test("no critical console errors on load", async ({ page }) => {

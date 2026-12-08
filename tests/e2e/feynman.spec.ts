@@ -4,7 +4,7 @@ import { gotoAndClear, seedCourse, waitForDB } from "./helpers";
 test.describe("Feynman", () => {
   test("loads and shows content", async ({ page }) => {
     await gotoAndClear(page, "/feynman");
-    await expect(page.getByText("Explain it simply")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole("heading", { level: 1, name: "Explain" })).toBeVisible({ timeout: 10000 });
     await expect(page.getByLabel("Course")).toBeVisible();
     await expect(page.getByLabel("Concept to explain")).toBeVisible();
     await expect(page.getByLabel("Your explanation")).toBeVisible();

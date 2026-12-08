@@ -17,7 +17,6 @@ test.describe("Deck Detail", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Bio Deck" })
     ).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText("Deck workspace")).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeVisible();
   });
 

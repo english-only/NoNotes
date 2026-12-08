@@ -25,6 +25,9 @@ export default defineConfig({
         "**/*.test.tsx",
         "**/*.d.ts",
         "**/types.ts",
+        // Scoped instruction files live under lib/**; they are markdown, not
+        // source, and v8 fails to parse them without this exclusion.
+        "**/*.md",
       ],
       thresholds: {
         // Combined lib/** + app/**/_components ratchet (measured 2026-09-21:

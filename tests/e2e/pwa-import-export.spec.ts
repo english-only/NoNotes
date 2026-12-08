@@ -50,10 +50,16 @@ test.describe("PWA", () => {
     expect(response?.status()).toBe(200);
   });
 
-  test("viewport meta has theme color", async ({ page }) => {
+  test("viewport meta has a theme color per scheme", async ({ page }) => {
     await page.goto("/dashboard");
-    const meta = page.locator('meta[name="theme-color"]');
-    await expect(meta).toHaveAttribute("content", "#0d101b");
+    // Both themes ship, so there is one meta per colour scheme and each has to
+    // match the canvas token for its scheme (--background in app/globals.css).
+    await expect(
+      page.locator('meta[name="theme-color"][media="(prefers-color-scheme: dark)"]'),
+    ).toHaveAttribute("content", "#040b0d");
+    await expect(
+      page.locator('meta[name="theme-color"][media="(prefers-color-scheme: light)"]'),
+    ).toHaveAttribute("content", "#f6fbfd");
   });
 });
 
@@ -84,8 +90,8 @@ test.describe("Settings — Export", () => {
     if (path) {
       const fs = await import("fs");
       const content = JSON.parse(fs.readFileSync(path, "utf-8"));
-      expect(content.schemaVersion).toBe(1);
-      expect(content.appVersion).toBe("1.0.0-rc.2");
+      expect(content.schemaVersion).toBe(2);
+      expect(content.appVersion).toBe("2.2.1");
       expect(content.exportedAt).toBeTruthy();
       expect(content.courses).toBeDefined();
       expect(content.flashcards).toBeDefined();
@@ -299,7 +305,7 @@ test.describe("Settings — API Key", () => {
     await gotoAndClear(page, "/settings");
     await expect(page.getByRole("heading", { name: "AI Provider" })).toBeVisible();
     await expect(page.getByRole("radio", { name: /Gemini/i })).toBeVisible();
-    await expect(page.getByRole("radio", { name: /OpenAI-compatible/i })).toBeVisible();
+    await expect(page.getByRole("radio", { name: /Provider catalog/i })).toBeVisible();
   });
 
   test("add and remove a Gemini API key", async ({ page }) => {
@@ -321,7 +327,7 @@ test.describe("Settings — Responsive", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoAndClear(page, "/settings");
 
-    await expect(page.getByText("Workspace controls")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     await expect(page.getByText("Export Data")).toBeVisible();
     await expect(page.getByText("Import Data")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Storage" })).toBeVisible();

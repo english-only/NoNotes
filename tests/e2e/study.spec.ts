@@ -128,3 +128,43 @@ test.describe("Study Session", () => {
     await expect(page.getByText(/No cards yet|no cards/i)).toBeVisible({ timeout: 10000 });
   });
 });
+
+test.describe("Reduced motion", () => {
+  test.beforeEach(async ({ page }) => {
+    // PRD §9.3 exit criteria: the reduced-motion path must be covered. The
+    // emulateMedia override applies before any page script runs.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await gotoAndClear(page, "/dashboard");
+    const courseId = await seedCourse(page, "Biology");
+    const deckId = await seedDeck(page, courseId, "Bio Deck");
+    await seedFlashcard(page, deckId, "What is DNA?", "Deoxyribonucleic acid");
+    await seedFlashcard(page, deckId, "What is RNA?", "Ribonucleic acid");
+    await page.goto(`/study/${deckId}`);
+    await waitForDB(page);
+  });
+
+  test("reveal, rate and complete without animation", async ({ page }) => {
+    await expect(page.getByText(/What is (DNA|RNA)/)).toBeVisible({ timeout: 10000 });
+
+    // The rating buttons are phase-gated (idle → hidden), so their
+    // visibility is the only trustworthy reveal signal — the back-face
+    // answer text is always in the DOM (aria-hidden) and would pass
+    // spuriously. Retry Space: the first press can land before React's
+    // passive effects attach the keydown listener.
+    const goodButton = page.getByRole("button", { name: /Good/i });
+    await expect(async () => {
+      await page.keyboard.press("Space");
+      await expect(goodButton).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10000 });
+
+    // Card 1: rate via keyboard.
+    await page.keyboard.press("3");
+    await page.waitForTimeout(300);
+
+    // Card 2: reveal via button, rate it, then completion must land.
+    await page.getByRole("button", { name: /Show answer/i }).click();
+    await goodButton.click();
+
+    await expect(page.getByText(/Session complete/i)).toBeVisible({ timeout: 10000 });
+  });
+});

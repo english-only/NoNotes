@@ -6,7 +6,7 @@ test.describe("Settings", () => {
     await gotoAndClear(page, "/settings");
     await expect(page.getByRole("heading", { name: "AI Provider" })).toBeVisible({ timeout: 10000 });
     await expect(page.getByRole("radio", { name: /Gemini/i })).toBeVisible();
-    await expect(page.getByRole("radio", { name: /OpenAI-compatible/i })).toBeVisible();
+    await expect(page.getByRole("radio", { name: /Provider catalog/i })).toBeVisible();
   });
 
   test("adds and shows a Gemini API key", async ({ page }) => {
@@ -68,7 +68,7 @@ test.describe("Settings", () => {
 
   test("shows data and privacy section", async ({ page }) => {
     await gotoAndClear(page, "/settings");
-    await expect(page.getByText("Privacy")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
     await expect(page.getByText("IndexedDB").first()).toBeVisible();
   });
 });
