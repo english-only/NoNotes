@@ -131,3 +131,15 @@ ecc2/target/
 assets/images/security/badrudi-exploit.mp4
 
 .aider*
+
+# ── Redesign review artifacts (not shipped) ──────────────────────────────
+.taste-skill/
+.playwright-mcp/
+test-results/
+playwright-report/
+.commandcode/
+.backup-prd/
+# Overnight capture screenshots (~48 MB, reproducible via scripts/overnight/capture.mjs).
+# The Markdown reports in docs/overnight/ stay tracked.
+docs/overnight/before/
+docs/overnight/after/
