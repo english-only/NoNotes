@@ -4,8 +4,8 @@
   "description": "A focused workspace for turning study material into lasting recall.",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#0d101b",
-  "theme_color": "#0d101b",
+  "background_color": "#040b0d",
+  "theme_color": "#040b0d",
   "orientation": "any",
   "scope": "/",
   "icons": [

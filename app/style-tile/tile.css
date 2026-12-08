@@ -1,0 +1,141 @@
+/* Style tile styles — scoped to /style-tile only.
+ * Deliberately does NOT touch app/globals.css: the candidates are proposals,
+ * not the shipped token set. Delete this directory after sign-off, or promote
+ * the winning tokens into globals.css.
+ */
+
+.tile {
+  color-scheme: dark;
+}
+
+@keyframes tile-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes tile-pulse {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+@keyframes tile-fill {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+@keyframes tile-glow {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 0.9; }
+}
+
+/* ── Surfaces ─────────────────────────────────────────────────────────── */
+
+.tile-card {
+  transition:
+    transform var(--motion-micro) var(--motion-ease-out),
+    box-shadow var(--motion-micro) var(--motion-ease-out),
+    border-color var(--motion-micro) var(--motion-ease-out);
+}
+
+.tile-card:hover {
+  transform: translateY(-2px);
+}
+
+.tile-card:active {
+  transform: translateY(0) scale(0.997);
+}
+
+.tile-rise {
+  animation: tile-rise var(--motion-short) var(--motion-ease-out) both;
+}
+
+.tile-ambient {
+  animation: tile-glow var(--motion-slow) var(--motion-ease-in-out) infinite;
+}
+
+/* ── Rating row ───────────────────────────────────────────────────────── */
+
+.tile-rating {
+  transition:
+    transform var(--motion-instant) var(--motion-ease-out),
+    background-color var(--motion-micro) var(--motion-ease-out),
+    border-color var(--motion-micro) var(--motion-ease-out);
+}
+
+.tile-rating:hover {
+  transform: translateY(-1px);
+}
+
+.tile-rating:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.tile-rating[data-selected="true"] {
+  animation: tile-pulse var(--motion-short) var(--motion-ease-out);
+}
+
+/* ── Progress ─────────────────────────────────────────────────────────── */
+
+.tile-progress-fill {
+  transform-origin: left center;
+  animation: tile-fill var(--motion-medium) var(--motion-ease-out) both;
+}
+
+/* ── Card reveal (3D flip) ────────────────────────────────────────────── */
+
+.tile-reveal {
+  perspective: 1200px;
+}
+
+.tile-reveal-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform var(--motion-medium) var(--motion-ease-out);
+}
+
+.tile-reveal[data-flipped="true"] .tile-reveal-inner {
+  transform: rotateY(180deg);
+}
+
+.tile-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.tile-face-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}
+
+/* ── Focus ────────────────────────────────────────────────────────────── */
+
+.tile :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── Reduced motion ────────────────────────────────────────────────────
+ * Two paths, deliberately: the real media query (what ships) and the
+ * data attribute (so the demotion is demonstrable without changing OS
+ * settings during a review).
+ */
+
+@media (prefers-reduced-motion: reduce) {
+  .tile *,
+  .tile *::before,
+  .tile *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.tile[data-motion="reduced"] *,
+.tile[data-motion="reduced"] *::before,
+.tile[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

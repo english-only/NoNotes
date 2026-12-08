@@ -115,14 +115,18 @@ export const ratingPulse: Variants = {
   },
 };
 
-/** Progress bar fill animation. */
-export const progressFill = {
+/**
+ * Progress bar fill — scales X from 0 to `progress` (0–1). A factory so each
+ * call site gets variants targeting its own value; on progress change the
+ * same animate key re-targets and the bar eases to the new width.
+ */
+export const progressFill = (progress: number): Variants => ({
   initial: { scaleX: 0 },
   animate: {
-    scaleX: 1,
+    scaleX: progress,
     transition: MEDIUM,
   },
-};
+});
 
 // ── Reduced Motion ───────────────────────────────────────────────────────
 // Check this at runtime for components that need reduced-motion behavior.
