@@ -25,9 +25,9 @@ Then open Settings and add your Gemini API key (stored only in your browser's lo
 ```bash
 npm run build        # production build
 npm run typecheck    # tsc --noEmit
-npm run test         # vitest (378 tests)
+npm run test         # vitest (388 tests)
 npm run test:coverage # coverage ratchet on lib/** + app/_components
-npm run test:e2e     # playwright (131 tests)
+npm run test:e2e     # playwright (133 tests)
 npm run lint         # eslint (app components lib)
 ```
 

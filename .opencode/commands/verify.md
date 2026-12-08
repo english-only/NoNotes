@@ -1,67 +1,45 @@
 ---
-description: Run verification loop to validate implementation
-agent: build
+description: Run the NoNotes verification gate and report real output
 ---
 
-# Verify Command
+# Verify: $ARGUMENTS
 
-Run verification loop to validate the implementation: $ARGUMENTS
+Run only the checks the change can affect, in this order, and paste the actual result of
+each. Never report a check you did not run.
 
-## Your Task
+## Gate
 
-Execute comprehensive verification:
+| # | Command | Run when |
+|---|---|---|
+| 1 | `npm run typecheck` | always |
+| 2 | `npm run lint` | always |
+| 3 | `npm run test` | always |
+| 4 | `npm run test:coverage` | `lib/**` or `app/**/_components/**` changed |
+| 5 | `npm run test:e2e` | user-facing journey changed |
+| 6 | `npm run build` | always |
+| 7 | `npm run check:contrast` | tokens or theme changed |
 
-1. **Type Check**: `npx tsc --noEmit`
-2. **Lint**: `npm run lint`
-3. **Unit Tests**: `npm test`
-4. **Integration Tests**: `npm run test:integration` (if available)
-5. **Build**: `npm run build`
-6. **Coverage Check**: Verify 80%+ coverage
+## Pass conditions
 
-## Verification Checklist
+- Typecheck and lint clean — no new warnings.
+- All tests pass. Coverage stays above the ratchet: lines 55, functions 47, branches 47,
+  statements 54. Never lower a threshold or add an ignore to go green.
+- FSRS golden tests pass without snapshot edits.
+- Build succeeds.
+- E2E covers the changed journey; for visual/PWA work you have actually gone offline and
+  checked 390 px + 1440 px, focus, reduced motion, empty and error states.
 
-### Code Quality
-- [ ] No TypeScript errors
-- [ ] No lint warnings
-- [ ] No console.log statements
-- [ ] Functions < 50 lines
-- [ ] Files < 800 lines
+## Report format
 
-### Tests
-- [ ] All tests passing
-- [ ] Coverage >= 80%
-- [ ] Edge cases covered
-- [ ] Error conditions tested
+```
+typecheck   PASS|FAIL  <one-line evidence>
+lint        PASS|FAIL  <one-line evidence>
+test        PASS|FAIL  <n passed / n failed>
+coverage    PASS|FAIL  <lines/functions/branches/statements>
+e2e         PASS|FAIL|SKIPPED (why)
+build       PASS|FAIL  <one-line evidence>
+contrast    PASS|FAIL|SKIPPED (why)
+```
 
-### Security
-- [ ] No hardcoded secrets
-- [ ] Input validation present
-- [ ] No SQL injection risks
-- [ ] No XSS vulnerabilities
-
-### Build
-- [ ] Build succeeds
-- [ ] No warnings
-- [ ] Bundle size acceptable
-
-## Verification Report
-
-### Summary
-- Status: PASS: PASS / FAIL: FAIL
-- Score: X/Y checks passed
-
-### Details
-| Check | Status | Notes |
-|-------|--------|-------|
-| TypeScript | PASS:/FAIL: | [details] |
-| Lint | PASS:/FAIL: | [details] |
-| Tests | PASS:/FAIL: | [details] |
-| Coverage | PASS:/FAIL: | XX% (target: 80%) |
-| Build | PASS:/FAIL: | [details] |
-
-### Action Items
-[If FAIL, list what needs to be fixed]
-
----
-
-**NOTE**: Verification loop should be run before every commit and PR.
+Then: what failed and why, what you fixed, and what you could not verify. Do not commit or
+push unless asked.

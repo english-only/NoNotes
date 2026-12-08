@@ -1,167 +1,212 @@
-# NoNotes + Everything Claude Code (ECC)
+# NoNotes — Project Instructions
 
-**Version:** 2.2.1
+NoNotes is a local-first study application: courses → decks → cards, FSRS scheduling,
+PDF/URL ingestion, a Feynman-technique study mode, offline PWA support and AI-assisted
+generation. User data lives in the browser (IndexedDB via Dexie). The only server route is
+an SSRF-guarded URL-to-text proxy.
 
-# Everything Claude Code (ECC) — Agent Instructions
+**Precedence.** This file beats the global OpenCode instructions for anything
+project-specific. Global rules apply only where this file is silent. Where this file
+conflicts with a skill, a harness template, or generic best practice, this file wins — say
+so instead of silently following the other.
 
-This repository combines the **NoNotes** study application (Next.js) with the **ECC** (Everything Claude Code) agent-harness surfaces, providing 68 specialized agents, 286 skills, 94 commands, hooks, rules, and MCP conventions.
+> **Next.js 16 has breaking changes.** Read `node_modules/next/dist/docs/` (or the
+> installed `next` package's docs) before writing app code. The managed rule block at the
+> end of this file is re-added by `next dev`; keep it.
+
+## Current state — read this before planning
+
+- Branch `gen-makeover-phase-5`; last commit `cff4cc4`.
+- **The resume point is `docs/generational-makeover/EXECUTION-STATE.md`.** Read it first
+  and continue from there. Do not re-run completed work.
+- The working tree is intentionally dirty: ~79 modified files, **1,163 deletions** (the
+  stripped ECC harness directories), and untracked `docs/`, `scripts/`, `app/style-tile/`.
+  Never `reset --hard`, `clean`, `restore`, `stash` or overwrite unrelated work. Do not
+  stage files you did not change.
+- Do not commit, push or deploy unless explicitly asked.
+
+## Stack (verified against `node_modules`)
+
+| Concern | Choice |
+|---|---|
+| Framework | Next.js **16.4.3**, App Router, React **19.2.8**, TypeScript strict |
+| Styling | Tailwind CSS v4 (`@theme inline`), shadcn CLI, `base-nova` style |
+| Primitives | `@base-ui/react` (not Radix), `class-variance-authority`, `clsx`, `tailwind-merge` |
+| Icons | `lucide-react` |
+| Motion | `framer-motion` v13; helpers in `lib/motion.ts`; CSS tokens in `app/globals.css` |
+| Data | Dexie 4 / IndexedDB (`fake-indexeddb` in tests) |
+| AI | `@google/genai` + OpenAI-compatible providers; user-supplied keys |
+| Scheduling | `ts-fsrs` **5.4.1** (golden-pinned) |
+| PDF | `pdfjs-dist` (worker-based extraction) |
+| Validation | `zod` v4 |
+| Tests | Vitest + Testing Library + jsdom; Playwright for E2E |
+| PWA | Hand-written `public/sw.js`, `public/manifest.json` |
+
+## Commands — use these exact ones
+
+```bash
+npm run dev            # Next dev server
+npm run typecheck      # tsc --noEmit
+npm run lint           # eslint over app, components, lib
+npm run test           # vitest run
+npm run test:coverage  # vitest + coverage ratchet (never lower thresholds)
+npm run test:e2e       # Playwright
+npm run build          # production build — must pass before "done"
+npm run check:contrast # token contrast validation (scripts/check-contrast.mjs)
+```
+
+**Package manager: npm only.** `yarn.lock` and `.yarnrc.yml` are legacy leftovers from the
+upstream project; CI uses `npm ci`. Never introduce yarn/pnpm commands or lockfiles, and
+never regenerate `package-lock.json` with another tool. Node `>=22 <23`.
+
+## Scoped rules
+
+These load with this file and are binding in their area. Read the heading of the one that
+matches your change before you edit:
+
+| Area | File |
+|---|---|
+| IndexedDB, schema, repositories, migrations | `lib/db/AGENTS.md` |
+| Providers, generation, keys, budgets | `lib/ai/AGENTS.md` |
+| Workspace UI, components, states, a11y | `app/(workspace)/AGENTS.md` |
+| Vitest, Playwright, fixtures, golden data | `tests/AGENTS.md` |
+
+## Architecture map
+
+| Path | Responsibility |
+|---|---|
+| `app/(workspace)/**` | Authenticated app shell + routes; route-local components in `_components/` |
+| `app/page.tsx` | Marketing/landing page |
+| `app/api/extract-url/` | The only server route: SSRF-safe fetch, rate limit, text extraction |
+| `components/ui/` | shadcn-generated primitives (base-ui, not Radix) |
+| `components/layout/`, `components/search/` | Shell, navigation, command palette |
+| `lib/db/` | Dexie schema, client, repositories — all persistence goes through repositories |
+| `lib/ingestion/` | PDF/URL extraction, chunking, progress reporting |
+| `lib/ai/` | Provider registry, generation, evaluation, budgets, key vault |
+| `lib/fsrs/`, `lib/study/` | Scheduling and study-session logic |
+| `lib/search/`, `lib/analytics.ts` | Client-side search index and metrics |
+| `lib/security/` | CSRF, IP/trusted-client identity, safe fetch |
+| `tests/e2e/`, `tests/fixtures/` | Playwright journeys and fixtures |
+
+Data flow: UI → repository → Dexie. AI generation runs from the client against
+user-supplied keys; the server never sees them. Keep it that way.
+
+## Hard invariants (non-negotiable)
+
+1. **Never write rows in a loop.** One IndexedDB transaction per row is pathological:
+   1,000 chunks measured **4,067 ms** per-row vs **76 ms** with a single `bulkAdd` (53×).
+   Use `createChunks`, `bulkAdd`/`bulkPut` inside one `db.transaction`. Loop per-row only
+   when each row needs its own read-validate-write cycle.
+2. **Parallelise independent I/O with bounded concurrency.** Use a worker pool (8 workers
+   is the measured-safe value for `pdf.js`) writing into a preallocated array so output
+   order is preserved.
+3. **Long operations must report progress.** Anything over ~1 s (extraction, chunking,
+   generation) must surface progress via callback → state → visible status/bar. Silence
+   reads as a hang; this is the most-reported UX bug on the project.
+4. **Measure before and after.** No optimisation without a baseline, a variant table and a
+   correctness gate (tests + output equivalence). Record the winning measurement next to
+   the code.
+5. **Server state is not trusted.** Validate every request body with `zod`; never trust
+   client-supplied IDs, roles, prices or URLs.
+6. **Keys stay client-side and out of bundles.** No `NEXT_PUBLIC_*` secrets. The API route
+   never receives provider keys.
+7. **Service worker:** bump `CACHE_NAME` whenever shell/identity assets change; never cache
+   private API responses; verify offline behaviour by actually going offline.
+8. **Multi-row invariants use one transaction.** Deleting a course must cascade to decks,
+   cards and reviews (`lib/db/repositories/cascades.test.ts`).
+9. **Migrations keep user data.** Add a Dexie version + migration test; never destroy or
+   silently drop a table/field.
+10. **One writer per file.** Do not fan out parallel edits across the same module.
+
+## Design — source-of-truth ladder
+
+When sources disagree, use the **first applicable** one and say which you used. If the
+first has no answer, fall to the next; never blend two contradictory directions silently.
+
+1. **`app/globals.css`** — shipped semantic tokens, radii, motion layers. Non-negotiable
+   and never overridden by a design tool or kit.
+2. **`docs/generational-makeover/STYLE-TILE.md`** and the design sections of
+   `docs/generational-makeover/PRD-V3.md` — direction, accent, light/dark, glass material.
+3. **`docs/generational-makeover/ADR-REGISTER.md`** — structural/UX decisions
+   (ADR-07 service worker, ADR-08 route shells, ADR-12 search).
+4. **`docs/generational-makeover/STATES-MATRIX.md`** — required states per surface.
+5. **Better Design MCP** (`get-ui-principle`, `get-ux-principle`) — only to fill gaps the
+   repo docs do not cover. Never let it replace layers 1–4 or import a generic kit.
+6. **Better Design review tools** (`get-review-rules`, `check-comprehension`,
+   `inspect-spacing`) — verification only, after the build. Always safe to run.
+7. **Generic best practice** — last resort. Label it as a judgement call, not a project
+   rule.
+
+`~/.agents/skills/nonotes-product-design/SKILL.md` is referenced by `STYLE-TILE.md` but is
+**absent** from this machine. Do not invent its contents; treat layer 2 as the record.
+
+## Motion
+
+- Token sources: existing `--motion-instant/micro/short/medium/slow`,
+  `--motion-ease-out/-in-out/-in`, plus the registry `--ease-out-quart`, `--ease-out-expo`,
+  `--ease-in-out`, `--ease-spring`, `--duration-press/hover/popover/modal/page`.
+- Reuse tokens; never hardcode a one-off cubic-bezier or duration.
+- Never `transition: all` — name the properties.
+- Entrances use `--ease-out-quart` / `--motion-ease-out`; exits run at ~60% of entrance
+  duration; never start an entrance at scale 0 (start ≥ 0.95).
+- Extend `lib/motion.ts` (`INSTANT`, `MICRO`, `SHORT`, `MEDIUM`, `SLOW`, `EXIT`, `fadeUp`,
+  `fade`, `scaleFade`, `slideRight`, `slideUp`, `pageTransition`); do not inline variants.
+- Keep the global reduced-motion media query intact. No GSAP or second animation library.
+
+## Testing contract
+
+- Coverage ratchet in `vitest.config.ts` over `lib/**` and `app/**/_components/**`:
+  **lines 55, functions 47, branches 47, statements 54**. Never lower a threshold; raise
+  it with coverage.
+- Repository tests use `fake-indexeddb`; never touch real browser storage.
+- FSRS golden outputs are pinned to `ts-fsrs` 5.4.1 — do not update snapshots to make a
+  change pass. Change the scheduler only with a deliberate, reviewed decision.
+- Every bug fix gets a regression test. Every new critical journey gets a Playwright spec.
+- For visual/motion work, drive the real page at 360 px and desktop, including
+  reduced-motion, focus, empty and error states; read console and network errors.
+- If a check cannot run, say so and give the exact command to run it.
+
+## Definition of done
+
+Run, in order, whatever the change touches — and report the real output:
+
+1. `npm run typecheck`
+2. `npm run lint`
+3. `npm run test` (plus `npm run test:coverage` for `lib/**` or `_components/**`)
+4. `npm run test:e2e` for user-facing journeys
+5. `npm run build` (and `npm run check:contrast` for token changes)
+
+Never claim a check passed without running it. "Should work" is not evidence.
+
+## Where the truth lives
+
+| Question | File |
+|---|---|
+| What are we building, and why? | `docs/generational-makeover/PRD-V3.md` (v1/v2 are history) |
+| Where are we right now? | `docs/generational-makeover/EXECUTION-STATE.md` |
+| What did we decide, and why? | `docs/generational-makeover/ADR-REGISTER.md` |
+| What states must exist? | `docs/generational-makeover/STATES-MATRIX.md` |
+| Which findings are open? | `docs/generational-makeover/AUDIT-REGISTER.md` |
+| What is proven? | `docs/generational-makeover/M1-EVIDENCE.md`, `COVERAGE-LEDGER.md` |
+| What does it look like? | `docs/generational-makeover/STYLE-TILE.md`, `app/globals.css` |
+| How is the look judged? | `scripts/check-contrast.mjs`, `npm run check:contrast` |
+| AI provider design | `docs/ai-provider-browser-direct.md`, `docs/superpowers/specs/` |
+
+## Scope discipline
+
+- Do not add harness/agent files (`agents/`, `skills/`, `.claude/skills/`) to this repo.
+  Workflow comes from the global Superpowers setup.
+- Do not add a dependency when an installed one already solves the problem; check the
+  current docs and installed version first.
+- Do not refactor beyond the request. If a task reveals an unrelated defect, report it —
+  do not fix it in the same diff.
+
+<!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any app code. Heed deprecation notices.
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
-## Available Agents
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
-| Agent | Purpose | When to Use |
-|-------|---------|-------------|
-| planner | Implementation planning | Complex features, refactoring |
-| architect | System design and scalability | Architectural decisions |
-| tdd-guide | Test-driven development | New features, bug fixes |
-| code-reviewer | Code quality and maintainability | After writing/modifying code |
-| security-reviewer | Vulnerability detection | Before commits, sensitive code |
-| spec-miner | Brownfield spec extraction | Onboarding brownfield projects to spec-driven development |
-| build-error-resolver | Fix build/type errors | When build fails |
-| e2e-runner | End-to-end Playwright testing | Critical user flows |
-| refactor-cleaner | Dead code cleanup | Code maintenance |
-| doc-updater | Documentation and codemaps | Updating docs |
-| cpp-reviewer | C/C++ code review | C and C++ projects |
-| cpp-build-resolver | C/C++ build errors | C and C++ build failures |
-| fsharp-reviewer | F# functional code review | F# projects |
-| docs-lookup | Documentation lookup via Context7 | API/docs questions |
-| go-reviewer | Go code review | Go projects |
-| go-build-resolver | Go build errors | Go build failures |
-| kotlin-reviewer | Kotlin/Android/KMP projects | Kotlin code review |
-| kotlin-build-resolver | Kotlin/Gradle build errors | Kotlin build failures |
-| database-reviewer | PostgreSQL/Supabase specialist | Schema design, query optimization |
-| python-reviewer | Python code review | Python projects |
-| django-reviewer | Django apps, DRF APIs, ORM, migrations | Django code review |
-| django-build-resolver | Django build, migration, and setup errors | Django startup, dependency, migration, collectstatic failures |
-| java-reviewer | Java and Spring Boot code review | Java/Spring Boot projects |
-| java-build-resolver | Java/Maven/Gradle build errors | Java/Maven/Gradle build failures |
-| loop-operator | Autonomous loop execution | Run loops safely, monitor stalls, intervene |
-| harness-optimizer | Harness config tuning | Reliability, cost, throughput |
-| rust-reviewer | Rust code review | Rust projects |
-| rust-build-resolver | Rust build errors | Rust build failures |
-| pytorch-build-resolver | PyTorch runtime/CUDA/training errors | PyTorch build/training failures |
-| mle-reviewer | Production ML pipeline review | ML pipelines, evals, serving, monitoring, rollback |
-| rag-pipeline-reviewer | RAG pipeline review | Retrieval quality, chunking, reranking, RAGAS evaluation coverage |
-| typescript-reviewer | TypeScript/JavaScript code review | TypeScript/JavaScript projects |
-
-## Agent Orchestration
-
-**ECC is the operating default.** Every task runs through the ECC harness natively — do not wait to be asked:
-
-1. **Methodology from `skills/`** — load the relevant SKILL.md before acting: `tdd-workflow` for behavioral changes, `verification-loop` before claiming anything is done, `security-review` for auth/input/secrets/API endpoints, `react-performance` + `benchmark-optimization-loop` for anything user-facing and slow, `search-first` for research.
-2. **Review from `agents/`** — apply the matching agent's checklist inline at the review stage: `code-reviewer` + `typescript-reviewer` on every diff, `security-reviewer` on anything touching API routes, keys, or user input, `build-error-resolver` when the gate is red, `architect` before cross-cutting refactors.
-3. **Rules from `rules/` are binding** — immutability, error handling, file-size limits; they constrain all code written here.
-4. **Be explicit about harness limits** — if the runtime cannot spawn subagents, read the agent/skill files directly and apply their checklists inline; never skip a stage because a subagent isn't available.
-
-Use agents proactively without user prompt:
-- Complex feature requests → **planner**
-- Code just written/modified → **code-reviewer**
-- Bug fix or new feature → **tdd-guide**
-- Architectural decision → **architect**
-- Security-sensitive code → **security-reviewer**
-- Brownfield project onboarding → **spec-miner**
-- Autonomous loops / loop monitoring → **loop-operator**
-- Harness config reliability and cost → **harness-optimizer**
-- RAG/retrieval pipeline changes → **rag-pipeline-reviewer**
-
-Use parallel execution for independent operations — launch multiple agents simultaneously.
-
-## Security Guidelines
-
-**Before ANY commit:**
-- No hardcoded secrets (API keys, passwords, tokens)
-- All user inputs validated
-- SQL injection prevention (parameterized queries)
-- XSS prevention (sanitized HTML)
-- CSRF protection enabled
-- Authentication/authorization verified
-- Rate limiting on all endpoints
-- Error messages don't leak sensitive data
-
-**Secret management:** NEVER hardcode secrets. Use environment variables or a secret manager. Validate required secrets at startup. Rotate any exposed secrets immediately.
-
-**If security issue found:** STOP → use security-reviewer agent → fix CRITICAL issues → rotate exposed secrets → review codebase for similar issues.
-
-## Coding Style
-
-**Immutability (CRITICAL):** Always create new objects, never mutate. Return new copies with changes applied.
-
-**File organization:** Many small files over few large ones. 200-400 lines typical, 800 max. Organize by feature/domain, not by type. High cohesion, low coupling.
-
-**Error handling:** Handle errors at every level. Provide user-friendly messages in UI code. Log detailed context server-side. Never silently swallow errors.
-
-**Input validation:** Validate all user input at system boundaries. Use schema-based validation. Fail fast with clear messages. Never trust external data.
-
-## Performance Rules (Ingestion & Bulk DB Writes)
-
-Learned the hard way while fixing slow large-PDF ingestion (57 MB textbook took minutes to process):
-
-1. **Never write rows in a loop.** One IndexedDB/Dexie transaction per row is pathologically slow at scale — 1,000 chunks measured **4,067 ms** via a per-row `createChunk` loop vs **76 ms** via a single `bulkAdd` (53×). Batch writes exist for this: prefer `createChunks` (chunk-repository), `bulkAdd`/`bulkPut` inside a `db.transaction`, or a single composed write. Only loop per-row when each row genuinely needs its own read-validate-write cycle.
-
-2. **Parallelize independent I/O with bounded concurrency.** Sequential `await` loops over pages/URLs/rows serialize independent work. Use a worker-pool pattern (8 workers measured as a safe default for pdf.js page extraction); write results into a preallocated array indexed by input order so output stays deterministic.
-
-3. **Long operations must report progress.** Any processing expected to exceed ~1 s (PDF extraction, chunking, generation) must surface progress to the UI (callback → state → visible status text/bar). Silence reads as a hang; a hung-looking upload is the #1 reported UX bug even when throughput is fine.
-
-4. **Measure before and after (benchmark-optimization-loop skill).** No optimization without a baseline number, a variant table, and a correctness gate (existing tests + output equivalence). Record the winning variant's measurement next to the code that implements it.
-
-5. **When optimizing anything user-facing in this repo, activate the `react-performance` and `benchmark-optimization-loop` skills first**, and use the `performance-optimizer` agent for review of the change.
-
-## Testing Requirements
-
-**Minimum coverage: 80%** (ECC surface; app targets documented in the app test plan)
-
-Test types:
-1. **Unit tests** — Individual functions, utilities, components
-2. **Integration tests** — API endpoints, database operations
-3. **E2E tests** — Critical user flows
-
-**TDD workflow:**
-1. Write test first (RED) — test should FAIL
-2. Write minimal implementation (GREEN) — test should PASS
-3. Refactor (IMPROVE) — verify coverage
-
-## Development Workflow
-
-1. **Plan** — Use planner agent, identify dependencies and risks, break into phases
-2. **TDD** — Use tdd-guide agent, write tests first, implement, refactor
-3. **Review** — Use code-reviewer agent immediately, address CRITICAL/HIGH issues
-4. **Capture knowledge in the right place**
-   - Personal debugging notes, preferences, and temporary context → auto memory
-   - Team/project knowledge → the project's existing docs structure
-5. **Commit** — Conventional commits format, comprehensive PR summaries
-
-## Workflow Surface Policy
-
-- `skills/` is the canonical ECC workflow surface.
-- New workflow contributions should land in `skills/` first.
-- `.claude/skills/` mirrors curated skills for harnesses that auto-load that path (Freebuff, Claude Code).
-
-## App Commands (NoNotes)
-
-```bash
-npm run dev         # Next.js dev server
-npm run build       # production build
-npm run typecheck   # tsc --noEmit
-npm run test        # vitest
-npm run test:coverage # vitest + coverage ratchet
-npm run test:e2e    # playwright
-```
-
-## Project Structure
-
-```
-app/, components/, lib/   — NoNotes application (Next.js App Router)
-agents/          — 68 specialized subagents
-skills/          — 286 workflow skills and domain knowledge
-.claude/skills/  — flat mirror of skills/ for harness auto-loading
-hooks/                    — trigger-based automations
-rules/                    — always-follow guidelines (common + per-language)
-tests/e2e/                — Playwright end-to-end suite
-```
-
-## Git Workflow
-
-**Commit format:** `<type>: <description>` — Types: feat, fix, refactor, docs, test, chore, perf, ci
+<!-- END:nextjs-agent-rules -->

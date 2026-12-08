@@ -6,14 +6,21 @@ When modifying NoNotes frontend code, follow these rules in order.
 
 ### Load Required Skills
 
-- `nonotes-product-design` — the 410-rule master quality ruleset (typography, color, spacing, motion, interaction states, component behavior, anti-patterns)
-- `ui-ux-pro-max` — UX guidelines, accessibility rules, animation/typography/color/component patterns
-- `react-best-practices` — Vercel's 57 React/Next.js performance rules (waterfalls, bundle, re-render, hydration)
-- `tailwind-css-patterns` — Tailwind utility composition, responsive design, dark mode
+- `nonotes-product-design` — the 410-rule master quality ruleset (typography, color, spacing, motion, interaction states, component behavior, anti-patterns). Ships with the harness; load it before writing frontend code
+- `motion-ui` — the motion system: durations, easings, entering/exiting variants, reduced-motion gating
 - `code-reviewer` — review methodology before marking anything complete
-- `verification-before-completion` — never claim "done" without running tests
+- `verification-before-completion` — never claim "done" without running testsA skill named here but absent from the harness is itself a bug: a rule that cannot be loaded cannot be followed. Fix the reference rather than working around it.
 
-### Inspect Existing
+### QA habits that survive the checklist deletion
+
+The old `.agents/FRONTEND_QA_CHECKLIST.md` is no longer a standalone file; the useful parts of it live here and in the automated gates below. Keep these in mind on every PR, especially mobile and dialog surfaces:
+
+- Mobile: no horizontal overflow at 390×844; dialogs fit the viewport; touch targets adequately spaced; forms usable with labels visible and inputs full-width; navigation sheet opens/closes correctly.
+- Interaction states: hover, focus, active/pressed, disabled, loading, error, and success all have distinct feedback; disabled state prevents double-submit.
+- Accessibility: form inputs have `<label>` with `htmlFor`; icon-only buttons have `aria-label`; focus is visible; dialogs trap focus and close on Escape; screen-reader semantics are correct; reduced motion is respected; color is never the only indicator.
+- Regression: the automated gates below are the real acceptance criteria — run them and keep them green.
+
+ ### Inspect Existing
 
 1. Check `components/ui/` for existing primitives
 2. Check the relevant page `_components/` directory for reusable patterns
@@ -24,7 +31,7 @@ When modifying NoNotes frontend code, follow these rules in order.
 
 1. **Existing NoNotes components** — `components/ui/`, page `_components/`
 2. **shadcn/ui official** — `npx shadcn@latest add <component>` (source-owned, customizable)
-3. **Approved external sources** — Aceternity UI / Magic UI / React Bits (copy source code only; never install as a dependency; retain license header; adapt to Deep Space Ink tokens)
+3. **Approved external sources** — Aceternity UI / Magic UI / React Bits (copy source code only; never install as a dependency; retain license header; adapt to the design tokens in §3)
 4. **Custom build** — only if none of the above fit
 
 See `COMPONENT_DECISION_MATRIX.md` for the full "when I need X → use Y" table.
@@ -32,6 +39,8 @@ See `COMPONENT_DECISION_MATRIX.md` for the full "when I need X → use Y" table.
 ## 3. Design Tokens (DO NOT DEVIATE)
 
 - **Colors:** CSS variables only (`var(--primary)`, `var(--border)`, `var(--muted-foreground)`)
+- **Accent roles:** `--primary` is the accent as a **fill**. Where the accent is the **text** colour on a glass panel, use `--primary-ink` (`text-primary-ink`); `text-primary` is correct directly on the canvas. Measured: the accent as text over veiled glass is 6.09:1 with `--primary-ink` and 3.56:1 with `--primary`, which fails
+- **Glass material:** use the `.glass-frosted` / `.glass-veiled` / `.glass-overlay` utilities; never hand-roll `backdrop-filter`. `frosted` (72%, 14px) is decorative depth and MUST NOT carry text. `veiled` (94%, 18px) carries cards and copy. `overlay` (96%, 22px) is for dialogs, sheets and the command palette. Frosting is carried by **blur, not transparency** — a translucent text surface fails contrast the moment a bright page or photo sits behind it
 - **Fonts:** `font-heading` / `font-sans` / `font-mono`
 - **Spacing:** Tailwind 4px scale (gap-1/2/3/4/6/8)
 - **Radius:** `rounded-lg` (buttons), `rounded-xl` (cards/dialogs), `rounded-2xl` (hero/containers), `rounded-full` (progress)
@@ -60,9 +69,10 @@ Every page MUST:
 Run the full verification suite:
 
 ```bash
-npm test           # 268 unit/integration tests
+npm test           # unit/integration suite
 npm run typecheck  # must be clean
 npm run lint       # 0 errors, 0 warnings
+npm run check:contrast  # WCAG floor for both themes; must exit 0
 npm run build      # must compile
 npm run test:e2e   # all Playwright scenarios, 0 retries
 ```
@@ -81,8 +91,9 @@ Go through the FRONTEND_REVIEW_CHECKLIST.md gate before marking anything complet
 ## 6. Prohibited (EXPLICIT BAN)
 
 - Dead buttons / fake links (links to `#`, `onClick` on divs)
-- Generic AI-SaaS UI patterns (violet-on-white gradient hero, random glassmorphism)
-- Random gradients, glows, or decorative animation in the app surface
+- Generic AI-SaaS UI patterns (violet-on-white gradient hero)
+- Ungoverned glassmorphism — a translucent panel carrying text without the measured tier contract in §3. Glass depth is the direction; glass without a contrast floor is not
+- Random gradients, glows, or decorative animation in the app surface. Permitted: the single token-driven ambient layer (`--ambient-intensity`) and motion that respects `prefers-reduced-motion`
 - Emoji as icons (use Lucide)
 - Multiple competing UI libraries in one component tree
 - Removing focus rings to "clean up" the design
@@ -91,3 +102,5 @@ Go through the FRONTEND_REVIEW_CHECKLIST.md gate before marking anything complet
 - `eslint-disable` to hide real issues
 - Fake metrics or fabricated product claims
 - Tooltips or alerts with generic boilerplate copy
+
+`rules/web/design-quality.md` lists "Glassmorphism with real depth" as a *worthwhile* direction. The resolution between that file and this ban: **random glass is banned, systematic measured glass is the direction.**
