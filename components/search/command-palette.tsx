@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-import { search as searchIndex, rebuildIndex, onIndexChange } from "@/lib/search/index";
+import { search as searchIndex, getIndex, onIndexChange } from "@/lib/search/index";
 import type { SearchResult } from "@/lib/search/types";
 import { Button } from "@/components/ui/button";
 
@@ -43,20 +43,25 @@ export function CommandPalette() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [indexRevision, setIndexRevision] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const wasOpenRef = useRef(false);
   const router = useRouter();
 
-  // Build index on mount and subscribe to changes
+  // A data write invalidates the index and notifies us. We only record that
+  // our results may be stale — rebuilding happens lazily through getIndex()
+  // on the next open/query. Calling rebuildIndex() here would loop forever
+  // because invalidation is what triggered this listener.
+  useEffect(() => onIndexChange(() => setIndexRevision((r) => r + 1)), []);
+
+  // Warm the index once per open. getIndex() reuses the cache and shares any
+  // in-flight build, so opening repeatedly does not re-read the database.
   useEffect(() => {
-    void rebuildIndex();
-    const unsub = onIndexChange(() => {
-      void rebuildIndex();
-    });
-    return unsub;
-  }, []);
+    if (!open) return;
+    void getIndex();
+  }, [open]);
 
   // Keyboard shortcut to open
   useEffect(() => {
@@ -115,8 +120,12 @@ export function CommandPalette() {
     startTransition(() => {
       setLoading(true);
     });
+    // Ignore a stale response if the query or the index changed while the
+    // (possibly full) index build was in flight.
+    let cancelled = false;
     const timer = setTimeout(() => {
       void searchIndex(query).then((r) => {
+        if (cancelled) return;
         startTransition(() => {
           setResults(r);
           setSelectedIndex(0);
@@ -125,8 +134,11 @@ export function CommandPalette() {
       });
     }, 150);
 
-    return () => clearTimeout(timer);
-  }, [query]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, indexRevision]);
 
   const navigateTo = useCallback(
     (result: SearchResult) => {
@@ -190,7 +202,7 @@ export function CommandPalette() {
       >
         <Search aria-hidden="true" className="size-3.5" />
         <span className="hidden sm:inline">Search</span>
-        <kbd className="hidden rounded-md border border-border/40 bg-muted/30 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground/60 sm:inline">
+        <kbd className="hidden rounded-md border border-border/40 bg-muted/30 px-1.5 py-0.5 font-mono text-2xs text-muted-foreground sm:inline">
           ⌘K
         </kbd>
       </Button>
@@ -202,13 +214,13 @@ export function CommandPalette() {
       {/* Backdrop */}
       <div
         aria-hidden="true"
-        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs"
+        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-(--scrim-blur)"
         onClick={() => setOpen(false)}
       />
 
       {/* Dialog */}
       <div
-        className="fixed left-1/2 top-[12%] z-50 w-full max-w-lg -translate-x-1/2 rounded-xl border border-border/60 bg-card/95 shadow-2xl backdrop-blur-sm"
+        className="glass-overlay fixed left-1/2 top-[12%] z-50 w-full max-w-lg -translate-x-1/2 rounded-xl"
         aria-label="Search"
         aria-modal="true"
         onKeyDown={handleKeyDown}
@@ -218,7 +230,7 @@ export function CommandPalette() {
         <div className="flex items-center gap-3 border-b border-border/40 px-4">
           <Search
             aria-hidden="true"
-            className="size-4 shrink-0 text-muted-foreground/60"
+            className="size-4 shrink-0 text-muted-foreground"
           />
           <input
             ref={inputRef}
@@ -231,7 +243,7 @@ export function CommandPalette() {
             aria-controls="search-results"
             aria-expanded={results.length > 0}
             aria-label="Search"
-            className="h-12 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/50"
+            className="h-12 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search courses, decks, flashcards..."
             role="combobox"
@@ -239,7 +251,7 @@ export function CommandPalette() {
             value={query}
           />
           {loading && (
-            <Loader2 aria-hidden="true" className="size-4 animate-spin text-muted-foreground/60" />
+            <Loader2 aria-hidden="true" className="size-4 animate-spin text-muted-foreground" />
           )}
           <Button
             aria-label="Close search"
@@ -264,7 +276,7 @@ export function CommandPalette() {
               <p className="text-sm text-muted-foreground">
                 No results found for &ldquo;{query}&rdquo;
               </p>
-              <p className="mt-1 text-xs text-muted-foreground/50">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Try a different search term
               </p>
             </div>
@@ -287,24 +299,24 @@ export function CommandPalette() {
               >
                 <Icon
                   aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-muted-foreground/50"
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="truncate font-medium text-foreground">
                       {result.title}
                     </span>
-                    <span className="shrink-0 rounded-md bg-muted/40 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground/70">
+                    <span className="shrink-0 rounded-md bg-muted/40 px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">
                       {TYPE_LABELS[result.type]}
                     </span>
                   </div>
                   {result.excerpt && (
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground/60">
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
                       {result.excerpt}
                     </p>
                   )}
                   {result.parent && (
-                    <p className="mt-0.5 text-[10px] text-muted-foreground/40">
+                    <p className="mt-0.5 text-2xs text-muted-foreground/40">
                       in {result.parent.title}
                     </p>
                   )}
@@ -316,7 +328,7 @@ export function CommandPalette() {
 
         {/* Footer hint */}
         {query.trim() && results.length > 0 && (
-          <div className="border-t border-border/40 px-4 py-2 text-[10px] text-muted-foreground/50">
+          <div className="border-t border-border/40 px-4 py-2 text-2xs text-muted-foreground">
             {results.length} result{results.length !== 1 ? "s" : ""} · ↑↓ navigate · ↵ select · esc close
           </div>
         )}

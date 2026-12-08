@@ -16,6 +16,7 @@ import {
   clearAllData,
   getStorageInfo,
   type ImportMode,
+  type ImportProgress,
 } from "@/lib/data-import";
 
 export function SettingsPage() {
@@ -45,6 +46,7 @@ export function SettingsPage() {
     validation: Awaited<ReturnType<typeof validateImport>>;
   } | null>(null);
   const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [importResult, setImportResult] = useState<string | null>(null);
   const [importMode, setImportMode] = useState<ImportMode>("merge");
 
@@ -70,9 +72,10 @@ export function SettingsPage() {
     if (!importPreview) return;
 
     setImporting(true);
+    setImportProgress({ step: "Preparing import", current: 0, total: 0 });
     setImportResult(null);
     try {
-      const result = await importData(importPreview.data, importMode);
+      const result = await importData(importPreview.data, importMode, setImportProgress);
       if (result.success) {
         const s = result.imported;
         setImportResult(
@@ -91,6 +94,7 @@ export function SettingsPage() {
       setImportResult(`Import failed: ${message}`);
     } finally {
       setImporting(false);
+      setImportProgress(null);
     }
   }, [importPreview, importMode]);
 
@@ -137,31 +141,32 @@ export function SettingsPage() {
   }, [resetConfirm]);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
-      <section className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-        <div className="max-w-2xl">
-          <p className="mb-3 text-xs font-medium tracking-[0.18em] text-primary uppercase">
-            Workspace controls
-          </p>
-          <h1 className="font-heading text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
-            Your workspace, your defaults.
-          </h1>
-        </div>
-      </section>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
+      <header className="max-w-2xl">
+        <h1 className="font-heading text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl">
+          Settings
+        </h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          AI providers, data portability, storage, and privacy.
+        </p>
+      </header>
 
-      {/* ── AI Provider ──────────────────────────────────────────── */}
-      <AiProviderSection />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(19rem,1fr)]">
+        <div className="min-w-0">
+          {/* ── AI Provider ────────────────────────────────────────── */}
+          <AiProviderSection />
+        </div>
+        <aside aria-label="Data and privacy settings" className="flex min-w-0 flex-col gap-8 lg:pt-6">
 
       {/* ── Data Export ──────────────────────────────────────────── */}
-      <section className="rounded-xl border border-border/60 bg-card/40 p-6 transition-colors hover:bg-card/60">
+      <section className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
           <Download aria-hidden="true" className="size-5 text-primary" />
           <div>
             <h2 className="font-heading text-lg font-semibold">Export Data</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Download all your study data as a JSON file. This includes
-              courses, decks, flashcards, review history, sources, and
-              Feynman attempts. Your API key is never included.
+              Download all study data as JSON, including reviews and sources.
+              Keys are never included.
             </p>
           </div>
         </div>
@@ -188,15 +193,13 @@ export function SettingsPage() {
       </section>
 
       {/* ── Data Import ──────────────────────────────────────────── */}
-      <section className="rounded-xl border border-border/60 bg-card/40 p-6 transition-colors hover:bg-card/60">
+      <section className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
           <Upload aria-hidden="true" className="size-5 text-primary" />
           <div>
             <h2 className="font-heading text-lg font-semibold">Import Data</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Restore data from a previously exported NoNotes JSON file.
-              Choose whether to merge with existing data or replace it
-              entirely.
+              Restore a NoNotes JSON export. Choose merge or replace.
             </p>
           </div>
         </div>
@@ -260,7 +263,7 @@ export function SettingsPage() {
                 )}
 
                 {importPreview.validation.warnings.length > 0 && (
-                  <div className="mt-2 text-sm text-amber-400">
+                  <div className="mt-2 text-sm text-warning">
                     {importPreview.validation.warnings.map((w, i) => (
                       <p key={i}>{w}</p>
                     ))}
@@ -308,6 +311,14 @@ export function SettingsPage() {
                   Cancel
                 </Button>
               </div>
+              {importing && importProgress && (
+                <p className="text-sm text-muted-foreground" role="status">
+                  {importProgress.step}
+                  {importProgress.total > 0
+                    ? ` (${importProgress.current}/${importProgress.total})`
+                    : "…"}
+                </p>
+              )}
             </div>
           )}
 
@@ -322,26 +333,24 @@ export function SettingsPage() {
       </section>
 
       {/* ── Storage ──────────────────────────────────────────────── */}
-      <section className="rounded-xl border border-border/60 bg-card/40 p-6 transition-colors hover:bg-card/60">
+      <section className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
           <Database aria-hidden="true" className="size-5 text-primary" />
           <div>
             <h2 className="font-heading text-lg font-semibold">Storage</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              All data is stored locally in your browser using IndexedDB.
-              Nothing is sent to external servers unless you explicitly use AI
-              generation (which requires your own API key).
+              Study data stays in this browser via IndexedDB.
             </p>
           </div>
         </div>
 
         {storageInfo && (
           <div className="mt-6">
-            <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 text-sm">
               {Object.entries(storageInfo.tables).map(([table, count]) => (
                 <div key={table} className="flex flex-col">
-                  <span className="text-xs text-muted-foreground capitalize">
-                    {table}
+                  <span className="text-xs text-muted-foreground">
+                    {table.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase())}
                   </span>
                   <span className="font-medium">{count.toLocaleString()}</span>
                 </div>
@@ -355,7 +364,7 @@ export function SettingsPage() {
       </section>
 
       {/* ── Danger Zone ──────────────────────────────────────────── */}
-      <section className="rounded-xl border border-destructive/20 bg-destructive/[0.03] p-6">
+      <section className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
           <AlertTriangle aria-hidden="true" className="size-5 text-destructive" />
           <div>
@@ -363,8 +372,7 @@ export function SettingsPage() {
               Danger Zone
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Permanently delete all study data from this browser. This action
-              cannot be undone. Export your data first if you want a backup.
+              Permanently delete all study data. This cannot be undone.
             </p>
           </div>
         </div>
@@ -399,22 +407,17 @@ export function SettingsPage() {
       </section>
 
       {/* ── Privacy ──────────────────────────────────────────────── */}
-      <section className="rounded-xl border border-border/60 bg-card/40 p-6 transition-colors hover:bg-card/60">
+      <section className="flex flex-col gap-3">
         <h2 className="font-heading text-lg font-semibold">Privacy</h2>
         <div className="mt-4 flex flex-col gap-3 text-sm text-muted-foreground">
           <p>
-            All study data is stored locally in your browser using IndexedDB.
-            Nothing is sent to external servers unless you explicitly use AI
-            generation (which requires your own API key).
-          </p>
-          <p>
-            Your API keys are stored in localStorage and are only used to
-            make direct requests to the AI provider you configure from your
-            browser. Keys are never exported and never sent to NoNotes
-            servers.
+            Provider keys are encrypted in this browser and sent only to your
+            chosen provider. No study data or keys reach NoNotes servers.
           </p>
         </div>
       </section>
+        </aside>
+      </div>
     </div>
   );
 }

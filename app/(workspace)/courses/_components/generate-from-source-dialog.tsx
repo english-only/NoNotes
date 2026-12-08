@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, startTransition, useState } from "react";
+import { useCallback, useEffect, startTransition, useRef, useState } from "react";
 import { Check, Loader2, Pencil, Sparkles, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -54,6 +54,7 @@ export function GenerateFromSourceDialog({
   const [error, setError] = useState<string | null>(null);
   const [reviewCards, setReviewCards] = useState<ReviewCard[]>([]);
   const [wasOpen, setWasOpen] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
 
   // Reset on open
   if (open && !wasOpen) {
@@ -108,7 +109,7 @@ export function GenerateFromSourceDialog({
   }, [selectedSourceId]);
 
   const handleGenerate = useCallback(async () => {
-    if (!isProviderConfigured()) {
+    if (!(await isProviderConfigured())) {
       setError(
         `No ${getActiveProviderLabel()} connection configured. Add an API key in Settings first.`
       );
@@ -117,6 +118,8 @@ export function GenerateFromSourceDialog({
 
     setStep("generating");
     setError(null);
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     try {
       // Dynamic import keeps the @google/genai + zod chunk (~615KB) out of the
@@ -127,6 +130,7 @@ export function GenerateFromSourceDialog({
         sourceId: selectedSourceId,
         deckId,
         cardCount,
+        signal: controller.signal,
       });
 
       setReviewCards(
@@ -143,12 +147,31 @@ export function GenerateFromSourceDialog({
       setTruncated(result.truncated);
       setStep("review");
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setError("Generation stopped.");
+        setStep("select");
+        return;
+      }
       setError(
         err instanceof Error ? err.message : "Generation failed. Please try again."
       );
       setStep("select");
+    } finally {
+      abortRef.current = null;
     }
   }, [selectedSourceId, deckId, cardCount]);
+
+  const handleStop = useCallback(() => {
+    abortRef.current?.abort();
+  }, []);
+
+  const handleDialogOpenChange = useCallback(
+    (next: boolean) => {
+      if (!next) abortRef.current?.abort();
+      onOpenChange(next);
+    },
+    [onOpenChange],
+  );
   const handlePersist = useCallback(async () => {
     setStep("persisting");
     setError(null);
@@ -201,7 +224,7 @@ export function GenerateFromSourceDialog({
   const acceptedCount = reviewCards.filter((c) => c.accepted).length;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -292,11 +315,16 @@ export function GenerateFromSourceDialog({
               aria-hidden="true"
               className="size-8 animate-spin text-primary"
             />
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground" role="status">
               {step === "generating"
-                ? `Generating ${cardCount} flashcards from source material...`
+                ? `Generating up to ${cardCount} flashcards from source material...`
                 : "Saving accepted cards..."}
             </p>
+            {step === "generating" && (
+              <Button onClick={handleStop} type="button" variant="outline">
+                Stop
+              </Button>
+            )}
           </div>
         )}
 
@@ -304,7 +332,7 @@ export function GenerateFromSourceDialog({
           <div className="flex flex-col gap-3 max-h-[400px] overflow-y-auto">
             {truncated && (
               <p
-                className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-300"
+                className="rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning"
                 role="status"
               >
                 Some parts of the source could not be used for generation —
