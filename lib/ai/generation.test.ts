@@ -6,6 +6,7 @@ import { createDeck } from "@/lib/db/repositories/deck-repository";
 import { createSource } from "@/lib/db/repositories/source-repository";
 import { createChunk } from "@/lib/db/repositories/chunk-repository";
 import {
+  allocateCardBudget,
   generateFromSource,
   persistAcceptedCards,
   planGenerationBatches,
@@ -65,6 +66,69 @@ describe("generation service", () => {
       expect(planGenerationBatches(chunks)).toHaveLength(1);
     });
 
+    it("allocates the total card budget across batches without exceeding it", () => {
+      expect(allocateCardBudget(5, 3)).toEqual([2, 2, 1]);
+      expect(allocateCardBudget(1, 4)).toEqual([1, 0, 0, 0]);
+      expect(allocateCardBudget(4, 4).reduce((a, b) => a + b, 0)).toBe(4);
+    });
+
+    it("stops before making a provider call when cancelled", async () => {
+      const course = await createCourse({ title: "Anatomy" });
+      const deck = await createDeck({ courseId: course.id, title: "Bones" });
+      const source = await createSource({
+        courseId: course.id,
+        title: "Cancelled source",
+        type: "text",
+        rawContent: "",
+        processedContent: "",
+      });
+      await createChunk({ sourceId: source.id, ordinal: 0, content: "small" });
+      const provider: AIProvider = {
+        name: "cancel-spy",
+        generateFlashcards: vi.fn(),
+        evaluateExplanation: vi.fn(),
+      };
+      const controller = new AbortController();
+      controller.abort();
+      await expect(
+        generateFromSource({
+          provider,
+          sourceId: source.id,
+          deckId: deck.id,
+          cardCount: 3,
+          signal: controller.signal,
+        }),
+      ).rejects.toMatchObject({ name: "AbortError" });
+      expect(provider.generateFlashcards).not.toHaveBeenCalled();
+    });
+
+    it("does not ask each batch for the full total", async () => {
+      const course = await createCourse({ title: "Anatomy" });
+      const deck = await createDeck({ courseId: course.id, title: "Bones" });
+      const source = await createSource({
+        courseId: course.id,
+        title: "Three regions",
+        type: "text",
+        rawContent: "",
+        processedContent: "",
+      });
+      for (let i = 0; i < 3; i += 1) {
+        await createChunk({ sourceId: source.id, ordinal: i, content: "z".repeat(60_000) });
+      }
+      const requested: number[] = [];
+      const provider: AIProvider = {
+        name: "budget-spy",
+        generateFlashcards: vi.fn(async (input) => {
+          requested.push(input.cardCount);
+          return { flashcards: Array.from({ length: input.cardCount }, (_, i) => ({ prompt: `Q${i}`, answer: "A" })) };
+        }),
+        evaluateExplanation: vi.fn(),
+      };
+      const result = await generateFromSource({ provider, sourceId: source.id, deckId: deck.id, cardCount: 5 });
+      expect(requested.reduce((a, b) => a + b, 0)).toBe(5);
+      expect(result.flashcards.length).toBeLessThanOrEqual(5);
+    });
+
     it("generates cards from every batch, not just the first, for oversized sources", async () => {
       const course = await createCourse({ title: "Anatomy" });
       const deck = await createDeck({ courseId: course.id, title: "Bones" });
@@ -106,7 +170,7 @@ describe("generation service", () => {
         provider,
         sourceId: source.id,
         deckId: deck.id,
-        cardCount: 1,
+        cardCount: 4,
       });
 
       // All 8 chunks were seen across 4 batch calls.
@@ -153,7 +217,7 @@ describe("generation service", () => {
         provider,
         sourceId: source.id,
         deckId: deck.id,
-        cardCount: 1,
+        cardCount: 3,
       });
 
       // Batches [0,1], [2,3], [4,5] run; the one starting at ordinal 2 fails,

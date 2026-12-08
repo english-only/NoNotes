@@ -2,9 +2,13 @@
 
 import { useEffect } from "react";
 
+import { ServiceWorkerUpdate } from "@/components/service-worker-update";
+
 /**
- * Registers the service worker for PWA offline caching.
- * Only runs in production and in browsers that support service workers.
+ * Registers the PWA service worker in production only.
+ *
+ * The worker installs and sits in `waiting`; the user gets an explicit update
+ * affordance instead of `skipWaiting` replacing chunks under an open tab.
  */
 export function ServiceWorkerRegistration() {
   useEffect(() => {
@@ -16,11 +20,70 @@ export function ServiceWorkerRegistration() {
       return;
     }
 
-    void navigator.serviceWorker.register("/sw.js").catch(() => {
-      // Service worker registration failure is non-critical.
-      // The app remains fully functional without offline support.
-    });
+    let disposed = false;
+    let reloading = false;
+
+    const announce = () => {
+      if (!disposed) window.dispatchEvent(new Event("nonotes:sw-update"));
+    };
+
+    const onControllerChange = () => {
+      if (reloading) return;
+      reloading = true;
+      window.location.reload();
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void navigator.serviceWorker
+          .getRegistration()
+          .then((registration) => registration?.update())
+          .catch(() => {});
+      }
+    };
+
+    navigator.serviceWorker.addEventListener(
+      "controllerchange",
+      onControllerChange,
+    );
+    document.addEventListener("visibilitychange", onVisibility);
+
+    void navigator.serviceWorker
+      .register("/sw.js")
+      .then((registration) => {
+        if (registration.waiting && navigator.serviceWorker.controller) {
+          announce();
+        }
+        registration.addEventListener("updatefound", () => {
+          const worker = registration.installing;
+          worker?.addEventListener("statechange", () => {
+            if (worker.state === "installed" && navigator.serviceWorker.controller) {
+              announce();
+            }
+          });
+        });
+      })
+      .catch(() => {
+        // Registration failure is non-critical; the app stays online-first.
+      });
+
+    const interval = window.setInterval(() => {
+      void navigator.serviceWorker
+        .getRegistration()
+        .then((registration) => registration?.update())
+        .catch(() => {});
+    }, 60 * 60 * 1000);
+
+    return () => {
+      disposed = true;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
+      navigator.serviceWorker.removeEventListener(
+        "controllerchange",
+        onControllerChange,
+      );
+    };
   }, []);
 
-  return null;
+  return <ServiceWorkerUpdate />;
 }

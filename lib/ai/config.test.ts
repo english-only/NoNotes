@@ -1,132 +1,177 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import {
-  clearApiKey,
+  __resetProviderConfigForTests,
   getActiveProviderLabel,
   getApiKey,
+  getDefaultProviderConfig,
+  getEffectiveOpenAiConfig,
   getProviderConfig,
   hasApiKey,
-  isProviderConfigured,
+  isProviderConfigConfigured,
+  loadProviderConfig,
+  saveProviderConfig,
   setApiKey,
   setProviderConfig,
 } from "./config";
+import { clearVault } from "./vault";
 
 const storage = new Map<string, string>();
+const CONFIG_KEY = "nonotes:ai-provider-config";
+const LEGACY_KEY = "nonotes:ai-api-key";
 
-function make_localStorageLike() {
+function installWindow() {
+  Object.defineProperty(globalThis, "window", {
+    value: {
+      localStorage: {
+        getItem: (key: string) => storage.get(key) ?? null,
+        setItem: (key: string, value: string) => storage.set(key, value),
+        removeItem: (key: string) => storage.delete(key),
+      },
+    },
+    configurable: true,
+    writable: true,
+  });
+}
+
+function oac(overrides: Partial<ReturnType<typeof getDefaultProviderConfig>["openAiCompatible"]> = {}) {
   return {
-    getItem: vi.fn((k: string) => storage.get(k) ?? null),
-    setItem: vi.fn((k: string, v: string) => {
-      storage.set(k, v);
-    }),
-    removeItem: vi.fn((k: string) => {
-      storage.delete(k);
-    }),
+    presetId: null,
+    displayName: "",
+    baseUrl: "",
+    model: "",
+    apiKey: "",
+    ...overrides,
   };
 }
 
-describe("provider config persistence", () => {
-  beforeEach(() => {
+describe("encrypted provider config persistence", () => {
+  beforeEach(async () => {
     storage.clear();
-    // Simulate a browser environment with a functioning localStorage.
-    Object.defineProperty(globalThis, "window", {
-      value: { localStorage: make_localStorageLike() },
-      configurable: true,
-      writable: true,
-    });
+    installWindow();
+    __resetProviderConfigForTests();
+    await clearVault();
   });
 
-  it("returns defaults when nothing is stored", () => {
-    const config = getProviderConfig();
+  it("returns defaults when no vault or legacy config exists", async () => {
+    const config = await loadProviderConfig();
     expect(config.activeProviderId).toBe("gemini");
     expect(config.gemini.apiKeys).toEqual([]);
     expect(config.gemini.model).toBe("gemini-2.0-flash");
   });
 
-  it("round-trips Gemini config with multiple keys", () => {
-    setProviderConfig({
-      activeProviderId: "gemini",
-      gemini: { apiKeys: ["key-a", "key-b"], model: "gemini-2.5-flash" },
-      openAiCompatible: {
-        displayName: "",
-        baseUrl: "",
-        model: "",
-        apiKey: "",
-      },
-    });
-
-    const config = getProviderConfig();
-    expect(config.gemini.apiKeys).toEqual(["key-a", "key-b"]);
-    expect(config.gemini.model).toBe("gemini-2.5-flash");
-  });
-
-  it("round-trips OpenAI-compatible config", () => {
-    setProviderConfig({
+  it("encrypts and round-trips provider keys without plaintext localStorage", async () => {
+    await saveProviderConfig({
       activeProviderId: "openai-compatible",
-      gemini: { apiKeys: [], model: "gemini-2.0-flash" },
-      openAiCompatible: {
-        displayName: "Ollama",
-        baseUrl: "http://localhost:11434/v1",
-        model: "llama3.2",
-        apiKey: "ollama",
-      },
-    });
-
-    const config = getProviderConfig();
-    expect(config.activeProviderId).toBe("openai-compatible");
-    expect(config.openAiCompatible.baseUrl).toBe("http://localhost:11434/v1");
-    expect(config.openAiCompatible.model).toBe("llama3.2");
-  });
-
-  it("sanitizes malformed stored JSON back to defaults", () => {
-    storage.set("nonotes:ai-provider-config", "{not json");
-    const config = getProviderConfig();
-    expect(config.gemini.apiKeys).toEqual([]);
-    expect(config.activeProviderId).toBe("gemini");
-  });
-
-  it("legacy setApiKey stores the first Gemini key", () => {
-    setApiKey("legacy-key");
-    expect(getApiKey()).toBe("legacy-key");
-    expect(hasApiKey()).toBe(true);
-    const config = getProviderConfig();
-    expect(config.gemini.apiKeys).toEqual(["legacy-key"]);
-  });
-
-  it("legacy clearApiKey removes all Gemini keys", () => {
-    setApiKey("legacy-key");
-    clearApiKey();
-    expect(getApiKey()).toBeNull();
-    expect(hasApiKey()).toBe(false);
-  });
-
-  it("reports configured only when the active provider has credentials", () => {
-    expect(isProviderConfigured()).toBe(false);
-
-    // Gemini with a key → configured.
-    setApiKey("k");
-    expect(isProviderConfigured()).toBe(true);
-
-    // OpenAI-compatible active but incomplete → not configured.
-    setProviderConfig({
-      activeProviderId: "openai-compatible",
-      gemini: { apiKeys: ["k"], model: "gemini-2.0-flash" },
-      openAiCompatible: { displayName: "", baseUrl: "", model: "", apiKey: "" },
-    });
-    expect(isProviderConfigured()).toBe(false);
-
-    // Fully configured OAC → configured.
-    setProviderConfig({
-      activeProviderId: "openai-compatible",
-      gemini: { apiKeys: [], model: "gemini-2.0-flash" },
-      openAiCompatible: {
+      gemini: { apiKeys: ["gem-key"], model: "gemini-2.5-flash" },
+      openAiCompatible: oac({
         displayName: "Groq",
         baseUrl: "https://api.groq.com/openai/v1",
         model: "llama-3.3-70b",
-        apiKey: "gsk-...",
+        apiKey: "gsk-secret",
+      }),
+    });
+
+    expect(storage.size).toBe(0);
+    expect([...storage.values()].join("")).not.toContain("gsk-secret");
+
+    __resetProviderConfigForTests();
+    const loaded = await loadProviderConfig();
+    expect(loaded.gemini.apiKeys).toEqual(["gem-key"]);
+    expect(loaded.openAiCompatible.apiKey).toBe("gsk-secret");
+  });
+
+  it("migrates legacy plaintext config and the legacy key, then deletes both", async () => {
+    storage.set(
+      CONFIG_KEY,
+      JSON.stringify({
+        activeProviderId: "gemini",
+        gemini: { apiKeys: [], model: "gemini-2.0-flash" },
+        openAiCompatible: {
+          displayName: "Old",
+          baseUrl: "https://example.com/v1",
+          model: "old-model",
+          apiKey: "old-oac-key",
+        },
+      }),
+    );
+    storage.set(LEGACY_KEY, "legacy-gemini-key");
+
+    const migrated = await loadProviderConfig();
+    expect(migrated.gemini.apiKeys).toEqual(["legacy-gemini-key"]);
+    expect(migrated.openAiCompatible.apiKey).toBe("old-oac-key");
+    expect(storage.has(CONFIG_KEY)).toBe(false);
+    expect(storage.has(LEGACY_KEY)).toBe(false);
+
+    expect([...storage.values()].join("")).not.toContain("legacy-gemini-key");
+  });
+
+  it("keeps per-preset keys when switching providers", async () => {
+    await saveProviderConfig({
+      activeProviderId: "openai-compatible",
+      gemini: { apiKeys: [], model: "gemini-2.0-flash" },
+      openAiCompatible: oac({
+        presetId: "groq",
+        displayName: "Groq",
+        baseUrl: "https://api.groq.com/openai/v1",
+        model: "llama",
+        apiKey: "groq-key",
+      }),
+      presetCredentials: {
+        groq: { apiKey: "groq-key", model: "llama" },
+        openrouter: { apiKey: "or-key", model: "openrouter/model" },
       },
     });
-    expect(isProviderConfigured()).toBe(true);
+    __resetProviderConfigForTests();
+    const loaded = await loadProviderConfig();
+    expect(loaded.presetCredentials?.openrouter?.apiKey).toBe("or-key");
+    expect(loaded.presetCredentials?.groq?.apiKey).toBe("groq-key");
+  });
+
+  it("uses the preset base URL and credential for the effective config", () => {
+    const config = getDefaultProviderConfig();
+    config.openAiCompatible = oac({
+      presetId: "openrouter",
+      displayName: "wrong",
+      baseUrl: "https://wrong.example",
+      apiKey: "",
+      model: "",
+    });
+    config.presetCredentials = {
+      openrouter: { apiKey: "or-key", model: "anthropic/claude" },
+    };
+    const effective = getEffectiveOpenAiConfig(config);
+    expect(effective.baseUrl).toBe("https://openrouter.ai/api/v1");
+    expect(effective.apiKey).toBe("or-key");
+    expect(effective.model).toBe("anthropic/claude");
+  });
+
+  it("supports keyless localhost endpoints", () => {
+    const config = getDefaultProviderConfig();
+    config.activeProviderId = "openai-compatible";
+    config.openAiCompatible = oac({
+      displayName: "Ollama",
+      baseUrl: "http://localhost:11434/v1",
+      model: "llama3.2",
+      apiKey: "",
+    });
+    expect(isProviderConfigConfigured(config)).toBe(true);
+    expect(isProviderConfigConfigured({ ...config, openAiCompatible: oac({ baseUrl: "https://api.example.com/v1", model: "m", apiKey: "" }) })).toBe(false);
+  });
+
+  it("preserves legacy getApiKey/hasApiKey behavior through the vault", async () => {
+    setApiKey("legacy-key");
+    expect(getApiKey()).toBe("legacy-key");
+    expect(hasApiKey()).toBe(true);
+    expect(getProviderConfig().gemini.apiKeys).toEqual(["legacy-key"]);
+  });
+
+  it("reports the active provider label", () => {
+    setProviderConfig({
+      activeProviderId: "openai-compatible",
+      gemini: { apiKeys: [], model: "gemini-2.0-flash" },
+      openAiCompatible: oac({ displayName: "Groq", baseUrl: "https://api.groq.com/openai/v1", apiKey: "k", model: "m" }),
+    });
     expect(getActiveProviderLabel()).toBe("Groq");
   });
 });

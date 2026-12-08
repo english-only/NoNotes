@@ -1,81 +1,69 @@
 import { GeminiProvider } from "./gemini";
-import { getProviderConfig, isProviderConfigured, type ProviderId } from "./config";
-import { classifyProviderError, isFallbackEligible, ProviderError } from "./errors";
+import {
+  getEffectiveOpenAiConfig,
+  getProviderConfig,
+  isProviderConfigConfigured,
+  loadProviderConfig,
+  type ProviderId,
+} from "./config";
+import { getPreset } from "./presets";
+import { classifyProviderError, ProviderError } from "./errors";
 import { OpenAICompatibleProvider } from "./openai-compatible";
 import type { AIProvider, FeynmanEvaluationOutput, FlashcardGenerationOutput } from "./provider";
 
-/**
- * Provider factory + registry.
- *
- * UI components MUST NOT instantiate provider implementations directly.
- * `createProvider()` (or `generateFlashcards` / `evaluateExplanation`)
- * resolves the stored config, builds the correct provider, and runs the
- * deterministic fallback chain on eligible provider failures.
- */
-
-/** The ordered set of fallback providers that could be tried for a request. */
+/** The ordered set of providers that may run for the active configuration. */
 export type FallbackPlan = {
   activeProviderId: ProviderId;
-  /** Resolved provider instances, highest priority first. */
   providers: AIProvider[];
 };
 
 /**
- * Build the provider instances from the current config, in fallback order.
+ * Build providers for the ACTIVE provider only.
  *
- * The provider selected as `activeProviderId` in Settings runs first; the
- * other configured option follows as automatic fallback on eligible
- * failures, so a broken primary never bricks the user's alternative.
- * Gemini keys are additionally rotated among themselves (multi-key).
+ * Cross-provider fallback is deliberately absent: silently sending a user's
+ * study content to a second provider is a privacy decision the user did not
+ * make. Gemini keys may still rotate among themselves.
  */
 export function buildProviderInstances(): AIProvider[] {
   const config = getProviderConfig();
-  const instances: AIProvider[] = [];
+  if (!isProviderConfigConfigured(config)) return [];
 
-  // Gemini keys are tried in order (multi-key rotation).
-  const geminiProviders = config.gemini.apiKeys
-    .filter((key) => key && key.trim().length > 0)
-    .map((key) => new GeminiProvider(key.trim(), config.gemini.model));
-
-  // A configured OpenAI-compatible endpoint (e.g. a local or self-hosted
-  // option like Ollama, or a hosted endpoint like BAILU) participates in
-  // the chain at the position matching its role.
-  const oac = config.openAiCompatible;
-  const oacProvider =
-    oac.baseUrl.trim().length > 0 && oac.model.trim().length > 0
-      ? new OpenAICompatibleProvider({
-          baseUrl: oac.baseUrl,
-          apiKey: oac.apiKey,
-          model: oac.model,
-          displayName: oac.displayName,
-        })
-      : null;
-
-  if (config.activeProviderId === "openai-compatible") {
-    if (oacProvider) instances.push(oacProvider);
-    instances.push(...geminiProviders);
-  } else {
-    instances.push(...geminiProviders);
-    if (oacProvider) instances.push(oacProvider);
+  if (config.activeProviderId === "gemini") {
+    return config.gemini.apiKeys
+      .filter((key) => key.trim().length > 0)
+      .map((key) => new GeminiProvider(key.trim(), config.gemini.model));
   }
 
-  return instances;
+  const oac = getEffectiveOpenAiConfig(config);
+  const preset = getPreset(oac.presetId);
+  if (preset?.compatibility === "connector") {
+    throw new ProviderError(
+      "not-configured",
+      preset.name,
+      `${preset.name} cannot be called directly from a browser. Use the optional local connector or another provider.`,
+    );
+  }
+  if (!oac.baseUrl || !oac.model || !oac.apiKey) return [];
+  return [
+    new OpenAICompatibleProvider({
+      baseUrl: oac.baseUrl,
+      apiKey: oac.apiKey,
+      model: oac.model,
+      displayName: oac.displayName,
+    }),
+  ];
 }
 
-/** True when at least one provider can run. */
-export function hasConfiguredProvider(): boolean {
-  return isProviderConfigured();
+export async function hasConfiguredProvider(): Promise<boolean> {
+  const config = await loadProviderConfig();
+  return isProviderConfigConfigured(config);
 }
 
-/**
- * Run `run` across the provider chain. Eligible failures advance to the next
- * provider; non-eligible failures (malformed output, not configured) surface
- * immediately. The final error carries a classification for UI copy.
- */
-async function runChain<T>(
-  run: (p: AIProvider) => Promise<T>
+async function runActive<T>(
+  run: (provider: AIProvider) => Promise<T>,
 ): Promise<{ value: T; providerLabel: string }> {
-  if (!hasConfiguredProvider()) {
+  await loadProviderConfig();
+  if (!isProviderConfigConfigured(getProviderConfig())) {
     throw new ProviderError("not-configured", "AI");
   }
 
@@ -84,28 +72,35 @@ async function runChain<T>(
     throw new ProviderError("not-configured", "AI");
   }
 
-  let lastEligible: ProviderError | null = null;
+  let lastError: ProviderError | null = null;
   for (const provider of providers) {
     try {
       const value = await run(provider);
       return { value, providerLabel: providerLabel(provider) };
-    } catch (err) {
-      // Classify raw provider errors (SDK throws, network, quota text) so
-      // eligible failures rotate to the next key/provider in the chain.
+    } catch (error) {
       const classified =
-        err instanceof ProviderError
-          ? err
-          : classifyProviderError(err, providerLabel(provider));
-      if (!isFallbackEligible(classified.type)) {
-        throw classified;
-      }
-      lastEligible = classified;
+        error instanceof ProviderError
+          ? error
+          : classifyProviderError(error, providerLabel(provider));
+      lastError = classified;
+      // Rotate Gemini keys only for transient/auth failures. Never move to a
+      // different provider behind the user's back.
+      if (!isSameProviderKeyRotationEligible(classified.type)) throw classified;
     }
   }
 
-  // All providers exhausted on eligible failures.
-  if (lastEligible) throw lastEligible;
-  throw new ProviderError("unknown", "AI");
+  throw lastError ?? new ProviderError("unknown", "AI");
+}
+
+function isSameProviderKeyRotationEligible(type: ProviderError["type"]): boolean {
+  return (
+    type === "authentication" ||
+    type === "quota" ||
+    type === "rate-limit" ||
+    type === "unavailable" ||
+    type === "network" ||
+    type === "timeout"
+  );
 }
 
 function providerLabel(provider: AIProvider): string {
@@ -113,28 +108,23 @@ function providerLabel(provider: AIProvider): string {
   return provider.name;
 }
 
-/**
- * Generate flashcards using the configured provider chain.
- * Returns the validated output; throws a classified ProviderError on failure.
- */
 export function generateFlashcards(
-  input: Parameters<AIProvider["generateFlashcards"]>[0]
+  input: Parameters<AIProvider["generateFlashcards"]>[0],
 ): Promise<FlashcardGenerationOutput> {
-  return runChain((p) => p.generateFlashcards(input)).then(
-    (r) => r.value
+  return runActive((provider) => provider.generateFlashcards(input)).then(
+    (result) => result.value,
   );
 }
 
-/**
- * Evaluate a Feynman explanation using the configured provider chain.
- */
 export function evaluateExplanation(
-  input: Parameters<AIProvider["evaluateExplanation"]>[0]
+  input: Parameters<AIProvider["evaluateExplanation"]>[0],
 ): Promise<FeynmanEvaluationOutput> {
-  return runChain((p) => p.evaluateExplanation(input)).then((r) => r.value);
+  return runActive((provider) => provider.evaluateExplanation(input)).then(
+    (result) => result.value,
+  );
 }
 
-/** Visibility for tests: build the current fallback plan. */
+/** Visibility for tests: the active plan, never a cross-provider chain. */
 export function getFallbackPlan(): FallbackPlan {
   const config = getProviderConfig();
   return {

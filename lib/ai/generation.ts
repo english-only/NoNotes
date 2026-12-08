@@ -13,6 +13,8 @@ export type GenerateFromSourceInput = {
   sourceId: string;
   deckId: string;
   cardCount: number;
+  /** Abort between map calls; in-flight provider calls finish normally. */
+  signal?: AbortSignal;
 };
 
 export type GenerateResult = {
@@ -25,6 +27,20 @@ export type GenerateResult = {
   truncated: boolean;
   flashcards: { id: string; prompt: string; answer: string; sourceChunkIds: string[] }[];
 };
+
+export const MAX_GENERATION_BATCHES = 12;
+
+/** Split a total card budget across batches without exceeding the total. */
+export function allocateCardBudget(total: number, batchCount: number): number[] {
+  const safeTotal = Math.max(0, Math.floor(total));
+  const safeBatches = Math.max(0, Math.floor(batchCount));
+  if (safeBatches === 0) return [];
+  const base = Math.floor(safeTotal / safeBatches);
+  const remainder = safeTotal % safeBatches;
+  return Array.from({ length: safeBatches }, (_, index) =>
+    base + (index < remainder ? 1 : 0),
+  );
+}
 
 export type GeneratedCard = {
   prompt: string;
@@ -91,11 +107,22 @@ export async function generateFromSource(
   if (allChunks.length === 0) {
     throw new Error("Source has no chunks to generate from");
   }
+  if (input.cardCount < 1) {
+    throw new Error("Ask for at least one card.");
+  }
 
   // Map phase: split ALL chunks into contiguous prompt-budget batches.
   const batches = planGenerationBatches(
     allChunks.map((c) => ({ ordinal: c.ordinal, content: c.content }))
   );
+  if (batches.length > MAX_GENERATION_BATCHES) {
+    throw new Error(
+      `This source needs ${batches.length} AI calls; the safe limit is ${MAX_GENERATION_BATCHES}. Split it into smaller sources and try again.`,
+    );
+  }
+
+  const budget = allocateCardBudget(input.cardCount, batches.length);
+  const unusedBatches = budget.filter((cards) => cards === 0).length;
 
   // Run batches with bounded concurrency. Each batch calls the provider
   // independently; a failed batch is isolated and logged rather than sinking
@@ -107,11 +134,18 @@ export async function generateFromSource(
     sourceChunkIds: string[];
     firstOrdinal: number;
   }[] = [];
-  const queue = batches.map((batch) => ({ batch }));
+  const queue = batches
+    .map((batch, index) => ({ batch, cards: budget[index] }))
+    .filter((job) => job.cards > 0);
   const batchFailures: { firstOrdinal: number; error: unknown }[] = [];
 
+  let aborted = false;
   const runWorker = async (): Promise<void> => {
     while (queue.length > 0) {
+      if (input.signal?.aborted) {
+        aborted = true;
+        break;
+      }
       const job = queue.shift();
       if (!job) break;
       try {
@@ -124,7 +158,7 @@ export async function generateFromSource(
                 })),
                 deckTitle: deck.title,
                 courseTitle: course?.title ?? "Unknown course",
-                cardCount: input.cardCount,
+                cardCount: job.cards,
               })
             : (async () => {
                 // The registry is imported dynamically so @google/genai + zod
@@ -140,7 +174,7 @@ export async function generateFromSource(
                   })),
                   deckTitle: deck.title,
                   courseTitle: course?.title ?? "Unknown course",
-                  cardCount: input.cardCount,
+                  cardCount: job.cards,
                 });
               })()
         );
@@ -158,6 +192,10 @@ export async function generateFromSource(
           }
         }
       } catch (err) {
+        if (input.signal?.aborted) {
+          aborted = true;
+          break;
+        }
         batchFailures.push({
           firstOrdinal: job.batch[0]?.ordinal ?? 0,
           error: err,
@@ -177,6 +215,10 @@ export async function generateFromSource(
     ),
   );
 
+  if (aborted) {
+    throw new DOMException("Generation stopped.", "AbortError");
+  }
+
   if (results.length === 0 && batches.length > 0) {
     // Every batch failed — rethrow the first provider error so callers and
     // the UI see the real cause instead of a vague aggregate message.
@@ -190,13 +232,14 @@ export async function generateFromSource(
   // Reduce phase: merge batch results ordered by position in the source,
   // so cards read in the same order as the material they came from.
   const ordered = [...results].sort((a, b) => a.firstOrdinal - b.firstOrdinal);
+  const budgeted = ordered.slice(0, input.cardCount);
 
   return {
-    generated: ordered.length,
-    // With map-reduce, the whole source is always attempted; `truncated`
-    // now means "some batches failed", not "material was dropped up front".
-    truncated: batchFailures.length > 0,
-    flashcards: ordered.map((c) => ({
+    generated: budgeted.length,
+    // `truncated` now means some batches failed or the card budget was too
+    // small to cover every batch; it never means the first chunks were cut.
+    truncated: batchFailures.length > 0 || unusedBatches > 0 || ordered.length > budgeted.length,
+    flashcards: budgeted.map((c) => ({
       id: crypto.randomUUID(),
       prompt: c.prompt,
       answer: c.answer,

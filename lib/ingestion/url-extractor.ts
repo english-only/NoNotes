@@ -1,9 +1,20 @@
+import { CSRF_COOKIE, CSRF_HEADER } from "@/lib/security/constants";
+
 /** Result of URL content extraction. */
 export type UrlExtractionResult = {
   text: string;
   title: string;
   url: string;
 };
+
+function readCsrfToken(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${CSRF_COOKIE}=`));
+  return match ? decodeURIComponent(match.slice(CSRF_COOKIE.length + 1)) : null;
+}
 
 /**
  * Extract readable text from a URL via the server-side API.
@@ -26,9 +37,15 @@ export async function extractUrlContent(url: string): Promise<UrlExtractionResul
     throw new Error("Invalid URL format. Please enter a valid URL starting with http:// or https://.");
   }
 
+  const csrfToken = readCsrfToken();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (csrfToken) headers[CSRF_HEADER] = csrfToken;
+
   const response = await fetch("/api/extract-url", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({ url: trimmed }),
   });
 

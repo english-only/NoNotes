@@ -1,4 +1,5 @@
 import { classifyProviderError, ProviderError } from "./errors";
+import { validateCustomBaseUrl } from "./discovery";
 import {
   FeynmanEvaluationInputSchema,
   FeynmanEvaluationOutputSchema,
@@ -46,11 +47,14 @@ function parseRetryAfter(raw: string | null | undefined): number | null {
 }
 
 function normalizedBaseUrl(input: string): string {
-  let url = input.trim();
-  if (!url) throw new Error("OpenAI-compatible base URL is required.");
-  if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+  let value = input.trim();
+  if (!value) throw new Error("OpenAI-compatible base URL is required.");
+  if (!/^https?:\/\//i.test(value)) value = `https://${value}`;
   // Strip a trailing slash so the path below joins predictably.
-  return url.replace(/\/+$/, "");
+  value = value.replace(/\/+$/, "");
+
+  validateCustomBaseUrl(value);
+  return value;
 }
 
 function buildUrl(baseUrl: string): string {

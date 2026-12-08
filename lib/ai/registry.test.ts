@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Behaviors keyed by provider id/model so that each fresh instance built by
-// `buildProviderInstances()` routes to the behavior the test configured.
 const behaviors = vi.hoisted(() => ({
   gem: {} as Record<string, { gen?: Behavior; evalFn?: Behavior }>,
   oac: {
@@ -37,10 +35,10 @@ vi.mock("./openai-compatible", () => ({
     label: string;
     name = "openai-compatible";
     generateFlashcards = vi.fn((input) =>
-      (behaviors.oac.gen as (i: unknown) => unknown)(input)
+      (behaviors.oac.gen as (i: unknown) => unknown)(input),
     );
     evaluateExplanation = vi.fn((input) =>
-      (behaviors.oac.evalFn as (i: unknown) => unknown)(input)
+      (behaviors.oac.evalFn as (i: unknown) => unknown)(input),
     );
     constructor(opts: Record<string, string>) {
       this.label = opts.displayName || "OpenAI-compatible";
@@ -49,41 +47,32 @@ vi.mock("./openai-compatible", () => ({
 }));
 
 import { ProviderError } from "./errors";
-import { setProviderConfig } from "./config";
-import {
-  evaluateExplanation,
-  generateFlashcards,
-  getFallbackPlan,
-} from "./registry";
+import { setProviderConfig, __resetProviderConfigForTests } from "./config";
+import { evaluateExplanation, generateFlashcards, getFallbackPlan } from "./registry";
 
 const storage = new Map<string, string>();
-function localStorageLike() {
-  return {
-    getItem: (k: string) => storage.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      storage.set(k, v);
-    },
-    removeItem: (k: string) => {
-      storage.delete(k);
-    },
-  };
-}
-
 function installWindow() {
   Object.defineProperty(globalThis, "window", {
-    value: { localStorage: localStorageLike() },
+    value: {
+      localStorage: {
+        getItem: (key: string) => storage.get(key) ?? null,
+        setItem: (key: string, value: string) => storage.set(key, value),
+        removeItem: (key: string) => storage.delete(key),
+      },
+    },
     configurable: true,
     writable: true,
   });
 }
 
-describe("provider registry / fallback chain", () => {
+describe("provider registry — active provider only", () => {
   beforeEach(() => {
     storage.clear();
     behaviors.gem = {};
     behaviors.oac.gen.mockReset();
     behaviors.oac.evalFn.mockReset();
     installWindow();
+    __resetProviderConfigForTests();
   });
 
   const baseG = {
@@ -113,14 +102,14 @@ describe("provider registry / fallback chain", () => {
     });
     const gen = vi.fn().mockResolvedValue({ flashcards: [{ prompt: "Q", answer: "A" }] });
     behaviors.gem["key-1"] = { gen };
-    behaviors.gem["key-2"] = { gen: vi.fn().mockResolvedValue({ flashcards: [] }) };
+    behaviors.gem["key-2"] = { gen: vi.fn() };
 
     const out = await generateFlashcards(baseG);
-    expect(out.flashcards).toEqual([{ prompt: "Q", answer: "A" }]);
+    expect(out.flashcards[0].prompt).toBe("Q");
     expect(gen).toHaveBeenCalledTimes(1);
   });
 
-  it("rotates to the second Gemini key on auth failure", async () => {
+  it("rotates Gemini keys on auth failure", async () => {
     setProviderConfig({
       activeProviderId: "gemini",
       gemini: { apiKeys: ["key-1", "key-2"], model: "gemini-2.0-flash" },
@@ -137,209 +126,97 @@ describe("provider registry / fallback chain", () => {
     expect(gen2).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to the OpenAI-compatible provider when all Gemini keys fail", async () => {
+  it("does not send to a second provider when the active provider fails", async () => {
     setProviderConfig({
       activeProviderId: "gemini",
       gemini: { apiKeys: ["key-1"], model: "gemini-2.0-flash" },
       openAiCompatible: {
-        displayName: "Ollama",
-        baseUrl: "http://localhost:11434/v1",
-        model: "llama3.2",
-        apiKey: "ollama",
+        displayName: "Custom",
+        baseUrl: "https://example.com/v1",
+        model: "m",
+        apiKey: "sk-test",
       },
     });
     behaviors.gem["key-1"] = {
       gen: vi.fn().mockRejectedValue(new ProviderError("quota", "Gemini")),
     };
-    behaviors.oac.gen.mockResolvedValue({ flashcards: [{ prompt: "Q", answer: "A" }] });
+    behaviors.oac.gen.mockResolvedValue({ flashcards: [] });
 
-    const out = await generateFlashcards(baseG);
-    expect(out.flashcards[0].prompt).toBe("Q");
-    expect(behaviors.oac.gen).toHaveBeenCalledTimes(1);
-
-    const plan = getFallbackPlan();
-    expect(plan.providers).toHaveLength(2);
+    await expect(generateFlashcards(baseG)).rejects.toMatchObject({ type: "quota" });
+    expect(behaviors.oac.gen).not.toHaveBeenCalled();
   });
 
-  it("tries the OpenAI-compatible provider first when it is the active provider", async () => {
+  it("uses only the active OpenAI-compatible provider", async () => {
     setProviderConfig({
       activeProviderId: "openai-compatible",
       gemini: { apiKeys: ["key-1"], model: "gemini-2.0-flash" },
       openAiCompatible: {
-        displayName: "BAILU AI",
-        baseUrl: "https://bailucode.com/openapi/v1",
-        model: "bailu-apex",
-        apiKey: "sk-bailu",
+        displayName: "Custom",
+        baseUrl: "https://example.com/v1",
+        model: "m",
+        apiKey: "sk-test",
       },
     });
     const gemGen = vi.fn();
     behaviors.gem["key-1"] = { gen: gemGen };
-    behaviors.oac.gen.mockResolvedValue({
-      flashcards: [{ prompt: "Q", answer: "A" }],
-    });
+    behaviors.oac.gen.mockResolvedValue({ flashcards: [{ prompt: "Q", answer: "A" }] });
 
     const out = await generateFlashcards(baseG);
     expect(out.flashcards[0].prompt).toBe("Q");
-    expect(behaviors.oac.gen).toHaveBeenCalledTimes(1);
     expect(gemGen).not.toHaveBeenCalled();
-
-    const plan = getFallbackPlan();
-    expect(plan.providers).toHaveLength(2);
-    expect(plan.providers[0].name).toBe("openai-compatible");
+    expect(getFallbackPlan().providers).toHaveLength(1);
   });
 
-  it("falls back to Gemini when the active OpenAI-compatible provider fails", async () => {
+  it("does not fall back to Gemini when the active OpenAI-compatible provider fails", async () => {
     setProviderConfig({
       activeProviderId: "openai-compatible",
       gemini: { apiKeys: ["key-1"], model: "gemini-2.0-flash" },
       openAiCompatible: {
-        displayName: "BAILU AI",
-        baseUrl: "https://bailucode.com/openapi/v1",
-        model: "bailu-apex",
-        apiKey: "sk-bailu",
+        displayName: "Custom",
+        baseUrl: "https://example.com/v1",
+        model: "m",
+        apiKey: "sk-test",
       },
     });
-    behaviors.oac.gen.mockRejectedValue(
-      new ProviderError("authentication", "BAILU AI")
-    );
-    behaviors.gem["key-1"] = {
-      gen: vi.fn().mockResolvedValue({
-        flashcards: [{ prompt: "Q", answer: "A" }],
-      }),
-    };
-
-    const out = await generateFlashcards(baseG);
-    expect(out.flashcards[0].prompt).toBe("Q");
-    expect(behaviors.oac.gen).toHaveBeenCalledTimes(1);
-    expect(behaviors.gem["key-1"].gen).toHaveBeenCalledTimes(1);
-  });
-
-  it("mirrors active-provider ordering for evaluateExplanation", async () => {
-    setProviderConfig({
-      activeProviderId: "openai-compatible",
-      gemini: { apiKeys: ["key-1"], model: "gemini-2.0-flash" },
-      openAiCompatible: {
-        displayName: "BAILU AI",
-        baseUrl: "https://bailucode.com/openapi/v1",
-        model: "bailu-apex",
-        apiKey: "sk-bailu",
-      },
-    });
-    behaviors.oac.evalFn.mockRejectedValue(
-      new ProviderError("network", "BAILU AI")
-    );
-    behaviors.gem["key-1"] = {
-      evalFn: vi.fn().mockResolvedValue({ correctness: 0.8 }),
-    };
-
-    const result = await evaluateExplanation(baseE);
-    expect(result.correctness).toBe(0.8);
-    expect(behaviors.oac.evalFn).toHaveBeenCalledTimes(1);
-    expect(behaviors.gem["key-1"].evalFn).toHaveBeenCalledTimes(1);
-  });
-
-  it("surfaces a classified provider error when every provider fails", async () => {
-    setProviderConfig({
-      activeProviderId: "gemini",
-      gemini: { apiKeys: ["key-1"], model: "gemini-2.0-flash" },
-      openAiCompatible: {
-        displayName: "Ollama",
-        baseUrl: "http://localhost:11434/v1",
-        model: "llama3.2",
-        apiKey: "ollama",
-      },
-    });
-    behaviors.gem["key-1"] = {
-      gen: vi.fn().mockRejectedValue(new ProviderError("authentication", "Gemini")),
-    };
-    behaviors.oac.gen.mockRejectedValue(new ProviderError("timeout", "Ollama"));
+    behaviors.oac.gen.mockRejectedValue(new ProviderError("authentication", "Custom"));
+    behaviors.gem["key-1"] = { gen: vi.fn() };
 
     await expect(generateFlashcards(baseG)).rejects.toMatchObject({
-      type: "timeout",
+      type: "authentication",
     });
+    expect(behaviors.gem["key-1"].gen).not.toHaveBeenCalled();
   });
 
-  it("does not fall back for malformed output", async () => {
-    setProviderConfig({
-      activeProviderId: "gemini",
-      gemini: { apiKeys: ["key-1", "key-2"], model: "gemini-2.0-flash" },
-      openAiCompatible: {
-        displayName: "Ollama",
-        baseUrl: "http://localhost:11434/v1",
-        model: "llama3.2",
-        apiKey: "ollama",
-      },
-    });
-    behaviors.gem["key-1"] = {
-      gen: vi.fn().mockRejectedValue(new ProviderError("malformed", "Gemini")),
-    };
-    behaviors.gem["key-2"] = { gen: vi.fn() };
-    behaviors.oac.gen.mockReset();
-
-    await expect(generateFlashcards(baseG)).rejects.toMatchObject({
-      type: "malformed",
-    });
-    expect(behaviors.gem["key-2"].gen).not.toHaveBeenCalled();
-    expect(behaviors.oac.gen).not.toHaveBeenCalled();
-  });
-
-  it("classifies raw provider errors so eligible failures rotate", async () => {
+  it("does not rotate keys for malformed output", async () => {
     setProviderConfig({
       activeProviderId: "gemini",
       gemini: { apiKeys: ["key-1", "key-2"], model: "gemini-2.0-flash" },
       openAiCompatible: { displayName: "", baseUrl: "", model: "", apiKey: "" },
     });
-    // A plain SDK-style error (not a ProviderError) with quota text must be
-    // classified and treated as fallback-eligible.
     behaviors.gem["key-1"] = {
-      gen: vi.fn().mockRejectedValue(new Error("API quota exceeded for today")),
+      gen: vi.fn().mockRejectedValue(new ProviderError("malformed", "Gemini")),
     };
-    const gen2 = vi.fn().mockResolvedValue({ flashcards: [{ prompt: "Q", answer: "A" }] });
-    behaviors.gem["key-2"] = { gen: gen2 };
+    behaviors.gem["key-2"] = { gen: vi.fn() };
 
-    const out = await generateFlashcards(baseG);
-    expect(out.flashcards[0].prompt).toBe("Q");
-    expect(gen2).toHaveBeenCalledTimes(1);
+    await expect(generateFlashcards(baseG)).rejects.toMatchObject({ type: "malformed" });
+    expect(behaviors.gem["key-2"].gen).not.toHaveBeenCalled();
   });
 
-  it("surfaces classified error message when all providers fail", async () => {
+  it("uses the active provider for Feynman evaluation", async () => {
     setProviderConfig({
-      activeProviderId: "gemini",
+      activeProviderId: "openai-compatible",
       gemini: { apiKeys: ["key-1"], model: "gemini-2.0-flash" },
       openAiCompatible: {
-        displayName: "Ollama",
-        baseUrl: "http://localhost:11434/v1",
-        model: "llama3.2",
-        apiKey: "ollama",
+        displayName: "Custom",
+        baseUrl: "https://example.com/v1",
+        model: "m",
+        apiKey: "sk-test",
       },
     });
-    behaviors.gem["key-1"] = {
-      gen: vi.fn().mockRejectedValue(new Error("quota exceeded")),
-    };
-    behaviors.oac.gen.mockRejectedValue(new Error("Timeout after 120s"));
-
-    const err = await generateFlashcards(baseG).catch((e) => e);
-    expect(err.type).toBe("timeout");
-    expect(err.message).toMatch(/took too long/i);
-  });
-
-  it("mirrors fallback behavior for evaluateExplanation", async () => {
-    setProviderConfig({
-      activeProviderId: "gemini",
-      gemini: { apiKeys: ["key-1"], model: "gemini-2.0-flash" },
-      openAiCompatible: {
-        displayName: "Ollama",
-        baseUrl: "http://localhost:11434/v1",
-        model: "llama3.2",
-        apiKey: "ollama",
-      },
-    });
-    behaviors.gem["key-1"] = {
-      evalFn: vi.fn().mockRejectedValue(new ProviderError("network", "Gemini")),
-    };
     behaviors.oac.evalFn.mockResolvedValue({ correctness: 0.8 });
 
     const result = await evaluateExplanation(baseE);
     expect(result.correctness).toBe(0.8);
+    expect(behaviors.gem["key-1"]?.evalFn).toBeUndefined();
   });
 });
