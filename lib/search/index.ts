@@ -6,8 +6,18 @@ import type { SearchResult } from "./types";
 /** The cached search index. Rebuilt on demand. */
 let cachedIndex: SearchIndex | null = null;
 
-/** Debounce timer for index rebuilds. */
-let rebuildTimer: ReturnType<typeof setTimeout> | null = null;
+/**
+ * A build that is currently reading from IndexedDB. Concurrent consumers
+ * (palette open + query + invalidation) share this promise instead of each
+ * starting their own full-table read.
+ */
+let inFlightBuild: Promise<SearchIndex> | null = null;
+
+/**
+ * Bumped by `invalidateIndex`. A build that started before an invalidation
+ * must not repopulate the cache with its stale snapshot.
+ */
+let generation = 0;
 
 /** Event listeners for index changes. */
 type IndexChangeListener = () => void;
@@ -28,19 +38,12 @@ function notifyListeners(): void {
   }
 }
 
-/** Schedule a debounced index rebuild. */
-export function scheduleRebuild(): void {
-  if (rebuildTimer !== null) clearTimeout(rebuildTimer);
-  rebuildTimer = setTimeout(() => {
-    void rebuildIndex();
-  }, 300);
-}
-
 /**
- * Build the search index from all Dexie data.
- * This is the main indexing function that pulls from all entity tables.
+ * Read every searchable table and build an index snapshot.
+ * Pure with respect to cache/listener state: callers decide what to do with
+ * the result, which keeps `rebuildIndex` out of the notification loop.
  */
-export async function rebuildIndex(): Promise<SearchIndex> {
+async function buildIndexFromDatabase(): Promise<SearchIndex> {
   const [
     courses,
     topics,
@@ -171,9 +174,34 @@ export async function rebuildIndex(): Promise<SearchIndex> {
     });
   }
 
-  cachedIndex = buildIndex(documents);
-  notifyListeners();
-  return cachedIndex;
+  return buildIndex(documents);
+}
+
+/**
+ * Build the search index from all Dexie data.
+ *
+ * Deliberately does NOT notify listeners: notification means "data changed",
+ * and a listener that rebuilds on every notification would loop forever.
+ * Concurrent callers share a single in-flight build.
+ */
+export function rebuildIndex(): Promise<SearchIndex> {
+  if (inFlightBuild) return inFlightBuild;
+
+  const buildGeneration = generation;
+  const build: Promise<SearchIndex> = buildIndexFromDatabase()
+    .then((index) => {
+      // An invalidation during the read wins: never cache its stale snapshot.
+      if (buildGeneration === generation) {
+        cachedIndex = index;
+      }
+      return index;
+    })
+    .finally(() => {
+      if (inFlightBuild === build) inFlightBuild = null;
+    });
+
+  inFlightBuild = build;
+  return build;
 }
 
 /**
@@ -197,9 +225,16 @@ export async function search(query: string): Promise<SearchResult[]> {
 
 /**
  * Invalidate the search index.
- * Call after any CRUD operation that changes searchable data.
+ * Call after any CRUD operation that changes searchable data. Clears the
+ * cache and tells consumers (e.g. the command palette) that their view is
+ * stale; it must never start a rebuild itself, or a listener that reacts by
+ * rebuilding would recreate the old infinite loop.
  */
 export function invalidateIndex(): void {
+  generation += 1;
   cachedIndex = null;
-  scheduleRebuild();
+  // Detach from any build started before this invalidation so the next
+  // consumer triggers a fresh read instead of joining a stale snapshot.
+  inFlightBuild = null;
+  notifyListeners();
 }

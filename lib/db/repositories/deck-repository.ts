@@ -1,4 +1,5 @@
 import { db } from "@/lib/db/client";
+import { invalidateIndex } from "@/lib/search/index";
 import type { Deck } from "@/lib/db/schema";
 
 export type DeckInput = {
@@ -75,6 +76,7 @@ export async function createDeck(input: DeckInput): Promise<Deck> {
   };
 
   await db.decks.add(deck);
+  invalidateIndex();
   return deck;
 }
 
@@ -100,6 +102,7 @@ export async function updateDeck(id: string, patch: DeckPatch): Promise<Deck> {
   };
 
   await db.decks.put(updated);
+  invalidateIndex();
   return updated;
 }
 
@@ -125,4 +128,5 @@ export async function deleteDeck(id: string): Promise<void> {
       await db.decks.delete(id);
     }
   );
+  invalidateIndex();
 }

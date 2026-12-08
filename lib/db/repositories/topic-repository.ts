@@ -1,4 +1,5 @@
 import { db } from "@/lib/db/client";
+import { invalidateIndex } from "@/lib/search/index";
 import type { Topic } from "@/lib/db/schema";
 
 export type TopicInput = {
@@ -41,6 +42,7 @@ export async function createTopic(input: TopicInput): Promise<Topic> {
   };
 
   await db.topics.add(topic);
+  invalidateIndex();
   return topic;
 }
 
@@ -59,6 +61,7 @@ export async function updateTopic(id: string, patch: TopicPatch): Promise<Topic>
   };
 
   await db.topics.put(updated);
+  invalidateIndex();
   return updated;
 }
 
@@ -78,4 +81,5 @@ export async function deleteTopic(id: string): Promise<void> {
 
     await db.topics.delete(id);
   });
+  invalidateIndex();
 }

@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "appVersion": "1.0.0-rc.2",
+  "exportedAt": "2026-01-15T10:00:00.000Z",
+  "courses": [
+    {
+      "id": "course-m1",
+      "title": "M1 Fixture Course",
+      "description": "Pre-FSRS export used to prove v1 imports stay reviewable.",
+      "createdAt": 1700000000000,
+      "updatedAt": 1700000000000
+    }
+  ],
+  "topics": [
+    {
+      "id": "topic-m1",
+      "courseId": "course-m1",
+      "title": "M1 Fixture Topic",
+      "createdAt": 1700000000000,
+      "updatedAt": 1700000000000
+    }
+  ],
+  "decks": [
+    {
+      "id": "deck-m1",
+      "courseId": "course-m1",
+      "topicId": "topic-m1",
+      "title": "M1 Fixture Deck",
+      "createdAt": 1700000000000,
+      "updatedAt": 1700000000000
+    }
+  ],
+  "flashcards": [
+    {
+      "id": "card-m1-v1",
+      "deckId": "deck-m1",
+      "prompt": "What does a v1 export omit?",
+      "answer": "The FSRS scheduler state on each flashcard.",
+      "sourceChunkIds": [],
+      "dueAt": 1700000000000,
+      "createdAt": 1700000000000,
+      "updatedAt": 1700000000000
+    }
+  ],
+  "reviewLogs": [],
+  "sources": [],
+  "chunks": [],
+  "feynmanAttempts": []
+}

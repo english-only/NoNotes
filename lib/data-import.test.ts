@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import "fake-indexeddb/auto";
 
 import { db } from "@/lib/db/client";
@@ -7,9 +7,33 @@ import type { NoNotesExport } from "@/lib/data-export";
 import {
   validateImport,
   importData,
+  migrateExport,
   clearAllData,
   getStorageInfo,
 } from "@/lib/data-import";
+import { recordReview } from "@/lib/db/repositories/review-repository";
+import v1Export from "@/tests/fixtures/m1/v1-export.json";
+
+const V1_FIXTURE_DUE_AT = 1_700_000_000_000;
+
+/**
+ * The exact state `createInitialState(dueAt)` produces for a never-reviewed
+ * card. Written out as a literal so the assertions are not just
+ * `migrateExport(x) === createInitialState(x)` restated.
+ */
+const BACKFILLED_FSRS = {
+  version: 1,
+  due: V1_FIXTURE_DUE_AT,
+  stability: 0,
+  difficulty: 0,
+  elapsed_days: 0,
+  scheduled_days: 0,
+  reps: 0,
+  lapses: 0,
+  learning_steps: 0,
+  state: 0,
+  last_review: null,
+} as const;
 
 function makeExport(overrides: Partial<NoNotesExport> = {}): NoNotesExport {
   return {
@@ -203,6 +227,22 @@ describe("data-import", () => {
       const courses = await db.courses.toArray();
       expect(courses).toHaveLength(1);
       expect(courses[0].title).toBe("Math");
+    });
+
+    it("reports progress for long imports", async () => {
+      const now = Date.now();
+      const data = makeExport({
+        courses: [{ id: "c1", title: "Math", createdAt: now, updatedAt: now }],
+      });
+      const progress: string[] = [];
+
+      await importData(data, "replace", (update) => {
+        progress.push(update.step);
+      });
+
+      expect(progress[0]).toBe("Validating export");
+      expect(progress).toContain("Writing records");
+      expect(progress.at(-1)).toBe("Import complete");
     });
 
     it("replaces existing data completely", async () => {
@@ -438,6 +478,181 @@ describe("data-import", () => {
       expect(sources).toHaveLength(1);
       const chunks = await db.chunks.toArray();
       expect(chunks).toHaveLength(1);
+    });
+  });
+
+  // ── Export migration (v1 → v2) ─────────────────────────────────────
+
+  describe("migrateExport", () => {
+    it("backfills FSRS state on v1 flashcards, preserves dueAt and bumps the schema", () => {
+      const result = migrateExport(v1Export);
+      const data = result.data as Record<string, unknown>;
+      const cards = data.flashcards as Array<Record<string, unknown>>;
+
+      expect(result.warnings.some((w) => w.includes("v1"))).toBe(true);
+      expect(data.schemaVersion).toBe(EXPORT_SCHEMA_VERSION);
+      expect(data.schemaVersion).toBe(2);
+      expect(cards).toHaveLength(1);
+      expect(cards[0].dueAt).toBe(V1_FIXTURE_DUE_AT);
+      expect(cards[0].fsrs).toEqual(BACKFILLED_FSRS);
+
+      // Migration must not mutate the caller's raw import payload.
+      expect(
+        (v1Export.flashcards[0] as unknown as Record<string, unknown>).fsrs,
+      ).toBeUndefined();
+    });
+
+    it("keeps existing FSRS state when a v1 card already has it", () => {
+      const reviewed = {
+        ...BACKFILLED_FSRS,
+        reps: 4,
+        state: 2,
+        last_review: V1_FIXTURE_DUE_AT - 1000,
+      };
+      const data = {
+        ...v1Export,
+        flashcards: [{ ...v1Export.flashcards[0], fsrs: reviewed }],
+      };
+
+      const result = migrateExport(data);
+      const cards = (result.data as Record<string, unknown>)
+        .flashcards as Array<Record<string, unknown>>;
+
+      expect(cards[0].fsrs).toEqual(reviewed);
+      expect(result.warnings).toEqual([]);
+    });
+
+    it("leaves a current v2 export untouched", () => {
+      const v2 = { ...v1Export, schemaVersion: EXPORT_SCHEMA_VERSION };
+
+      const result = migrateExport(v2);
+
+      expect(result.warnings).toEqual([]);
+      expect(result.data).toEqual(v2);
+    });
+
+    it("leaves a newer-than-supported export for validation to refuse", () => {
+      const future = { ...v1Export, schemaVersion: EXPORT_SCHEMA_VERSION + 1 };
+
+      const result = migrateExport(future);
+
+      expect(result.warnings).toEqual([]);
+      expect((result.data as Record<string, unknown>).schemaVersion).toBe(
+        EXPORT_SCHEMA_VERSION + 1,
+      );
+    });
+  });
+
+  // ── v1 import writes migrated data (DATA-02) ───────────────────────
+
+  describe("importData - migrating v1 exports", () => {
+    it("writes the migrated FSRS state instead of the raw v1 object", async () => {
+      const result = await importData(v1Export, "replace");
+
+      expect(result.success).toBe(true);
+      expect(result.warnings.some((w) => w.includes("v1"))).toBe(true);
+
+      const card = await db.flashcards.get("card-m1-v1");
+      expect(card).toBeDefined();
+      expect(card?.dueAt).toBe(V1_FIXTURE_DUE_AT);
+      expect(card?.fsrs).toEqual(BACKFILLED_FSRS);
+    });
+
+    it("migrates v1 cards in merge mode too", async () => {
+      const result = await importData(v1Export, "merge");
+
+      expect(result.success).toBe(true);
+      const card = await db.flashcards.get("card-m1-v1");
+      expect(card?.fsrs).toEqual(BACKFILLED_FSRS);
+    });
+
+    it("makes an imported v1 card reviewable and records a review log", async () => {
+      await importData(v1Export, "replace");
+
+      const { flashcard, log } = await recordReview({
+        flashcardId: "card-m1-v1",
+        rating: 3,
+        reviewedAt: V1_FIXTURE_DUE_AT + 60_000,
+      });
+
+      expect(flashcard.fsrs.reps).toBe(1);
+      expect(log.flashcardId).toBe("card-m1-v1");
+      expect(log.rating).toBe(3);
+
+      const logs = await db.reviewLogs
+        .where("flashcardId")
+        .equals("card-m1-v1")
+        .toArray();
+      expect(logs).toHaveLength(1);
+    });
+
+    it("does not bump the Dexie schema (M1 keeps version 4)", () => {
+      expect(db.verno).toBe(4);
+    });
+  });
+
+  // ── Downgrade behaviour (documented) ───────────────────────────────
+
+  describe("downgrade compatibility", () => {
+    /**
+     * Downgrade contract (documented for the M1 rollback runbook):
+     *
+     * A v2 export cannot be read by a pre-M1 build, which only understood
+     * export schema 1. The pre-M1 importer compares the file's
+     * `schemaVersion` against its own supported version and refuses with
+     * "newer than this app supports" *before* writing anything, so the
+     * user's existing local data is preserved. Recovering means upgrading
+     * NoNotes again — code rollback does not restore an import that never
+     * happened.
+     *
+     * This test simulates the pre-M1 build by pinning the supported export
+     * schema to 1. It exercises the same refusal path the shipped v1
+     * importer used; it does not execute the old source.
+     */
+    it("a pre-M1 app (schema v1) cleanly refuses a v2 export without writing", async () => {
+      const now = Date.now();
+      await db.courses.add({
+        id: "kept-before-downgrade",
+        title: "Kept",
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      const { exportAllData } = await import("@/lib/data-export");
+      const v2Export = await exportAllData();
+      expect(v2Export.schemaVersion).toBe(2);
+
+      vi.resetModules();
+      vi.doMock("@/lib/data-export", async (importOriginal) => {
+        const actual =
+          await importOriginal<typeof import("@/lib/data-export")>();
+        return { ...actual, EXPORT_SCHEMA_VERSION: 1 };
+      });
+
+      try {
+        const preM1 = await import("@/lib/data-import");
+
+        const validation = await preM1.validateImport(v2Export);
+        expect(validation.valid).toBe(false);
+        expect(
+          validation.errors.some((e) =>
+            e.includes("newer than this app supports"),
+          ),
+        ).toBe(true);
+
+        const result = await preM1.importData(v2Export, "replace");
+        expect(result.success).toBe(false);
+        expect(result.errors.some((e) => e.includes("newer"))).toBe(true);
+
+        // Replace mode must not have cleared existing data on refusal.
+        expect(await db.courses.count()).toBe(1);
+        expect((await db.courses.get("kept-before-downgrade"))?.title).toBe(
+          "Kept",
+        );
+      } finally {
+        vi.doUnmock("@/lib/data-export");
+        vi.resetModules();
+      }
     });
   });
 });

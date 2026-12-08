@@ -1,5 +1,6 @@
 import { db } from "@/lib/db/client";
 import { EXPORT_SCHEMA_VERSION } from "@/lib/data-export";
+import { createInitialState } from "@/lib/fsrs/scheduler";
 import type {
   Chunk,
   Course,
@@ -47,7 +48,77 @@ export type ImportResult = {
   success: boolean;
   imported: ImportValidation["summary"];
   errors: string[];
+  /** Non-fatal notes, including any export-schema migration applied. */
+  warnings: string[];
 };
+
+// ── Migration ─────────────────────────────────────────────────────────
+
+export type MigrateExportResult = {
+  /** The export with every supported migration applied. */
+  data: unknown;
+  /** Human-readable notes about what was migrated. */
+  warnings: string[];
+};
+
+/**
+ * Bring an export up to the current {@link EXPORT_SCHEMA_VERSION}.
+ *
+ * v1 exports predate FSRS state, so v1 → v2 backfills a default new-card
+ * state due at each card's existing `dueAt` (preserving `dueAt`). This
+ * mirrors the Dexie v2 upgrade: the same legacy data must be reviewable
+ * whether it arrives through IndexedDB or through a JSON import.
+ *
+ * This function never mutates its input. It also never *rejects* anything —
+ * missing fields and newer-than-supported versions are left for
+ * `validateImport` to report, so callers see one consistent set of errors.
+ */
+export function migrateExport(input: unknown): MigrateExportResult {
+  const warnings: string[] = [];
+
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { data: input, warnings };
+  }
+
+  const obj = input as Record<string, unknown>;
+  const version = obj.schemaVersion;
+
+  // Unversioned or future data is validation's problem, not migration's.
+  if (typeof version !== "number" || version >= EXPORT_SCHEMA_VERSION) {
+    return { data: obj, warnings };
+  }
+
+  // v1 → v2: backfill FSRS scheduling state on flashcards that lack it.
+  const rawCards = Array.isArray(obj.flashcards) ? obj.flashcards : [];
+  let backfilled = 0;
+  const flashcards = rawCards.map((raw) => {
+    if (!raw || typeof raw !== "object") return raw;
+    const card = raw as Record<string, unknown>;
+    if (card.fsrs && typeof card.fsrs === "object") return card;
+
+    const dueAt =
+      typeof card.dueAt === "number" && Number.isFinite(card.dueAt)
+        ? card.dueAt
+        : Date.now();
+    backfilled += 1;
+    return { ...card, fsrs: createInitialState(dueAt) };
+  });
+
+  if (backfilled > 0) {
+    warnings.push(
+      `Migrated export schema v${version} → v${EXPORT_SCHEMA_VERSION}: backfilled default FSRS state for ${backfilled} flashcard(s).`,
+    );
+  }
+
+  return {
+    data: {
+      ...obj,
+      schemaVersion: EXPORT_SCHEMA_VERSION,
+      flashcards,
+    },
+    warnings,
+  };
+}
 
 // ── Validation ────────────────────────────────────────────────────────
 
@@ -251,20 +322,36 @@ export async function validateImport(
  * The entire write is wrapped in a Dexie transaction: either everything
  * writes or nothing changes.
  */
+export type ImportProgress = {
+  step: string;
+  current: number;
+  total: number;
+};
+
 export async function importData(
   data: unknown,
   mode: ImportMode,
+  onProgress?: (progress: ImportProgress) => void,
 ): Promise<ImportResult> {
-  const validation = await validateImport(data);
+  // Migrate FIRST. Validation, the summary and every write below operate on
+  // the migrated export. Casting the raw payload instead (the pre-M1 bug)
+  // writes v1 cards without FSRS state and leaves them un-reviewable.
+  const { data: migrated, warnings: migrationWarnings } = migrateExport(data);
+
+  onProgress?.({ step: "Validating export", current: 0, total: 0 });
+  const validation = await validateImport(migrated);
+  const warnings = [...migrationWarnings, ...validation.warnings];
+
   if (!validation.valid) {
     return {
       success: false,
       imported: validation.summary,
       errors: validation.errors,
+      warnings,
     };
   }
 
-  const obj = data as Record<string, unknown>;
+  const obj = migrated as Record<string, unknown>;
   const courses = obj.courses as Course[];
   const topics = obj.topics as Topic[];
   const decks = obj.decks as Deck[];
@@ -273,6 +360,11 @@ export async function importData(
   const sources = obj.sources as Source[];
   const chunks = obj.chunks as Chunk[];
   const feynmanAttempts = obj.feynmanAttempts as FeynmanAttempt[];
+  const totalRecords = Object.values(validation.summary).reduce(
+    (sum, count) => sum + count,
+    0,
+  );
+  onProgress?.({ step: "Writing records", current: 0, total: totalRecords });
 
   try {
     if (mode === "replace") {
@@ -336,10 +428,16 @@ export async function importData(
       );
     }
 
+    onProgress?.({
+      step: "Import complete",
+      current: totalRecords,
+      total: totalRecords,
+    });
     return {
       success: true,
       imported: validation.summary,
       errors: [],
+      warnings,
     };
   } catch (err) {
     const message =
@@ -348,6 +446,7 @@ export async function importData(
       success: false,
       imported: { courses: 0, topics: 0, decks: 0, flashcards: 0, reviewLogs: 0, sources: 0, chunks: 0, feynmanAttempts: 0 },
       errors: [`Import failed: ${message}`],
+      warnings,
     };
   }
 }

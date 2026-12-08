@@ -1,4 +1,5 @@
 import { db } from "@/lib/db/client";
+import { invalidateIndex } from "@/lib/search/index";
 import type { Source } from "@/lib/db/schema";
 
 export type SourceInput = {
@@ -83,6 +84,7 @@ export async function createSource(
   };
 
   await db.sources.add(source);
+  invalidateIndex();
   return source;
 }
 
@@ -112,6 +114,7 @@ export async function updateSource(
   };
 
   await db.sources.put(updated);
+  invalidateIndex();
   return updated;
 }
 
@@ -120,4 +123,5 @@ export async function deleteSource(id: string): Promise<void> {
     await db.chunks.where("sourceId").equals(id).delete();
     await db.sources.delete(id);
   });
+  invalidateIndex();
 }

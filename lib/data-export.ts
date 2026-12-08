@@ -1,4 +1,5 @@
 import { db } from "@/lib/db/client";
+import pkg from "../package.json";
 import type {
   Chunk,
   Course,
@@ -11,10 +12,16 @@ import type {
 } from "@/lib/db/schema";
 
 /** Version of the export schema. Used for forward/backward compatibility. */
-export const EXPORT_SCHEMA_VERSION = 1;
+export const EXPORT_SCHEMA_VERSION = 2;
 
-/** The application version from package.json. */
-export const APP_VERSION = "1.0.0-rc.2";
+/**
+ * The application version. Next inlines `NEXT_PUBLIC_APP_VERSION` at build
+ * time when it is configured; otherwise this falls back to the statically
+ * imported `package.json` version (so Vitest and non-Next consumers report
+ * the real release, not a hardcoded string).
+ */
+export const APP_VERSION: string =
+  process.env.NEXT_PUBLIC_APP_VERSION ?? pkg.version;
 
 export type NoNotesExport = {
   /** Export schema version for import compatibility. */

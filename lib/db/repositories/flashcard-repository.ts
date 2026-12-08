@@ -1,5 +1,6 @@
 import { db } from "@/lib/db/client";
 import { createInitialState } from "@/lib/fsrs/scheduler";
+import { invalidateIndex } from "@/lib/search/index";
 import type { Flashcard } from "@/lib/db/schema";
 
 export type FlashcardInput = {
@@ -54,6 +55,7 @@ export async function createFlashcard(
   };
 
   await db.flashcards.add(flashcard);
+  invalidateIndex();
   return flashcard;
 }
 
@@ -80,6 +82,7 @@ export async function updateFlashcard(
   };
 
   await db.flashcards.put(updated);
+  invalidateIndex();
   return updated;
 }
 
@@ -90,4 +93,5 @@ export async function deleteFlashcard(id: string): Promise<void> {
     await db.reviewLogs.where("flashcardId").equals(id).delete();
     await db.flashcards.delete(id);
   });
+  invalidateIndex();
 }

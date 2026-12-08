@@ -2,6 +2,8 @@ import Dexie from "dexie";
 import { describe, expect, it } from "vitest";
 
 import { NoNotesDatabase } from "./index";
+import { migrateExport } from "@/lib/data-import";
+import v1Export from "@/tests/fixtures/m1/v1-export.json";
 
 const NOW = 1_700_000_000_000;
 
@@ -51,6 +53,60 @@ describe("database migration", () => {
     expect(card?.fsrs.last_review).toBeNull();
 
     await upgraded.delete();
+  });
+
+  it("import migration produces the same FSRS state as the Dexie v2 upgrade", async () => {
+    // Both paths must agree: a v1 IndexedDB opened by a newer app and a v1
+    // JSON export imported by a newer app should yield identical scheduling
+    // state, otherwise the same user data is reviewable or not depending on
+    // how it arrived.
+    const name = `nonotes-import-equivalence-${crypto.randomUUID()}`;
+
+    const legacy = await createV1Database(name);
+    await legacy.table("flashcards").add({
+      id: "card-equivalence",
+      deckId: "deck-equivalence",
+      prompt: "Prompt",
+      answer: "Answer",
+      sourceChunkIds: [],
+      dueAt: NOW,
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+    legacy.close();
+
+    const upgraded = new NoNotesDatabase(name);
+    await upgraded.open();
+    const dexieCard = await upgraded.flashcards.get("card-equivalence");
+    await upgraded.delete();
+
+    // The shared v1 fixture card is also due at NOW (1700000000000).
+    const { data, warnings } = migrateExport(v1Export);
+    const importedCards = (data as { flashcards: Array<Record<string, unknown>> })
+      .flashcards;
+    const importedCard = importedCards[0];
+
+    // Explicit literal first: this is the documented v1 backfill contract,
+    // not just two calls to createInitialState compared with each other.
+    const expected = {
+      version: 1,
+      due: NOW,
+      stability: 0,
+      difficulty: 0,
+      elapsed_days: 0,
+      scheduled_days: 0,
+      reps: 0,
+      lapses: 0,
+      learning_steps: 0,
+      state: 0,
+      last_review: null,
+    };
+
+    expect(dexieCard?.fsrs).toEqual(expected);
+    expect(importedCard.fsrs).toEqual(expected);
+    expect(dexieCard?.fsrs).toEqual(importedCard.fsrs);
+    expect(importedCard.dueAt).toBe(NOW);
+    expect(warnings).toHaveLength(1);
   });
 
   it("opens a fresh database directly at the latest version", async () => {

@@ -1,6 +1,5 @@
 import { db } from "@/lib/db/client";
 import { computeNextReview } from "@/lib/fsrs/scheduler";
-import { getFlashcard } from "./flashcard-repository";
 import type { Flashcard, ReviewLog } from "@/lib/db/schema";
 
 export type ReviewRating = 1 | 2 | 3 | 4;
@@ -27,47 +26,59 @@ export type RecordReviewResult = {
 export async function recordReview(
   input: RecordReviewInput
 ): Promise<RecordReviewResult> {
-  const card = await getFlashcard(input.flashcardId);
-  if (!card) {
-    throw new Error(`Flashcard not found: ${input.flashcardId}`);
-  }
-
   const reviewedAt = input.reviewedAt ?? Date.now();
-  const { nextState, dueAt, log } = computeNextReview(
-    card.fsrs,
-    input.rating,
-    reviewedAt
-  );
 
-  const reviewLog: ReviewLog = {
-    id: crypto.randomUUID(),
-    flashcardId: card.id,
-    rating: input.rating,
-    reviewedAt,
-    elapsedMs: input.elapsedMs ?? 0,
-    state: log.state,
-    stability: log.stability,
-    difficulty: log.difficulty,
-    due: log.due,
-    scheduled_days: log.scheduled_days,
-    elapsed_days: log.elapsed_days,
-    last_elapsed_days: log.last_elapsed_days,
-    learning_steps: log.learning_steps,
-  };
+  // The read, the FSRS computation and both writes must share one transaction.
+  // Reading before the transaction lets two tabs compute from the same state
+  // and lose one scheduling update. `update()` (not `put`) also refuses to
+  // resurrect a card deleted by another tab.
+  return db.transaction("rw", db.flashcards, db.reviewLogs, async () => {
+    const card = await db.flashcards.get(input.flashcardId);
+    if (!card) {
+      throw new Error(`Flashcard not found: ${input.flashcardId}`);
+    }
 
-  const updatedCard: Flashcard = {
-    ...card,
-    fsrs: nextState,
-    dueAt,
-    updatedAt: reviewedAt,
-  };
+    const { nextState, dueAt, log } = computeNextReview(
+      card.fsrs,
+      input.rating,
+      reviewedAt
+    );
 
-  await db.transaction("rw", db.flashcards, db.reviewLogs, async () => {
+    const reviewLog: ReviewLog = {
+      id: crypto.randomUUID(),
+      flashcardId: card.id,
+      rating: input.rating,
+      reviewedAt,
+      elapsedMs: input.elapsedMs ?? 0,
+      state: log.state,
+      stability: log.stability,
+      difficulty: log.difficulty,
+      due: log.due,
+      scheduled_days: log.scheduled_days,
+      elapsed_days: log.elapsed_days,
+      last_elapsed_days: log.last_elapsed_days,
+      learning_steps: log.learning_steps,
+    };
+
+    const updatedCard: Flashcard = {
+      ...card,
+      fsrs: nextState,
+      dueAt,
+      updatedAt: reviewedAt,
+    };
+
     await db.reviewLogs.add(reviewLog);
-    await db.flashcards.put(updatedCard);
-  });
+    const updated = await db.flashcards.update(card.id, {
+      fsrs: nextState,
+      dueAt,
+      updatedAt: reviewedAt,
+    });
+    if (updated === 0) {
+      throw new Error(`Flashcard not found: ${input.flashcardId}`);
+    }
 
-  return { flashcard: updatedCard, log: reviewLog };
+    return { flashcard: updatedCard, log: reviewLog };
+  });
 }
 
 /** Cards in `deckId` whose due date is at or before `now`, in due order. */

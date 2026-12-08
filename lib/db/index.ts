@@ -91,6 +91,23 @@ export class NoNotesDatabase extends Dexie {
 
 export const db = new NoNotesDatabase();
 
+// A newer tab/version is opening the database. Stop accepting work, let
+// Dexie's queued transactions settle, then close so the upgrade can proceed.
+// The blocked event is surfaced for a "reload to update" prompt rather than
+// silently hanging behind a skeleton.
+db.on("versionchange", () => {
+  db.close();
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("nonotes:db-versionchange"));
+  }
+});
+
+db.on("blocked", () => {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("nonotes:db-blocked"));
+  }
+});
+
 // Expose the Dexie instance on `window` so Playwright test helpers can use
 // the app's own connection instead of opening conflicting raw-IDB handles.
 if (typeof window !== "undefined") {

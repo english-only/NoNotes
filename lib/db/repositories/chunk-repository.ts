@@ -1,4 +1,5 @@
 import { db } from "@/lib/db/client";
+import { invalidateIndex } from "@/lib/search/index";
 import type { Chunk } from "@/lib/db/schema";
 
 export type ChunkInput = {
@@ -34,6 +35,7 @@ export async function createChunk(input: ChunkInput): Promise<Chunk> {
   };
 
   await db.chunks.add(chunk);
+  invalidateIndex();
   return chunk;
 }
 
@@ -58,6 +60,7 @@ export async function createChunks(inputs: ChunkInput[]): Promise<Chunk[]> {
   }));
 
   await db.chunks.bulkAdd(chunks);
+  invalidateIndex();
   return chunks;
 }
 
@@ -71,4 +74,5 @@ export async function listChunksBySource(sourceId: string): Promise<Chunk[]> {
 
 export async function deleteChunksBySource(sourceId: string): Promise<void> {
   await db.chunks.where("sourceId").equals(sourceId).delete();
+  invalidateIndex();
 }

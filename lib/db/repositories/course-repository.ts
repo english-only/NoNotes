@@ -1,4 +1,5 @@
 import { db } from "@/lib/db/client";
+import { invalidateIndex } from "@/lib/search/index";
 import type { Course } from "@/lib/db/schema";
 
 export type CourseInput = {
@@ -41,6 +42,7 @@ export async function createCourse(input: CourseInput): Promise<Course> {
   };
 
   await db.courses.add(course);
+  invalidateIndex();
   return course;
 }
 
@@ -65,6 +67,7 @@ export async function updateCourse(
   };
 
   await db.courses.put(updated);
+  invalidateIndex();
   return updated;
 }
 
@@ -111,4 +114,5 @@ export async function deleteCourse(id: string): Promise<void> {
       await db.courses.delete(id);
     }
   );
+  invalidateIndex();
 }

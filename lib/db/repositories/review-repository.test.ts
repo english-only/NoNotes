@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/lib/db/client";
 import { createInitialState } from "@/lib/fsrs/scheduler";
@@ -48,6 +48,56 @@ describe("review repository", () => {
   }
 
   describe("recordReview", () => {
+    it("reads the card inside the read-write transaction (no lost-update window)", async () => {
+      await seedDeck(["card-atomic"]);
+      const events: string[] = [];
+      const originalTransaction = db.transaction.bind(db);
+      const originalGet = db.flashcards.get.bind(db.flashcards);
+      const transactionSpy = vi
+        .spyOn(db, "transaction")
+        .mockImplementation(((...args: Parameters<typeof db.transaction>) => {
+          events.push("transaction");
+          return originalTransaction(...args);
+        }) as typeof db.transaction);
+      const getSpy = vi
+        .spyOn(db.flashcards, "get")
+        .mockImplementation(((...args: Parameters<typeof db.flashcards.get>) => {
+          events.push("get");
+          return originalGet(...args);
+        }) as typeof db.flashcards.get);
+
+      try {
+        await recordReview({
+          flashcardId: "card-atomic",
+          rating: 3,
+          reviewedAt: NOW,
+        });
+      } finally {
+        transactionSpy.mockRestore();
+        getSpy.mockRestore();
+      }
+
+      expect(events.indexOf("transaction")).toBeGreaterThanOrEqual(0);
+      expect(events.indexOf("transaction")).toBeLessThan(events.indexOf("get"));
+    });
+
+    it("applies concurrent ratings without losing a scheduling update", async () => {
+      await seedDeck(["card-race"]);
+
+      await Promise.all([
+        recordReview({ flashcardId: "card-race", rating: 3, reviewedAt: NOW }),
+        recordReview({
+          flashcardId: "card-race",
+          rating: 3,
+          reviewedAt: NOW + 1,
+        }),
+      ]);
+
+      const stored = await db.flashcards.get("card-race");
+      expect(stored?.fsrs.reps).toBe(2);
+      await expect(db.reviewLogs.count()).resolves.toBe(2);
+    });
+
     it("persists a review log and advances the card's scheduling state atomically", async () => {
       await seedDeck(["card-1"]);
       const card = (await db.flashcards.get("card-1")) as Flashcard;
