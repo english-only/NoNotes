@@ -1,21 +1,23 @@
 import type { NextConfig } from "next";
 
 /**
- * Baseline security headers. A strict Content-Security-Policy is deliberately
- * NOT set yet: the app calls user-configured AI provider origins (e.g. a
- * self-hosted OpenAI-compatible endpoint) directly from the browser, so a
- * static CSP would break the core AI features.
- *
- * TODO: add a CSP with per-provider allowlisting driven by lib/ai/config
- * (connect-src must include the user's configured provider base URLs).
+ * Baseline security headers. The CSP is set per request in `proxy.ts` because
+ * it carries a fresh nonce; it cannot be a static header here. AI provider
+ * origins remain a documented connect-src exception (user-configured).
  */
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",
     value: "camera=(), microphone=(), geolocation=()",
   },
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=31536000; includeSubDomains",
+  },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 ];
 
 const nextConfig: NextConfig = {
@@ -23,6 +25,18 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-store, max-age=0, must-revalidate" },
+        ],
+      },
+      {
+        source: "/sw-manifest.json",
+        headers: [
+          { key: "Cache-Control", value: "no-store, max-age=0, must-revalidate" },
+        ],
+      },
       {
         source: "/:path*",
         headers: securityHeaders,

@@ -12,11 +12,18 @@ export const RATE_LIMIT_WINDOW_MS = 60_000;
 /** Maximum requests per IP per window. */
 export const RATE_LIMIT_MAX_REQUESTS = 30;
 
+/** Process-wide cap, independent of how many spoofed client keys arrive. */
+export const GLOBAL_RATE_LIMIT_MAX_REQUESTS = 300;
+
+/** Hard bound on distinct keys retained, even inside one window. */
+const MAX_RATE_LIMIT_ENTRIES = 10_000;
+
 /**
  * Client IP → timestamps of requests inside the current window.
  * Entries are pruned lazily on access so the map cannot grow unboundedly.
  */
 const requestLog = new Map<string, number[]>();
+let globalLog: number[] = [];
 
 export type RateLimitResult = {
   allowed: boolean;
@@ -34,6 +41,19 @@ export function checkRateLimit(
   now: number = Date.now()
 ): RateLimitResult {
   const windowStart = now - RATE_LIMIT_WINDOW_MS;
+  globalLog = globalLog.filter((t) => t > windowStart);
+
+  if (globalLog.length >= GLOBAL_RATE_LIMIT_MAX_REQUESTS) {
+    const oldest = globalLog[0];
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(
+        1,
+        Math.ceil((oldest + RATE_LIMIT_WINDOW_MS - now) / 1000)
+      ),
+    };
+  }
+
   const timestamps = (requestLog.get(ip) ?? []).filter(
     (t) => t > windowStart
   );
@@ -52,14 +72,19 @@ export function checkRateLimit(
   }
 
   timestamps.push(now);
+  globalLog.push(now);
   requestLog.set(ip, timestamps);
 
-  // Opportunistic global prune so abandoned IPs do not leak memory forever.
-  if (requestLog.size > 1000) {
+  // Bound memory even if an attacker rotates client keys. Delete expired
+  // entries first; if all are live, evict the oldest key.
+  if (requestLog.size > MAX_RATE_LIMIT_ENTRIES) {
     for (const [key, stamps] of requestLog) {
-      if (stamps.every((t) => t <= windowStart)) {
-        requestLog.delete(key);
-      }
+      if (stamps.every((t) => t <= windowStart)) requestLog.delete(key);
+    }
+    while (requestLog.size > MAX_RATE_LIMIT_ENTRIES) {
+      const oldestKey = requestLog.keys().next().value;
+      if (oldestKey === undefined) break;
+      requestLog.delete(oldestKey);
     }
   }
 
@@ -69,4 +94,5 @@ export function checkRateLimit(
 /** Test-only: clear all client state. */
 export function __resetRateLimiterForTests(): void {
   requestLog.clear();
+  globalLog = [];
 }
