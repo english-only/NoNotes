@@ -314,11 +314,11 @@ blobs/<id>.<ext>     note images, imported files, page renders
 - The `postbuild` service-worker step stays.
 - Branch and history stay; no rewrite, no force push.
 
-## 15. Reuse from NoNotes `[PENDING OWNER]`
+## 15. Reuse from NoNotes `[DECIDED]`
 
 A-03 drops the **data**, not the code. This is the file-level map. It replaces
-"the codebase stays" with a verdict per file. The agent recommends the verdicts;
-the owner approves them before R-1 starts.
+"the codebase stays" with a verdict per file. The owner approved the verdicts on
+13 December 2026 (D-09).
 
 **Verdicts.** **KEEP** — no edit beyond a rename. **CHANGE** — same job, new
 schema, copy or route. **REPLACE** — same path, new implementation.
@@ -458,17 +458,16 @@ Reusing them is the largest saving in the rewrite.
 - [15.6] `proxy.ts` imports `CSRF_COOKIE` from `lib/security/constants`. Rename
   the constant and its reader in one commit, or the build breaks. The CSP nonce
   and the CSRF cookie both stay.
-- [15.7] The table is a recommendation until the owner approves it. After
-  approval it is the record, and a later change to a verdict needs a decision
-  entry.
+- [15.7] The table is approved and is the record (D-09). A later change to a
+  verdict needs a decision entry.
 
-## 16. Tools the build uses `[PENDING OWNER]`
+## 16. Tools the build uses `[DECIDED]`
 
 These tools help build Manan. None of them ships in Manan. They are listed here
 so that a later builder knows what was available and what each was for, instead
 of guessing or re-installing it.
 
-### 16.1 Connected servers
+### 16.1 Configured servers
 
 Eight MCP servers are configured on the build machine (`omarchy`). Seven answer
 today. The eighth, SkillsMP, is configured but does not answer: it needs a

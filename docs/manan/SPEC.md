@@ -507,7 +507,7 @@ Manan 1.0 ships when all of these are true.
 10. The shipped bundle contains no build-tool client, and `next build` passes
     with every build tool disconnected. [21.8]
 
-## 21. Building Manan: tools and services `[PENDING OWNER]`
+## 21. Building Manan: tools and services `[DECIDED]`
 
 This section is about the build, not the product. It records what the builder
 has available, so that no one has to guess or reinstall it later.

@@ -1,6 +1,6 @@
 # Manan — Decision Log
 
-Status: **decisions recorded, eleven await owner approval**
+Status: **decisions recorded, eight await owner approval**
 
 One entry per choice that constrains the build. Newest decisions go at the top
 of their section. A decision is not real until the owner approves it; until
@@ -38,8 +38,9 @@ These were settled during planning and are already written into `SPEC.md`.
 
 ## Pending owner approval
 
-These eleven decisions are required before R-1 starts. Each has a recommendation
-and a stated cost. The owner approves or rejects each one.
+These eight decisions are required before R-1 starts. Each has a recommendation
+and a stated cost. The owner approves or rejects each one. D-09 to D-11 are
+already approved, below.
 
 ### D-01 — Theme default and storage key `[PENDING OWNER]`
 
@@ -180,7 +181,13 @@ document under two course cards without implying two structures.
 covered in one course does not mark it in the other; deleting a course does not
 delete the shared document.
 
-### D-09 — Reuse the code, not the data `[PENDING OWNER]`
+---
+
+## Approved after planning
+
+Approved by the owner on 13 December 2026. These three bind the build.
+
+### D-09 — Reuse the code, not the data `[DECIDED]`
 
 **Recommendation:** Keep and reuse the working code in NoNotes; replace only
 what the design changes. The file-level verdicts are in `ARCHITECTURE.md` §15.
@@ -209,7 +216,7 @@ every kept file needs a read, a rename and its test. "Keep" is not "ignore".
 **Check:** `git grep -i nonotes -- app components lib public` returns nothing;
 the kept-test suites pass; no kept file imports a deleted one.
 
-### D-10 — Build tools are build-time only `[PENDING OWNER]`
+### D-10 — Build tools are build-time only `[DECIDED]`
 
 **Recommendation:** Eight servers are configured on the build machine
 (Context7, shadcn, Radix UI, Playwright, Browse, UTCP, Prompteneering, SkillsMP).
@@ -225,12 +232,13 @@ credential risk. Recording the tools also stops a later builder from guessing
 what was available.
 
 **Cost:** The build does not get a design tool's opinion; it relies on the repo
-tokens and the scripts. The Better Design MCP is absent, so that gap stays open.
+tokens and the scripts. The Better Design MCP does not answer on this machine, so
+that gap stays open.
 
 **Check:** Gate [3.4.1] finds no tool client or endpoint in the bundle, and
 `npm run build` passes with every server disconnected.
 
-### D-11 — One server route stays `[PENDING OWNER]`
+### D-11 — One server route stays `[DECIDED]`
 
 **Recommendation:** Keep `/api/extract-url` and its guards. Library sources
 include URL [10.2], so 1.0 needs the proxy. `ARCHITECTURE.md` [1.2] is amended
