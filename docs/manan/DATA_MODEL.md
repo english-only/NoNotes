@@ -68,8 +68,12 @@ Keys: `schema`, `deviceId`, `onboarding` (`{step, completedAt}`),
 | `createdAt` / `updatedAt` / `deletedAt` | number / number / number \| null | `updatedAt` |
 
 ```
-courses: "id, code, nesaCode, order, updatedAt, deletedAt"
+courses: "id, &code, nesaCode, order, updatedAt, deletedAt"
 ```
+
+`code` is a unique index. `nesaCode` is not: IndexedDB treats `null` as a key,
+so two courses without a NESA number would collide. The repository enforces the
+unique rule for a non-null `nesaCode`, as rule 7 requires.
 
 `code` is Manan's own stable slug. It is **not** the NESA number and is never
 shown as one. `nesaCode` is the official NESA HSC course number, five digits;
