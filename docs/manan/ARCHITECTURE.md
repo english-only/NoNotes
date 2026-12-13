@@ -409,7 +409,7 @@ Reusing them is the largest saving in the rewrite.
 | Path | Lines | Verdict | What Manan does with it |
 | --- | --- | --- | --- |
 | `app/layout.tsx` | 83 | CHANGE | Four self-hosted families, new metadata, new theme key. |
-| `app/page.tsx` | 653 | REPLACE | The marketing page becomes Today. |
+| `app/page.tsx` | 653 | DELETE | No marketing page in 1.0; Today moves to `app/(workspace)/page.tsx`. [3] |
 | `app/(workspace)/layout.tsx` | 33 | CHANGE | Shell and page transition stay; labels change. |
 | `app/(workspace)/courses/` (14 files) | 3,044 | CHANGE | Course and topic CRUD survives; deck and card dialogs go. |
 | `app/(workspace)/settings/` (4 files) | 1,163 | CHANGE | The key section becomes Manan's; copy and provider list change. |

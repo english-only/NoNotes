@@ -266,29 +266,99 @@ writes no log line that contains the URL.
 **R-1 is the first build round. It is not approved. No code is written until it
 is.**
 
-### Scope
+### Scope — ordered tasks
 
-1. Design foundation: Manan tokens in `globals.css` under the D-02 convention,
-   light and dark, measured by the existing gate.
-2. Fonts: four OFL families self-hosted, subset, licence files, `check:fonts`
-   extended to families and the 220 KB budget.
-3. Shell: rail, mobile bar, page frame, focus ring, reduced-motion support.
-4. Nine routes with real empty states. No data features behind them.
-5. Today's split layout with static placeholder blocks — no scheduler, no AI.
-6. Theme control per D-01, including the `manan-theme` key change.
-7. Brand removal: metadata, manifest, icons, `localStorage` key, database name
-   untouched until R-2.
-8. Reuse step one (D-09): delete `components/landing/`, the Feynman route and
-   `components/shared/section-placeholder.tsx`, and `app/style-tile/` once the
-   tokens are tuned. Nothing else in `ARCHITECTURE.md` §15 moves before R-2;
-   `/api/extract-url` and `lib/security/` stay (D-11).
+Do these in order. Each task is one commit or fewer, and each names the files it
+touches. A later task assumes every earlier task is in place. T1 to T3 block the
+rest: every surface reads the fonts and the tokens.
+
+**T1 — Fonts**
+
+- Files: `app/fonts/` (add the four families and their OFL files; remove the
+  Geist and Space Grotesk files), `app/layout.tsx`, `app/globals.css`
+  (`--font-sans`, `--font-mono`, `--font-heading`), `scripts/check-fonts.mjs`,
+  `package.json` (add the `check:fonts` script).
+- Done when: `npm run check:fonts` passes with the four-family list, the licence
+  files and a total under 220 KB, and the build has no `next/font/google`
+  import.
+
+**T2 — Token layer** (D-02)
+
+- Files: `app/globals.css` (`:root` and `.dark`), `scripts/check-contrast.mjs`.
+- Done when: `npm run check:contrast` passes, saffron on cream is a required
+  pairing, and `--primary-ink` carries the saffron text value.
+
+**T3 — Theme control** (D-01)
+
+- Files: `lib/theme.ts`, `app/layout.tsx` (pre-paint script and `themeColor`),
+  `app/(workspace)/settings/page.tsx`.
+- Done when: `manan-theme` drives the page, light is the default,
+  `nonotes-theme` is ignored, and there is no flash on load.
+
+**T4 — Shell**
+
+- Files: `components/layout/app-shell.tsx`, `desktop-sidebar.tsx`,
+  `sidebar-nav.tsx`, `mobile-navigation.tsx`, `navigation.ts`,
+  `app/(workspace)/layout.tsx`, `app/(workspace)/error.tsx`,
+  `components/search/command-palette.tsx` and its test.
+- Done when: one rail lists the nine areas, the mobile drawer replaces the three
+  copied link blocks, the skip link and focus ring work, and `npm run test` is
+  green.
+
+**T5 — Nine routes**
+
+- Files: `app/(workspace)/page.tsx` (new: Today), `app/(workspace)/courses/`,
+  `library/`, `practice/`, `exams/`, `tutor/`, `plan/`, `insights/`,
+  `settings/` (all under `app/(workspace)/`), `app/not-found.tsx`,
+  `app/offline/page.tsx`; delete `app/page.tsx`.
+- Done when: all nine render at 1440, 1024 and 390 px with no horizontal scroll,
+  each has an empty state, and `/` shows Today inside the shell.
+
+**T6 — Today split layout**
+
+- Files: `app/(workspace)/page.tsx`, `app/(workspace)/_components/` (Today
+  blocks), `components/ui/card.tsx`, `components/ui/skeleton.tsx`.
+- Done when: the page shows the split workspace with static blocks and static
+  goal numbers. No scheduler, no AI.
+
+**T7 — Brand and PWA**
+
+- Files: `app/layout.tsx`, `public/manifest.json`, `public/icons/`,
+  `scripts/sw-template.mjs`, `scripts/build-sw.mjs`,
+  `components/service-worker-registration.tsx`,
+  `components/service-worker-update.tsx`, `components/db-initializer.tsx`,
+  `lib/security/constants.ts`, `proxy.ts`, `lib/ingestion/url-extractor.ts`.
+- Done when: no "NoNotes" string in the shell, metadata, manifest or icons; the
+  cache prefix and the event names say `manan`; the CSRF cookie rename builds;
+  and a second visit loads Today offline.
+
+**T8 — Reuse step one** (D-09)
+
+- Files deleted: `components/landing/` (2 files),
+  `components/shared/section-placeholder.tsx`, `app/(workspace)/feynman/`
+  (2 files), `app/style-tile/` (2 files, after T2 is tuned).
+- Files kept: `app/api/extract-url/`, `lib/security/`, `lib/ai/`, `lib/fsrs/`,
+  `lib/ingestion/` (D-11). Nothing else in `ARCHITECTURE.md` §15 moves before
+  R-2.
+- Done when: `git grep -in nonotes -- app components public scripts` returns
+  nothing, the kept suites pass, and the build is green. `lib/db/` keeps its
+  `nonotes` name until R-2.
+
+**T9 — Round gates and evidence**
+
+- Files: `tests/e2e/r1-shell.spec.ts` (new), `lib/theme.test.ts` (new),
+  `docs/manan/DECISIONS.md` (record the run).
+- Done when: every exit criterion below is measured and written down, not
+  asserted.
 
 ### Not in R-1
 
-- No Dexie schema, no `manan` database, no scheduler.
+- No Dexie schema, no `manan` database, no scheduler. `lib/db/` keeps its
+  `nonotes` name until R-2.
 - No AI calls, no key handling.
 - No import, no editor, no marking.
 - No dependency changes beyond fonts. No lockfile change (O-1 is still open).
+- No change to `/api/extract-url` or `lib/security/` beyond the CSRF rename.
 
 ### Exit criteria
 
