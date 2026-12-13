@@ -13,7 +13,15 @@
  * the test worker.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 
 import { invalidateIndex } from "@/lib/search/index";
 import { CommandPalette } from "./command-palette";
@@ -66,8 +74,10 @@ const dbMock = vi.hoisted(() => {
 
 vi.mock("@/lib/db/client", () => ({ db: dbMock.db }));
 
+const routerMock = vi.hoisted(() => ({ push: vi.fn() }));
+
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => routerMock,
 }));
 
 /** Let debounce timers, IndexedDB promises and React updates settle. */
@@ -89,6 +99,31 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+describe("CommandPalette area commands", () => {
+  it("lists the nine areas before a query and navigates to one", () => {
+    render(<CommandPalette />);
+    openPalette();
+
+    const list = screen.getByRole("listbox", { name: /search results/i });
+    for (const label of [
+      "Today",
+      "Courses",
+      "Library",
+      "Practice",
+      "Exams",
+      "Tutor",
+      "Plan",
+      "Insights",
+      "Settings",
+    ]) {
+      expect(within(list).getByRole("option", { name: label })).toBeInTheDocument();
+    }
+
+    fireEvent.click(within(list).getByRole("option", { name: "Library" }));
+    expect(routerMock.push).toHaveBeenCalledWith("/library");
+  });
 });
 
 describe("CommandPalette search indexing", () => {

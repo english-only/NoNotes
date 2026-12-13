@@ -1,27 +1,50 @@
 /**
  * Theme selection.
  *
- * Dark is the primary theme. Light is a fully designed second theme that now
- * ships, so it has to be selectable rather than sitting in the token file
- * unused — which is exactly how it rotted before.
+ * Manan is light first (SPEC [4.1]). Light is the manuscript page and the
+ * default; dark is a full second theme, not an inversion.
  *
- * The stored choice wins; with no stored choice we follow the OS. That keeps
- * the app from forcing dark on someone whose system asks for light, while
- * still landing on dark for the cohort this was designed for.
+ * Three choices are offered: Light, Dark and Follow system. The stored choice
+ * wins. "Follow system" is stored as the absence of a key, so a learner who
+ * never touched the control follows the OS and the page can be prerendered
+ * without knowing the answer.
+ *
+ * The key is `manan-theme`. The old `nonotes-theme` key is deliberately not
+ * read: a NoNotes choice must not leak into Manan.
  */
 
-export type Theme = "dark" | "light";
+export type Theme = "light" | "dark";
 
-export const THEME_STORAGE_KEY = "nonotes-theme";
+/** What the learner chose. "system" means the OS decides. */
+export type ThemePreference = Theme | "system";
 
-/** The theme the server renders, and the fallback when storage is unusable. */
-export const DEFAULT_THEME: Theme = "dark";
+export const THEME_STORAGE_KEY = "manan-theme";
+
+/**
+ * The theme used when nothing is stored and the OS cannot be asked — the
+ * server render, and any environment without `matchMedia`.
+ */
+export const DEFAULT_THEME: Theme = "light";
+
+export const THEME_OPTIONS: ReadonlyArray<{
+  value: ThemePreference;
+  label: string;
+}> = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "system", label: "Follow system" },
+];
 
 export function isTheme(value: unknown): value is Theme {
   return value === "dark" || value === "light";
 }
 
-export function getStoredTheme(): Theme | null {
+export function isThemePreference(value: unknown): value is ThemePreference {
+  return value === "system" || isTheme(value);
+}
+
+/** The stored choice, or null when the learner follows the system. */
+export function getStoredPreference(): Theme | null {
   try {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
     return isTheme(raw) ? raw : null;
@@ -31,13 +54,23 @@ export function getStoredTheme(): Theme | null {
   }
 }
 
+/** The system theme, or the default when there is no `matchMedia`. */
+export function systemTheme(): Theme {
+  try {
+    if (typeof window === "undefined" || !window.matchMedia) {
+      return DEFAULT_THEME;
+    }
+    return window.matchMedia("(prefers-color-scheme: light)").matches
+      ? "light"
+      : "dark";
+  } catch {
+    return DEFAULT_THEME;
+  }
+}
+
 /** The theme that should be showing right now. */
 export function resolveTheme(): Theme {
-  const stored = getStoredTheme();
-  if (stored) return stored;
-  return window.matchMedia("(prefers-color-scheme: light)").matches
-    ? "light"
-    : DEFAULT_THEME;
+  return getStoredPreference() ?? systemTheme();
 }
 
 export function applyTheme(theme: Theme): void {
@@ -47,14 +80,26 @@ export function applyTheme(theme: Theme): void {
   root.style.colorScheme = theme;
 }
 
-/** Persist a choice and apply it. Used by the Phase 2 settings control. */
-export function setTheme(theme: Theme): void {
+/**
+ * Persist a choice and apply it. "system" clears the stored key, so the OS
+ * decides again; the resolved theme is applied straight away either way.
+ */
+export function setTheme(preference: ThemePreference): void {
   try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    if (preference === "system") {
+      window.localStorage.removeItem(THEME_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(THEME_STORAGE_KEY, preference);
+    }
   } catch {
     // Non-fatal: the choice simply will not survive a reload.
   }
-  applyTheme(theme);
+  applyTheme(preference === "system" ? systemTheme() : preference);
+}
+
+/** The stored choice, or "system" when there is none. For the control. */
+export function readPreference(): ThemePreference {
+  return getStoredPreference() ?? "system";
 }
 
 /**
@@ -65,4 +110,4 @@ export function setTheme(theme: Theme): void {
  */
 export const THEME_BOOTSTRAP_SCRIPT = `(function(){try{var k=${JSON.stringify(
   THEME_STORAGE_KEY,
-)};var s=null;try{s=window.localStorage.getItem(k)}catch(e){}var t=s==="dark"||s==="light"?s:(window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");var r=document.documentElement;r.classList.toggle("dark",t==="dark");r.dataset.theme=t;r.style.colorScheme=t}catch(e){}})();`;
+)};var s=null;try{s=window.localStorage.getItem(k)}catch(e){}var m=window.matchMedia?window.matchMedia("(prefers-color-scheme: light)"):null;var t=s==="dark"||s==="light"?s:(m&&m.matches?"light":"${DEFAULT_THEME}");var r=document.documentElement;r.classList.toggle("dark",t==="dark");r.dataset.theme=t;r.style.colorScheme=t}catch(e){}})();`;

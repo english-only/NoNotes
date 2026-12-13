@@ -7,7 +7,7 @@ test.describe("production security boundary", () => {
       if (message.type() === "error") errors.push(message.text());
     });
 
-    const response = await page.goto("/dashboard");
+    const response = await page.goto("/");
     expect(response).not.toBeNull();
     const headers = response!.headers();
     const csp = headers["content-security-policy"];
@@ -23,7 +23,7 @@ test.describe("production security boundary", () => {
     expect(csp).toMatch(/'nonce-[A-Za-z0-9]+'/);
 
     const csrf = (await page.context().cookies()).find(
-      (cookie) => cookie.name === "nonotes-csrf",
+      (cookie) => cookie.name === "manan-csrf",
     );
     expect(csrf?.value).toBeTruthy();
     expect(errors.filter((message) => /Content Security Policy/i.test(message))).toEqual([]);
@@ -33,7 +33,7 @@ test.describe("production security boundary", () => {
     page,
     context,
   }) => {
-    await page.goto("/dashboard");
+    await page.goto("/");
     await page.evaluate(async () => {
       const registrations = await navigator.serviceWorker.getRegistrations();
       await Promise.all(registrations.map((registration) => registration.unregister()));
@@ -57,7 +57,7 @@ test.describe("production security boundary", () => {
     await context.setOffline(true);
     try {
       await page.reload({ waitUntil: "domcontentloaded" });
-      await expect(page).toHaveTitle(/Dashboard/);
+      await expect(page).toHaveTitle(/Today/);
       await page.getByRole("button", { name: "Open search" }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
     } finally {
@@ -76,17 +76,17 @@ test.describe("production security boundary", () => {
     page,
     request,
   }) => {
-    await page.goto("/dashboard");
+    await page.goto("/");
     const csrf = (await page.context().cookies()).find(
-      (cookie) => cookie.name === "nonotes-csrf",
+      (cookie) => cookie.name === "manan-csrf",
     );
     expect(csrf?.value).toBeTruthy();
 
     const response = await request.post("/api/extract-url", {
       data: { url: "http://127.0.0.1/admin" },
       headers: {
-        Cookie: `nonotes-csrf=${csrf!.value}`,
-        "x-nonotes-csrf": csrf!.value,
+        Cookie: `manan-csrf=${csrf!.value}`,
+        "x-manan-csrf": csrf!.value,
       },
     });
     expect(response.status()).toBe(403);

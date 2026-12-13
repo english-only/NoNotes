@@ -20,9 +20,9 @@ export default function NotFound() {
           The link may be old, or the page may have moved. Your study data is
           still safe on this device.
         </p>
-        <Link className={buttonVariants({ className: "mt-6" })} href="/dashboard">
+        <Link className={buttonVariants({ className: "mt-6" })} href="/">
           <ArrowLeft aria-hidden="true" />
-          Back to dashboard
+          Back to Today
         </Link>
       </div>
     </main>

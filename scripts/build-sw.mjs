@@ -32,14 +32,18 @@ function walk(dir) {
 }
 walk(staticRoot);
 
+// The nine Manan areas, plus the offline fallback and the shell assets.
+// Every route here must exist, or install fails at cache.addAll.
 const shellRoutes = [
   "/",
-  "/dashboard",
   "/courses",
-  "/study",
+  "/library",
+  "/practice",
+  "/exams",
+  "/tutor",
+  "/plan",
+  "/insights",
   "/settings",
-  "/feynman",
-  "/analytics",
   "/offline",
   "/manifest.json",
   "/favicon.svg",

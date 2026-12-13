@@ -6,7 +6,7 @@ test.describe("Keyboard accessibility", () => {
   test("the skip link is the first tab stop and targets main content", async ({
     page,
   }) => {
-    await gotoAndClear(page, "/dashboard");
+    await gotoAndClear(page, "/");
 
     await page.keyboard.press("Tab");
     const skipLink = page.getByRole("link", { name: "Skip to main content" });
@@ -20,7 +20,7 @@ test.describe("Keyboard accessibility", () => {
   test("search opens from the keyboard, is modal, and restores focus", async ({
     page,
   }) => {
-    await gotoAndClear(page, "/dashboard");
+    await gotoAndClear(page, "/");
     const trigger = page.getByRole("button", { name: "Open search" });
 
     await trigger.focus();

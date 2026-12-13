@@ -1,2 +1,2 @@
-export const CSRF_COOKIE = "nonotes-csrf";
-export const CSRF_HEADER = "x-nonotes-csrf";
+export const CSRF_COOKIE = "manan-csrf";
+export const CSRF_HEADER = "x-manan-csrf";

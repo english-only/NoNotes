@@ -510,7 +510,7 @@ export function AiProviderSection() {
               <div className="flex flex-col gap-2">
                 <FieldLabel htmlFor="oac-base-url">Base URL</FieldLabel>
                 <Input id="oac-base-url" onChange={(e) => updateOac({ baseUrl: e.target.value })} placeholder="https://api.groq.com/openai/v1 or http://localhost:11434/v1" value={effective.baseUrl} />
-                <p className="text-xs text-muted-foreground">HTTPS for public endpoints; HTTP is allowed only for localhost. Keys never go through a NoNotes server.</p>
+                <p className="text-xs text-muted-foreground">HTTPS for public endpoints; HTTP is allowed only for localhost. Keys never go through a Manan server.</p>
               </div>
             </>
           )}
@@ -568,7 +568,7 @@ export function AiProviderSection() {
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            Model discovery and chat are browser-direct. {preset?.compatibility === "direct" ? "This provider passed browser CORS checks for chat and model discovery." : preset?.compatibility === "connector" ? "Chat requires a local connector; NoNotes will not silently relay through a third party." : "If discovery is blocked, enter the model ID manually and test the connection."}
+            Model discovery and chat are browser-direct. {preset?.compatibility === "direct" ? "This provider passed browser CORS checks for chat and model discovery." : preset?.compatibility === "connector" ? "Chat requires a local connector; Manan will not silently relay through a third party." : "If discovery is blocked, enter the model ID manually and test the connection."}
           </p>
         </div>
       )}

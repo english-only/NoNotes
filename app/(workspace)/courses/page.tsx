@@ -1,22 +1,36 @@
-import { CourseList } from "@/app/(workspace)/courses/_components/course-list";
+import Link from "next/link";
+import { BookOpen } from "lucide-react";
+
+import {
+  EmptyPanel,
+  PageFrame,
+  PageHeader,
+} from "@/app/(workspace)/_components/page-frame";
+import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = { title: "Courses" };
 
 export default function CoursesPage() {
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
-      <section className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-        <div className="max-w-2xl">
-          <h1 className="font-heading text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl">
-            Courses
-          </h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-            Keep each subject separate so its material and progress stay focused.
-          </p>
-        </div>
-      </section>
+    <PageFrame>
+      <PageHeader
+        area="Courses"
+        title="Courses"
+        description="Each subject keeps its own syllabus, notes, papers and progress."
+      />
 
-      <CourseList />
-    </div>
+      <EmptyPanel
+        icon={BookOpen}
+        title="No courses yet"
+        description="Courses come from your HSC subjects. You pick them in one list, grouped by key learning area, and each one shows its syllabus version year."
+        note="Nothing is written until you confirm the list."
+        action={
+          <Link className={buttonVariants({ variant: "outline" })} href="/">
+            Back to Today
+            <BookOpen aria-hidden="true" />
+          </Link>
+        }
+      />
+    </PageFrame>
   );
 }

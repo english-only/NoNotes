@@ -50,7 +50,7 @@ export default function GlobalError({
             Something went wrong
           </h2>
           <p style={{ fontSize: "0.875rem", margin: 0, opacity: 0.7 }}>
-            NoNotes could not start. Reload the page to try again.
+            Manan could not start. Reload the page to try again.
           </p>
           <button
             onClick={() => retry()}

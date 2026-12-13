@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { search as searchIndex, getIndex, onIndexChange } from "@/lib/search/index";
 import type { SearchResult } from "@/lib/search/types";
 import { Button } from "@/components/ui/button";
+import { navigationItems } from "@/components/layout/navigation";
 
 /** Map result type to icon. */
 const TYPE_ICONS: Record<SearchResult["type"], typeof Search> = {
@@ -245,7 +246,7 @@ export function CommandPalette() {
             aria-label="Search"
             className="h-12 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search courses, decks, flashcards..."
+            placeholder="Search, or jump to an area…"
             role="combobox"
             type="text"
             value={query}
@@ -271,6 +272,37 @@ export function CommandPalette() {
           ref={listRef}
           role="listbox"
         >
+          {/* No query: the nine areas are the first commands (SPEC §6). */}
+          {!query.trim() && (
+            <div className="py-2">
+              <p className="px-4 pb-1 pt-1 text-micro font-medium tracking-caps text-muted-foreground uppercase">
+                Go to
+              </p>
+              {navigationItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-foreground transition-colors duration-75 hover:bg-muted/20 focus-visible:bg-muted/30 focus-visible:outline-none"
+                    key={item.href}
+                    onClick={() => {
+                      setOpen(false);
+                      router.push(item.href);
+                    }}
+                    role="option"
+                    aria-selected={false}
+                    type="button"
+                  >
+                    <Icon
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-muted-foreground"
+                    />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {query.trim() && !loading && results.length === 0 && (
             <div className="px-4 py-10 text-center">
               <p className="text-sm text-muted-foreground">

@@ -27,7 +27,7 @@ describe("ServiceWorkerUpdate", () => {
     });
 
     render(<ServiceWorkerUpdate />);
-    window.dispatchEvent(new Event("nonotes:sw-update"));
+    window.dispatchEvent(new Event("manan:sw-update"));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "A new version is available.",

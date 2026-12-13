@@ -23,8 +23,8 @@ function createRequest(
     method: "POST",
     headers: {
       "Content-Type": contentType,
-      Cookie: `nonotes-csrf=${CSRF_TOKEN}`,
-      "x-nonotes-csrf": csrfToken,
+      Cookie: `manan-csrf=${CSRF_TOKEN}`,
+      "x-manan-csrf": csrfToken,
     },
     body: JSON.stringify(body),
   });

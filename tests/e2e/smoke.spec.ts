@@ -1,6 +1,18 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-test("smoke: dashboard loads and shows content", async ({ page }) => {
+const ROUTES = [
+  "/",
+  "/courses",
+  "/library",
+  "/practice",
+  "/exams",
+  "/tutor",
+  "/plan",
+  "/insights",
+  "/settings",
+] as const;
+
+test("smoke: Today loads with the shell", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (msg) => {
     if (msg.type() === "error") {
@@ -8,34 +20,26 @@ test("smoke: dashboard loads and shows content", async ({ page }) => {
     }
   });
 
-  await page.goto("/dashboard");
+  await page.goto("/");
 
-  // Wait for the page to render
-  await expect(page.locator("h1")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }).first(),
+  ).toBeVisible();
 
-  // Should have meaningful heading
-  const heading = await page.locator("h1").first().textContent();
-  expect(heading).toBeTruthy();
-
-  // Sidebar navigation should exist
-  await expect(page.locator("nav[aria-label='Main navigation']")).toBeVisible();
-
-  // No critical console errors (filter out benign framework warnings)
   const criticalErrors = errors.filter(
     (e) =>
       !e.includes("favicon") &&
       !e.includes("404") &&
-      !e.includes("Download the React DevTools")
+      !e.includes("Download the React DevTools"),
   );
   expect(criticalErrors).toHaveLength(0);
 });
 
-test("smoke: all main routes return 200", async ({ page }) => {
-  const routes = ["/dashboard", "/courses", "/study", "/feynman", "/analytics", "/settings"];
-
-  for (const route of routes) {
+test("smoke: all nine areas return 200", async ({ page }) => {
+  for (const route of ROUTES) {
     const response = await page.goto(route);
-    expect(response?.status()).toBe(200);
+    expect(response?.status(), route).toBe(200);
     await expect(page.locator("body")).not.toBeEmpty();
   }
 });

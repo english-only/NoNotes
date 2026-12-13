@@ -1,11 +1,11 @@
 {
-  "name": "NoNotes",
-  "short_name": "NoNotes",
-  "description": "A focused workspace for turning study material into lasting recall.",
-  "start_url": "/dashboard",
+  "name": "Manan",
+  "short_name": "Manan",
+  "description": "Learn. Reflect. Master. A local-first HSC study workspace: syllabus, notes, practice and spaced review.",
+  "start_url": "/",
   "display": "standalone",
-  "background_color": "#040b0d",
-  "theme_color": "#040b0d",
+  "background_color": "#FAF4E8",
+  "theme_color": "#FAF4E8",
   "orientation": "any",
   "scope": "/",
   "icons": [

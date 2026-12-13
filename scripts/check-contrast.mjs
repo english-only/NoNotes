@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Contrast gate for the NoNotes token layer.
+ * Contrast gate for the Manan token layer.
  *
  * Reads app/globals.css and measures the real tokens, in both themes, for
  * every pairing the design system relies on. Exits non-zero if any pairing
@@ -55,6 +55,30 @@ function oklchToLinear(str) {
     clamp01(-0.0041960863 * l - 0.7034186147 * mm + 1.707614701 * s),
     a,
   ];
+}
+
+/** sRGB 8-bit channel -> linear light. */
+const srgbToLinear = (c) =>
+  c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+
+/** #rgb, #rrggbb or #rrggbbaa -> [r, g, b, a] with linear-light rgb. */
+function hexToLinear(str) {
+  const hex = str.trim().slice(1);
+  const full =
+    hex.length === 3 || hex.length === 4
+      ? [...hex].map((c) => c + c).join("")
+      : hex;
+  if (!/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(full))
+    throw new Error(`Unsupported hex colour: ${str}`);
+  const ch = (i) => srgbToLinear(parseInt(full.slice(i, i + 2), 16) / 255);
+  const a = full.length === 8 ? parseInt(full.slice(6, 8), 16) / 255 : 1;
+  return [ch(0), ch(2), ch(4), a];
+}
+
+/** Any supported colour notation -> linear-light rgba. */
+function parseColour(str) {
+  const s = str.trim();
+  return s.startsWith("#") ? hexToLinear(s) : oklchToLinear(s);
 }
 
 /** WCAG relative luminance. Input is already linear-light sRGB. */
@@ -136,6 +160,26 @@ function parseTokens(blocks) {
       tokens.set(name, value);
     }
   }
+
+  // Manan maps semantic tokens onto the palette (`--background: var(--paper)`).
+  // Resolve one level of alias chains so every token reaches a literal colour;
+  // an unresolvable token stays as written and fails loudly at measurement.
+  const VAR = /^var\(\s*(--[\w-]+)\s*\)$/;
+  for (const [name, value] of tokens) {
+    let current = value;
+    const seen = new Set([name]);
+    for (let i = 0; i < 8; i++) {
+      const m = VAR.exec(current);
+      if (!m) break;
+      if (seen.has(m[1])) throw new Error(`Circular token alias: ${name}`);
+      seen.add(m[1]);
+      const next = tokens.get(m[1]);
+      if (next === undefined) throw new Error(`Unknown token alias: ${m[1]}`);
+      current = next;
+    }
+    tokens.set(name, current);
+  }
+
   return tokens;
 }
 
@@ -149,7 +193,7 @@ function buildTheme(name, tokens) {
   const color = (token) => {
     const raw = tokens.get(token);
     if (raw === undefined) throw new Error(`${name}: missing token ${token}`);
-    return oklchToLinear(raw);
+    return parseColour(raw);
   };
   const raw = (token) => tokens.get(token);
 
@@ -229,6 +273,21 @@ function pairings(theme) {
     { label: "--foreground over overlay glass", bg: glass("overlay", OVERLAY), fg: color("--foreground"), target: TARGET_TEXT },
     { label: "--muted-foreground over overlay glass", bg: glass("overlay", OVERLAY), fg: color("--muted-foreground"), target: TARGET_TEXT },
 
+    // Manuscript palette. `--paper`, `--cream` and `--saffron` are declared in
+    // `:root` only, so these are light-theme rules; the dark theme re-expresses
+    // the same meaning through the semantic tokens measured above.
+    ...(theme.raw("--saffron") !== undefined
+      ? [
+          // Saffron is an accent fill and a rule. It clears 4.5:1 on paper and
+          // must never be asked to clear it on cream: that pairing is forbidden.
+          { label: "--saffron on --paper (accent text, just above the line)", bg: color("--paper"), fg: color("--saffron"), target: TARGET_TEXT },
+          { label: "--saffron on --cream (FORBIDDEN, must stay below 4.5)", bg: color("--cream"), fg: color("--saffron"), target: TARGET_TEXT, forbidden: true },
+          { label: "--foreground on --saffron-soft (accent tint behind text)", bg: color("--saffron-soft"), fg: color("--foreground"), target: TARGET_TEXT },
+          { label: "--indigo-deep on --cream (headings on recessed panels)", bg: color("--cream"), fg: color("--indigo-deep"), target: TARGET_TEXT },
+          { label: "--muted-foreground on --cream (secondary text on panels)", bg: color("--cream"), fg: color("--muted-foreground"), target: TARGET_TEXT },
+        ]
+      : []),
+
     // Documented in the style tile as measured, useful to see drift.
     ...(VERBOSE
       ? [
@@ -252,7 +311,7 @@ const themes = [
 
 let failures = 0;
 
-console.log("NoNotes contrast gate");
+console.log("Manan contrast gate");
 console.log(`source: ${CSS_PATH}\n`);
 
 for (const theme of themes) {
@@ -262,7 +321,9 @@ for (const theme of themes) {
     // composited onto the surface behind it.
     const fg = p.fg[3] < 1 ? composite(p.fg, p.bg) : p.fg;
     const ratio = contrast(fg, p.bg);
-    const pass = ratio >= p.target;
+    // A forbidden pairing is a rule in the other direction: the gate fails if it
+    // ever becomes legible, because that would invite text onto it.
+    const pass = p.forbidden ? ratio < p.target : ratio >= p.target;
     const mark = p.informational ? "·" : pass ? "PASS" : "FAIL";
     if (!pass && !p.informational) failures++;
     console.log(

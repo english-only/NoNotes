@@ -24,7 +24,7 @@ export function ServiceWorkerRegistration() {
     let reloading = false;
 
     const announce = () => {
-      if (!disposed) window.dispatchEvent(new Event("nonotes:sw-update"));
+      if (!disposed) window.dispatchEvent(new Event("manan:sw-update"));
     };
 
     const onControllerChange = () => {

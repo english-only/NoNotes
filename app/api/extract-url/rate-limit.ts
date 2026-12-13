@@ -1,7 +1,7 @@
 /**
  * In-memory sliding-window rate limiter for the extract-url proxy.
  *
- * NoNotes is local-first with no server state, so an in-memory window is the
+ * Manan is local-first with no server state, so an in-memory window is the
  * right scope: it protects the single Node process from request-flood abuse
  * without adding Redis or any external dependency.
  */

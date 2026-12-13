@@ -2,10 +2,13 @@ import type { LucideIcon } from "lucide-react";
 import {
   BarChart,
   BookOpen,
-  Brain,
-  LayoutDashboard,
+  CalendarDays,
+  CalendarRange,
+  Library,
   MessageSquare,
+  Pencil,
   Settings,
+  Timer,
 } from "lucide-react";
 
 export type NavigationItem = {
@@ -14,37 +17,38 @@ export type NavigationItem = {
   icon: LucideIcon;
 };
 
-export function isNavigationItemActive(pathname: string, href: string) {
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
-
 /**
- * PRD §7.2 hierarchy: Study leads. The core loop (Study, Courses) is
- * primary; Dashboard/Explain/Analytics are secondary; Settings is utility
- * (rendered apart from both). Ordering here drives desktop and mobile.
+ * One ordered list of the nine Manan areas (SPEC §6, D-05). The desktop rail
+ * and the mobile bar both read this list, so the order cannot drift.
+ *
+ * Review is deliberately absent: it is a flow that opens from Today, a topic
+ * or a due count, not a destination (SPEC [6.2]).
  */
-export const primaryNavigationItems: NavigationItem[] = [
-  { label: "Study", href: "/study", icon: Brain },
+export const navigationItems: NavigationItem[] = [
+  { label: "Today", href: "/", icon: CalendarDays },
   { label: "Courses", href: "/courses", icon: BookOpen },
-];
-
-export const secondaryNavigationItems: NavigationItem[] = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  // §5.2 voice: jargon must not survive into primary nav — the technique
-  // is named on the page itself; the destination says what it does.
-  { label: "Explain", href: "/feynman", icon: MessageSquare },
-  { label: "Analytics", href: "/analytics", icon: BarChart },
-];
-
-export const utilityNavigationItems: NavigationItem[] = [
+  { label: "Library", href: "/library", icon: Library },
+  { label: "Practice", href: "/practice", icon: Pencil },
+  { label: "Exams", href: "/exams", icon: Timer },
+  { label: "Tutor", href: "/tutor", icon: MessageSquare },
+  { label: "Plan", href: "/plan", icon: CalendarRange },
+  { label: "Insights", href: "/insights", icon: BarChart },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
 
 /**
- * Flat list in display order — kept for call sites that render one list
- * (e.g. assertions that need every destination present).
+ * The four areas that keep a slot in the mobile bar. Settings, Library, Tutor,
+ * Plan and Insights live under "More" (SPEC [5.10]).
  */
-export const navigationItems: NavigationItem[] = [
-  ...primaryNavigationItems,
-  ...secondaryNavigationItems,
-];
+export const mobileBarItems: NavigationItem[] = navigationItems.filter((item) =>
+  ["/", "/courses", "/practice", "/exams"].includes(item.href),
+);
+
+/**
+ * Active state. `/` matches only itself; every other area also matches its
+ * nested detail routes (`/courses/abc` keeps Courses active).
+ */
+export function isNavigationItemActive(pathname: string, href: string) {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}

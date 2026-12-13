@@ -10,6 +10,8 @@
     "start": "next start",
     "lint": "eslint --config eslint.config.mjs app components lib",
     "check:contrast": "node scripts/check-contrast.mjs",
+    "check:fonts": "node scripts/check-fonts.mjs",
+    "docs:prd": "node scripts/build-prd.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",

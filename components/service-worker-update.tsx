@@ -11,8 +11,8 @@ export function ServiceWorkerUpdate() {
 
   useEffect(() => {
     const onAvailable = () => setAvailable(true);
-    window.addEventListener("nonotes:sw-update", onAvailable);
-    return () => window.removeEventListener("nonotes:sw-update", onAvailable);
+    window.addEventListener("manan:sw-update", onAvailable);
+    return () => window.removeEventListener("manan:sw-update", onAvailable);
   }, []);
 
   if (!available) return null;

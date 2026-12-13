@@ -26,15 +26,15 @@ test.describe("PWA", () => {
     const response = await page.goto("/manifest.json");
     expect(response?.status()).toBe(200);
     const manifest = await response?.json();
-    expect(manifest.name).toBe("NoNotes");
+    expect(manifest.name).toBe("Manan");
     expect(manifest.display).toBe("standalone");
-    expect(manifest.start_url).toBe("/dashboard");
+    expect(manifest.start_url).toBe("/");
     expect(manifest.icons).toBeDefined();
     expect(manifest.icons.length).toBeGreaterThan(0);
   });
 
   test("manifest link in page", async ({ page }) => {
-    await page.goto("/dashboard");
+    await page.goto("/");
     await waitForDB(page);
     const link = page.locator('link[rel="manifest"]');
     await expect(link).toHaveAttribute("href", "/manifest.json");
@@ -51,15 +51,15 @@ test.describe("PWA", () => {
   });
 
   test("viewport meta has a theme color per scheme", async ({ page }) => {
-    await page.goto("/dashboard");
+    await page.goto("/");
     // Both themes ship, so there is one meta per colour scheme and each has to
     // match the canvas token for its scheme (--background in app/globals.css).
     await expect(
       page.locator('meta[name="theme-color"][media="(prefers-color-scheme: dark)"]'),
-    ).toHaveAttribute("content", "#040b0d");
+    ).toHaveAttribute("content", "#15171b");
     await expect(
       page.locator('meta[name="theme-color"][media="(prefers-color-scheme: light)"]'),
-    ).toHaveAttribute("content", "#f6fbfd");
+    ).toHaveAttribute("content", "#faf4e8");
   });
 });
 

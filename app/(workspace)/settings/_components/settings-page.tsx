@@ -141,15 +141,7 @@ export function SettingsPage() {
   }, [resetConfirm]);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
-      <header className="max-w-2xl">
-        <h1 className="font-heading text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl">
-          Settings
-        </h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          AI providers, data portability, storage, and privacy.
-        </p>
-      </header>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 pt-6 pb-8 sm:px-6 sm:pt-8 sm:pb-10 lg:px-8 lg:pt-10 lg:pb-12">
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(19rem,1fr)]">
         <div className="min-w-0">
@@ -199,7 +191,7 @@ export function SettingsPage() {
           <div>
             <h2 className="font-heading text-lg font-semibold">Import Data</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Restore a NoNotes JSON export. Choose merge or replace.
+              Restore a JSON export file. Choose merge or replace.
             </p>
           </div>
         </div>
@@ -412,7 +404,7 @@ export function SettingsPage() {
         <div className="mt-4 flex flex-col gap-3 text-sm text-muted-foreground">
           <p>
             Provider keys are encrypted in this browser and sent only to your
-            chosen provider. No study data or keys reach NoNotes servers.
+            chosen provider. No study data or keys reach Manan servers.
           </p>
         </div>
       </section>

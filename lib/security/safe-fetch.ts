@@ -57,7 +57,7 @@ export function requestOnce(
         }) as never,
         servername: isHttps ? url.hostname : undefined,
         headers: {
-          "User-Agent": "NoNotes/1.0 (Study Material Ingestion)",
+          "User-Agent": "Manan/1.0 (Study Material Ingestion)",
           Accept: ALLOWED_CONTENT_TYPES.join(","),
           "Accept-Encoding": "identity",
         },
