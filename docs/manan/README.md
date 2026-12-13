@@ -9,7 +9,13 @@ This folder holds the planning documents for **Manan 1.0.0**. They are the
 source of truth for the build. There is no application code in this folder and
 no application code in this change.
 
-- Status: **planning complete, build not started**
+- Status: **R-1 implemented and committed.** Gates pass: typecheck, lint,
+  contrast, fonts, build and 463 unit tests. Acceptance is not verified:
+  Playwright, offline reload, axe and 1024 px are unrun.
+- Supported cohorts: the HSC cohorts named in SPEC [19.1c], including the 2026
+  cohort on the 2017 English and Mathematics documents (SPEC [19.1c]–[19.1d]).
+- Decisions: fourteen approved, D-01 to D-14. D-08, the 2017 set, the future
+  documents and the lockfile are settled.
 - Target release: **1.0.0**
 - Database name: **`manan`** (new, empty, no import from NoNotes)
 - Branch of record: `manan/v1`
@@ -56,13 +62,19 @@ Read them in this order.
    with indexes, identifiers, and migration rules.
 6. **[TEST_PLAN.md](TEST_PLAN.md)** — how each requirement is checked, and the
    automated gates that must pass before a release.
-7. **README.md** — this page.
+7. **[PRD.md](PRD.md)** — the full build plan for an external reader: eleven
+   parts, every surface and state, and the phase plan R-1 to R-9. It is
+   generated from `prd/` by `npm run docs:prd`; the parts are the editable
+   source and the assembled file is never authoritative over `SPEC.md`.
+8. **README.md** — this page.
 
 ## How to read the labels
 
 - **`[DECIDED]`** — the owner said yes. Build it this way.
 - **`[PENDING OWNER]`** — the agent recommends it, the owner has not approved
   it. Do not build it yet.
+- **`[PROPOSED]`** — written as a recommendation and not approved. Same force
+  as `[PENDING OWNER]`: do not build it yet.
 - **`[OPEN]`** — a real question with no answer yet. Name it, do not guess it.
 - **`[DERIVED]`** — a value worked out from a source rather than copied from
   it. Say so wherever it is shown.
@@ -72,15 +84,17 @@ recommendations.
 
 ## Precedence
 
-When two documents disagree, the later one wins, in this order:
+When two documents disagree, the first applicable entry wins:
 
-1. `DECISIONS.md` (newest entry at the top of its section)
+1. `DECISIONS.md` (newest approved entry)
 2. `SPEC.md`
 3. `DATA_MODEL.md` and `ARCHITECTURE.md`
-4. `REVIEW.md`
-5. `TEST_PLAN.md`
+4. `PRD.md` — derived from `prd/`, never authoritative over `SPEC.md`
+5. `REVIEW.md`
+6. `TEST_PLAN.md`
 
-A disagreement is a defect. Fix the older document, do not explain it away.
+A disagreement is a defect in the older document. Fix it there, do not explain
+it away.
 
 ## Words used in these documents
 
@@ -88,7 +102,8 @@ A disagreement is a defect. Fix the older document, do not explain it away.
 | --- | --- |
 | **Course** | One HSC course a learner selects, for example Mathematics Advanced. |
 | **Topic** | A unit inside a course, for example "Series and sequences". |
-| **Syllabus version** | A dated NESA syllabus document, identified by year. |
+| **Syllabus version** | A dated NESA syllabus document. One document can serve two courses: English Extension 1 and 2, and Mathematics Standard 1 and 2. 30 are seeded: 21 current, 7 for the 2026 cohort (`superseded`) and 2 `future`. |
+| **Seeded version** | A syllabus document present in the 1.0 database. Every documented version is seeded; `status` decides whether the picker offers it. |
 | **Revision coverage** | Share of a course's topics that have been studied at least once. |
 | **Syllabus completion** | Share of syllabus content points marked as covered. |
 | **Spread** | How far a day's suggested work may move to another day. |

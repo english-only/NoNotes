@@ -39,8 +39,10 @@ key.
 - [1.2] The network destinations are the provider endpoint chosen by the
   learner, the static assets of the app itself, and the app's one server route:
   the text-extraction proxy at `/api/extract-url`. That route fetches a public
-  page the learner named. It stores nothing, logs no URL, and never sees a key.
-  [D-11]
+  page the learner named. It stores nothing, logs no URL, body or IP, forwards
+  no cookie or credential, and never sees a key. The complete contract, including
+  server-side exposure, retention, request restrictions and SSRF rules, is SPEC
+  [10.12]–[10.17]. [D-11]
 - [1.3] `file://` is not supported: a service worker needs `https` or
   `localhost`, and WebCrypto is missing on `file://`.
 

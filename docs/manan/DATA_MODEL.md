@@ -60,17 +60,44 @@ Keys: `schema`, `deviceId`, `onboarding` (`{step, completedAt}`),
 | --- | --- | --- |
 | `id` | string | **primary** |
 | `title` | string | |
-| `code` | string | `code` (unique) |
+| `code` | string — Manan's internal slug, e.g. `english-standard` | `code` (unique) |
+| `nesaCode` | string \| null — NESA HSC course number, e.g. `"15130"` | `nesaCode` (unique) |
+| `preliminaryCode` | string \| null — NESA Year 11 number, e.g. `"11130"` | |
 | `color` | string (one of eight tokens) | |
 | `order` | number | |
 | `createdAt` / `updatedAt` / `deletedAt` | number / number / number \| null | `updatedAt` |
 
 ```
-courses: "id, code, order, updatedAt, deletedAt"
+courses: "id, code, nesaCode, order, updatedAt, deletedAt"
 ```
 
-`code` is the stable NESA course code, not the display title, so a rename does
-not break a link.
+`code` is Manan's own stable slug. It is **not** the NESA number and is never
+shown as one. `nesaCode` is the official NESA HSC course number, five digits;
+`preliminaryCode` is the Year 11 number when it differs. A course keeps its
+`nesaCode` when its display title is renamed, so a link, an export and an
+imported paper still point at the same course.
+
+`nesaCode` is `null` only for a course NESA has published but not yet numbered.
+In 1.0 that is Graphics and Multimedia Technology (2026 syllabus, taught from
+2028). A course is selectable when its `nesaCode` is not `null`; this is how the
+23 selectable courses are derived from 24 identities.
+
+#### 3.2.1 NESA metadata names
+
+One name is used for each value in `SPEC.md` [19.3b] and here. The mapping to
+the earlier specified names is one-to-one:
+
+| Specified name | Stored name | Table | Why the stored name |
+| --- | --- | --- | --- |
+| `nesaCodes.hsc` | `nesaCode` | `courses` | Deliberate flattening; Dexie can index `nesaCodes.hsc` |
+| `nesaCodes.preliminary` | `preliminaryCode` | `courses` | Same choice; not indexed |
+| `lastVerifiedAt` | `checkedAt` | `syllabusVersions` | Row-level check date; one value |
+| official URL field | `sourceUrl` | `syllabusVersions` | The official NESA page; one value |
+
+No value is stored twice. The flattening is a storage choice, not a Dexie
+requirement. The owner confirmed it on 13 December 2026 (O-R9), so it is
+`[DECIDED]`. The alternative, storing `nesaCodes` as an object and indexing
+`nesaCodes.hsc`, is not used.
 
 ### 3.3 `syllabusVersions`
 
@@ -80,19 +107,39 @@ One row per NESA syllabus document.
 | --- | --- | --- |
 | `id` | string | **primary** |
 | `title` | string | |
-| `year` | number (document year) | `year` |
-| `firstHscYear` | number | `firstHscYear` |
+| `year` | number — document year in the NESA title, e.g. 2024 | `year` |
+| `implementationYear` | number — first Year 11 teaching | `implementationYear` |
+| `implementationNote` | string \| null — e.g. `"Term 4 2018"`, `"Year 12 only"` | |
+| `firstHscYear` | number — first HSC examination | `firstHscYear` |
 | `lastHscYear` | number \| null | |
+| `status` | `"current" \| "future" \| "superseded"` | `status` |
 | `sourceUrl` | string | |
 | `checkedAt` | number | |
 | `isDerived` | boolean | |
 | `createdAt` / `updatedAt` | number | `updatedAt` |
 
 ```
-syllabusVersions: "id, year, firstHscYear, updatedAt"
+syllabusVersions: "id, year, implementationYear, firstHscYear, status, updatedAt"
 ```
 
-Rule: a row without `sourceUrl` and `checkedAt` is a defect (SPEC [19.3]).
+`year` is the document year only. `implementationYear` and `firstHscYear` are
+different facts and are often different years: the English Standard 2024
+syllabus is taught from 2026 and first examined in 2027; the Enterprise
+Computing 2022 syllabus is taught from 2024 and first examined in 2025. Neither
+number may be copied from the other, and `firstHscYear < implementationYear` is
+a data defect.
+
+`implementationNote` carries the exception that a single number cannot: a Year
+12-only course is implemented in Term 4, and a course that starts mid-year
+needs the term. `status` separates a document in force (`current`) from one
+published for a later cohort (`future`) and one NESA has replaced
+(`superseded`).
+
+Rule: a row without `sourceUrl` and `checkedAt` is a defect (SPEC [19.3]). Every
+row is seeded, and `status` decides what the picker offers: `current` for its
+cohorts, `superseded` only under "Previous syllabus", `future` only from its
+implementation year. A `future` row is never the default for a cohort before
+that year, and a `superseded` row is never the default for a new learner.
 
 ### 3.4 `courseSyllabus` — the join
 
@@ -111,6 +158,35 @@ courseSyllabus: "id, courseId, syllabusVersionId, &[courseId+syllabusVersionId],
 
 The compound unique index stops the same link being written twice. Two courses
 may point at one syllabus version; one course has one active version in 1.0.
+
+### 3.4.1 The counts
+
+| Count | Value | Why |
+| --- | --- | --- |
+| Course identities | 24 | One row in `courses` per NESA course, including the future Graphics and Multimedia Technology |
+| Selectable in 1.0 | 23 | A course is selectable when `nesaCode` is not `null`; Graphics has no number yet |
+| Documented syllabus versions | 30 | 22 current-and-next documents + 7 previous-cohort documents (2017 English and Mathematics) + 1 published future replacement (Engineering Studies 2026). Graphics 2026 is inside the 22 |
+| Seeded syllabus versions | 30 | Every documented row is seeded; `status` decides whether the picker offers it |
+| Current | 21 | In force for the current or next cohort |
+| Superseded | 7 | The 2017 English and Mathematics set; final HSC 2026 |
+| Future | 2 | Engineering Studies 2026 and Graphics 2026 |
+
+The seed test asserts 24 identities, 23 selectable courses, 30 seeded versions
+and the 21 / 7 / 2 status split. The 23 selectable courses map to the seeded
+documents, two of which each serve two selectable courses.
+
+Engineering Studies has two seeded versions: the 2011 document is `current` and
+the 2026 replacement is `future`, offered from 2028.
+
+**Enterprise Computing and Software Engineering are not a shared pair.** NESA
+publishes two separate 2022 documents for them, they have two separate HSC
+exams, and they get two separate `syllabusVersions` rows: Enterprise Computing
+`11175`/`15175`, Software Engineering `11345`/`15365`.
+
+Only two pairs share a document: **English Extension 1 and English Extension
+2**, and **Mathematics Standard 1 and Mathematics Standard 2**. Those are the
+two subtractions above. If NESA splits either pair, the count rises to 23 and
+the seed test fails until it is updated.
 
 ### 3.5 `syllabusModules`
 
@@ -572,8 +648,8 @@ integrity check (test only) reports orphans; it never deletes them.
 ```ts
 db.version(1).stores({
   meta: "key, updatedAt",
-  courses: "id, code, order, updatedAt, deletedAt",
-  syllabusVersions: "id, year, firstHscYear, updatedAt",
+  courses: "id, code, nesaCode, order, updatedAt, deletedAt",
+  syllabusVersions: "id, year, implementationYear, firstHscYear, status, updatedAt",
   courseSyllabus: "id, courseId, syllabusVersionId, &[courseId+syllabusVersionId], updatedAt",
   syllabusModules: "id, syllabusVersionId, [syllabusVersionId+order], updatedAt",
   contentPoints: "id, moduleId, [moduleId+order], updatedAt",
@@ -628,8 +704,12 @@ it has the clearest delete and export path.
 
 ## 8. Open items
 
-- `[OPEN]` D-08: the join table is designed but not approved. Until it is, no
-  code may create `courseSyllabus`.
+- `[DECIDED]` D-08: the join table is the only place a course is linked to a
+  syllabus version. The owner confirmed the corrected entry (O-R10), so R-3 may
+  create `courseSyllabus`.
+- `[DECIDED]` The previous cohort is seeded. Seven 2017 English and Mathematics
+  documents are stored with `status: "superseded"` (D-12) and offered only under
+  "Previous syllabus". SPEC [19.1c] states the supported cohorts.
 - `[OPEN]` Whether `progress` should record who marked a point covered (self or
   imported) for audit. Recommendation: yes, add `source: "self" | "import"`,
   because an imported syllabus may pre-mark points.

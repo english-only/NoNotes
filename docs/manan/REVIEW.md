@@ -3,13 +3,16 @@
 Status: **complete, fixes applied** · Reviewed: December 2026 · Reviewer: agent,
 for owner approval
 
+Reconciled 13 December 2026 against NESA sources; see RECONCILIATION.md.
+
 This is the audit of `SPEC.md`. It records what was wrong, what changed, and
 what is still open. It does not restate the specification.
 
-Verdict: the specification is buildable, with two questions still open and
-eight decisions that need the owner's yes before any code is written. D-09, D-10
-and D-11 are approved. The gaps found were in the specification, not in the
-product idea.
+Verdict: the specification is buildable. Fourteen decisions are approved: the
+corrected D-08 (O-R10), the 2017 cohort documents (O-R3, O-R11), the seeded
+future documents (O-R4) and the insight feed (O-R2). R-1 is built; its acceptance
+tests have not run. One product question stays open and does not block the next
+round. The gaps found were in the specification, not in the product idea.
 
 ---
 
@@ -41,10 +44,10 @@ the next action. Closed.
 
 ## 5. Visual identity — four findings
 
-**F-5.1 — Saffron failed contrast on cream (4.24:1).** This was the important
+**F-5.1 — Saffron failed contrast on cream (4.17:1).** This was the important
 one. The palette was measured with the repository's own maths, not by eye. The
 result: saffron `#B45309` passes 4.5:1 on paper (4.58:1) but fails on the cream
-panel (4.24:1). Rule added in [5.1]: saffron is a fill and rule colour only.
+panel (4.17:1). Rule added in [5.1]: saffron is a fill and rule colour only.
 Accent text uses indigo or a darkened `--saffron-ink`. Closed.
 
 **F-5.2 — The existing gate is light-blind.** `scripts/check-contrast.mjs`
@@ -207,22 +210,22 @@ own key, not the learner's.
 **F-18.3 — Prompt scope was vague.** [18.6] limits the context to the learner's
 own material for that course. This is both a quality rule and a privacy rule.
 
-## 19. Curriculum — four findings
+## 19. Curriculum — five findings
 
 **F-19.1 — Course and syllabus version were conflated.** They are different
-things. Enterprise Computing and Software Engineering share a syllabus document
-but are separate courses. English Extension 1 and 2, and Mathematics Standard 1
-and 2, each share one document across two courses. The model therefore needs a
-join, not a foreign key. **Still `[OPEN]`**: the join exists in `DATA_MODEL.md`,
-but the topic tree must not be duplicated per course. Recommended answer: one
-structure record, two course views, per-course progress. Awaiting owner
-decision (D-08).
+things. English Extension 1 and 2, and Mathematics Standard 1 and 2, each share
+one document across two courses, so the model needs a join, not a foreign key.
+Enterprise Computing and Software Engineering are **not** an example of a
+shared document: each has its own 2022 syllabus and its own record. **D-08
+confirmed by the owner on 13 December 2026 (O-R10)**: one structure record, two
+course views, per-course progress. `DATA_MODEL.md` holds the join and the topic
+tree is not duplicated.
 
 **F-19.2 — Two first-HSC years in the earlier draft were wrong.** Enterprise
 Computing and Software Engineering are first examined in **2025**, not 2026.
 Science Extension was implemented in Term 4 2018 and first examined in **2019**;
-it is Year 12 only. Food Technology's first HSC year is `[DERIVED]` from the
-2013 implementation pattern, and is labelled as derived wherever shown.
+it is Year 12 only. NESA does not state a first HSC year for Food Technology, so
+2014 stays `[DERIVED]` and is labelled as derived wherever shown.
 
 **F-19.3 — Food Technology and Industrial Technology are current but old.** Their
 2013 syllabuses are still in force. Industrial Technology is current through the
@@ -233,6 +236,37 @@ must not hide a course because its syllabus year looks old.
 all rights reserved and the free teacher licence excludes products. [19.5] now
 sets the rule: own words, link out, parse locally, never redistribute. This
 constrains what an imported paper may be used for and must be said at import.
+
+**F-19.5 — Implementation year and first HSC year were conflated across the
+whole §19.2 table.** A syllabus year is the year printed on the document; it is
+not the year Year 11 starts it, and it is not the first HSC examination. Every
+row was re-checked against NESA on 13 December 2026, with both years recorded
+separately. The corrections:
+
+| Course | Implemented | First HSC | Was written as first HSC |
+| --- | --- | --- | --- |
+| English Standard, Advanced, Extension 1 | 2026 | 2027 | 2026 |
+| Mathematics Standard 1/2, Advanced, Extension 1 | 2026 | 2027 | 2026 |
+| Biology, Physics | 2027 | 2028 | 2027 |
+| Chemistry | 2027 | 2029 | 2028 |
+| Modern History | 2027 | 2028 | 2027 |
+| History Extension | Term 4 2026 | 2027 | 2026 |
+| Legal Studies, Economics | 2027 | 2028 | 2027 |
+| Business Studies | 2028 | 2029 | 2028 |
+| Engineering Studies | 2012 (2011 document) | 2013 | 2028 (that is the 2026 syllabus) |
+| Graphics and Multimedia Technology | 2028 | 2029 | 2028 |
+| Enterprise Computing, Software Engineering | 2024 | 2025 | 2025 (correct) |
+
+English Extension 2 and Mathematics Extension 2 are Year 12 only, implemented
+2027, first HSC 2027. Engineering Studies' 2026 syllabus is implemented in
+2028 and first examined in 2029; it is not the current course. Graphics and
+Multimedia Technology has no NESA course number and is not selectable in 1.0.
+Closed in SPEC §19.2.
+
+**F-19.6 — The previous cohort was not covered.** The 2026 HSC cohort sat the
+2017 English and Mathematics documents, and the first draft left them out. Seven
+documents serve nine courses and are seeded with `status: "superseded"` (D-12).
+They stay out of the default picker because their final HSC was 2026. Closed.
 
 ## Cross-cutting findings
 
@@ -265,23 +299,26 @@ break, and it is why no migration code is needed.
 
 ## What could not be checked
 
-- The 220 KB font budget: no Manan WOFF2 files exist yet, so the number is a
-  target, not a measurement.
+- The 220 KB font budget was a target at review time. R-1 now measures it with
+  `npm run check:fonts`: the four families total 106,772 B.
 - Marking calibration: it needs 24 questions and real model calls with a key.
 - Imported-paper parsing accuracy: no sample corpus was tested.
-- Whether the nine-area rail fits 240 px at 200% zoom: needs a build.
+- Whether the nine-area rail fits 240 px at 200% zoom: unverified; the R-1 build
+  exists but this check has not run.
 
 ## Result
 
 | Item | Count |
 | --- | --- |
-| Findings raised | 32 |
-| Closed in the specification | 29 |
-| Open (`[OPEN]`) | 2 (course↔syllabus cardinality; syllabus parsing in 1.0 or 1.1) |
-| Decisions needing the owner | 8 |
-| Decisions approved after planning | 3 (D-09, D-10, D-11) |
-| Build rounds blocked until approval | 1 (R-1) |
+| Findings raised | 34 |
+| Closed in the specification | 33 |
+| Open or awaiting owner confirmation | 1 (syllabus parsing in 1.0 or 1.1) |
+| Decisions approved | 14 (D-01 to D-14) |
+| Decisions still with the owner | 0 |
+| R-1 status | implemented, gates passed, acceptance unverified, uncommitted |
+| Build rounds blocked until approval | 0 |
 
 No finding was closed by weakening a requirement. No test was removed to make a
-result pass. The two open questions have named fallbacks, so neither blocks R-1:
-the join table works either way, and the parser can ship dark.
+result pass. The one open product question has a named fallback: the parser can
+ship dark. O-1 (two lockfiles) is a build finding, not a product one, and is
+still open.

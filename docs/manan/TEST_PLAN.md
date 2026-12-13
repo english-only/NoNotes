@@ -56,7 +56,7 @@ a failure.
 Added checks for Manan:
 
 - [3.1.1] `--saffron` on `--cream` is measured and **must be reported**, not
-  silently pass. It is 4.24:1, below text target, and is allowed only because it
+  silently pass. It is 4.17:1, below text target, and is allowed only because it
   is not a text pairing. If a view uses it for text, that is a bug the gate
   cannot see; the component test must assert the token.
 - [3.1.2] The identity section prints the paper hex and the ink hex, and they
@@ -116,6 +116,11 @@ Extend the existing script (currently it only rejects `next/font/google`):
 | [10.7] image downscale | unit: 4000×3000 → long edge ≤1600 | unit |
 | [10.8] 20 revisions | unit: 21 saves → 20 rows, oldest gone | unit |
 | [10.10] no overwrite on import | unit: same name twice → two rows, suffixed | unit |
+| [10.12] URL import exposure | unit: the route receives no cookie, no `Authorization` header and no learner field; the response is text plus the final URL | unit |
+| [10.13] URL import retention | unit + grep: no database write, no cache, no temp file; no log line holds the URL, the body or the IP | unit |
+| [10.14] URL import request restrictions | unit: POST, a request body, credentials in the URL, port other than 80/443, bad CSRF, 2 MB+ body and a disallowed content type are refused | unit |
+| [10.15] URL import SSRF | unit: private IPv4 and IPv6, `169.254.169.254`, a redirect to a private address, a changed DNS answer and an address literal are refused | unit |
+| [10.16] URL import disclosure | component: the import screen states that the page host sees the request and the learner's IP | component |
 | [11.5] marking quotes the answer | unit: schema rejects a response with no quote | unit |
 | [11.7] self-mark path | component: no key → criteria form, same record shape | component |
 | [11.8] six error kinds | unit: closed union, unknown value rejected by Zod | unit |
@@ -134,7 +139,10 @@ Extend the existing script (currently it only rejects `next/font/google`):
 | [18.3] no key on disk | unit + gate: database and export contain no key | unit |
 | [18.4] direct provider call | unit: no same-origin fetch in the client | unit |
 | [18.9] calibration | §6 below | calibration |
-| [19.1] 23 courses | unit: seed count is 23; 22 syllabus rows; 24 identities | unit |
+| [19.1] counts and status split | unit: catalogue has 24 identities, 23 selectable and 30 seeded versions, split 21 `current` / 7 `superseded` / 2 `future`; the default picker offers no `future` row and no `superseded` row appears outside "Previous syllabus" | unit |
+| [19.1c] cohort to version | unit: HSC 2026 resolves English and Mathematics to the 2017 documents, HSC 2027 to the 2024 documents, and HSC 2029 Engineering Studies to the 2026 document | unit |
+| [19.2] implementation vs first HSC | unit: every seeded row has `implementationYear` and `firstHscYear`; English 2024 is 2026/2027 and Enterprise Computing 2022 is 2024/2025, so one value is never copied into the other field | unit |
+| [19.2a] separate computing records | unit: Enterprise Computing and Software Engineering resolve to two different `syllabusVersions` rows; English Extension 1 and 2 share one; Mathematics Standard 1 and 2 share one | unit |
 | [19.3] source and date on every row | unit: no row without `sourceUrl` and `checkedAt` | unit |
 | [19.5] no NESA text shipped | manual + grep: no syllabus body text in `public/` or seed | manual |
 
@@ -161,10 +169,23 @@ Extend the existing script (currently it only rejects `next/font/google`):
 The quality bar for SPEC [18.9].
 
 **Set.** 24 questions in `tests/marking/`, each with: course, type, marks,
-official criteria, a model answer, and 2–3 learner answers with an agreed
-criterion mark from a human. Coverage: 6 multiple choice, 10 short answer, 8
-extended response; at least one per error kind; at least one each from the
-English, Mathematics, Science, HSIE and Technology families.
+criteria, a model answer, and 2–3 learner answers with an agreed criterion mark
+from a human. Coverage: 6 multiple choice, 10 short answer, 8 extended
+response; at least one per error kind; at least one each from the English,
+Mathematics, Science, HSIE and Technology families.
+
+**Rights.** Every question, stimulus, mark and model answer in `tests/marking/`
+is written by us. The set contains no NESA syllabus text, no past-paper text
+and no school paper. A past-paper question may be paraphrased into a new
+question in new words, never copied. `tests/marking/BRIEF.md` holds, for each
+question, the sentence that proves it is original and the name of the person
+who signed it.
+
+**Rights check.** A gate greps `tests/marking/` for a quoted passage longer
+than 12 words and for NESA's outcome phrasing ("students develop knowledge and
+understanding of"), and fails on a match. A human reads every fixture and signs
+`tests/marking/BRIEF.md`. A fixture without a source note and a signature is a
+defect, not a test.
 
 **Run.** For each answer: call the marking prompt, parse with Zod, compare each
 criterion mark with the agreed mark. Count a criterion as passing when
@@ -228,10 +249,11 @@ Measured once per release on a mid-range laptop, cold cache, production build.
 
 A miss is a defect with a number, not an opinion.
 
-## 10. R-1 acceptance (shell only)
+## 10. R-1 acceptance (shell only) — planned, not yet verified
 
 R-1 is the first build round (see `DECISIONS.md`). It has no data features, so
-its tests are narrow:
+its tests are narrow. This section is the acceptance target, not evidence. The
+status table records what has actually run.
 
 1. Typecheck, lint, contrast, fonts, build all exit 0.
 2. Nine routes render at 1440, 1024 and 390 px with no horizontal scroll.
@@ -242,6 +264,23 @@ its tests are narrow:
 7. The dev server starts on `127.0.0.1`; Today loads after one visit offline.
 8. Axe: zero critical violations on all nine routes.
 
+| Gate | Ran? | Result on 13 December 2026 |
+| --- | --- | --- |
+| `npm run typecheck` | yes | pass, exit 0 |
+| `npm run lint` | yes | pass, exit 0 |
+| `npm run check:contrast` | yes | pass, exit 0 |
+| `npm run check:fonts` | yes | pass, 106,772 B of 220 KB |
+| `npm run build` | yes | pass, exit 0 |
+| `npm run test` | yes | 463 passed |
+| `npm run test:e2e` (`tests/e2e/r1-shell.spec.ts`) | no | never run |
+| Offline reload after one visit | no | not verified |
+| Axe on nine routes | no | not run |
+| 1024 px render | no | not verified |
+| R-1 commit | no | working tree uncommitted |
+
+R-1 is therefore implemented, not verified. Do not call it green or shipped
+until the four unrun checks pass and the round is committed.
+
 ## 11. Not in this plan
 
 - No coverage percentage target. Coverage is a diagnostic, not a goal.
@@ -250,3 +289,6 @@ its tests are narrow:
   reviewed by eye at R-1.
 - No load test. The database is local and single-user.
 - No test of the model's knowledge. Only its behaviour against fixed criteria.
+- No historical syllabus versions. 1.0 seeds the current catalogue only; a
+  superseded document, such as English 2017, is not tested because it is not
+  seeded.

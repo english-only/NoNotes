@@ -1,6 +1,6 @@
 # Manan — Decision Log
 
-Status: **decisions recorded, eight await owner approval**
+Status: **decisions recorded; fourteen approved, none proposed**
 
 One entry per choice that constrains the build. Newest decisions go at the top
 of their section. A decision is not real until the owner approves it; until
@@ -36,13 +36,14 @@ These were settled during planning and are already written into `SPEC.md`.
 
 ---
 
-## Pending owner approval
+## Approved decisions
 
-These eight decisions are required before R-1 starts. Each has a recommendation
-and a stated cost. The owner approves or rejects each one. D-09 to D-11 are
-already approved, below.
+Fourteen were approved by the owner on 13 December 2026: D-01 to D-07 before
+R-1 started, D-09 to D-11 after the first planning pass, D-08 after its factual
+correction (O-R10), and D-12 to D-14 at the pre-build review (O-R2, O-R3, O-R4,
+O-R11). Each entry keeps its recommendation, its cost and its check.
 
-### D-01 — Theme default and storage key `[PENDING OWNER]`
+### D-01 — Theme default and storage key `[DECIDED]`
 
 **Recommendation:** `DEFAULT_THEME = "light"`. Storage key `manan-theme`.
 Options: Light (default) · Dark · Follow system. The stored choice wins; with no
@@ -59,7 +60,7 @@ switch once. Accepted if the first-run screen offers the switch.
 and a light OS, gets light; with no value and `prefers-color-scheme: dark`, gets
 dark.
 
-### D-02 — Token structure in `app/globals.css` `[PENDING OWNER]`
+### D-02 — Token structure in `app/globals.css` `[DECIDED]`
 
 **Recommendation:** `:root` holds the **light** tokens; `.dark` holds only the
 overrides. Keep the existing gate in `scripts/check-contrast.mjs` reading those
@@ -76,7 +77,7 @@ a gate entry; it cannot be a tweak to `:root`.
 **Check:** `npm run check:contrast` prints LIGHT THEME and DARK THEME with the
 Manan canvas values, and exits 0.
 
-### D-03 — Type system `[PENDING OWNER]`
+### D-03 — Type system `[DECIDED]`
 
 **Recommendation:** Fraunces (display), Public Sans (interface and body),
 JetBrains Mono (numbers, clocks, code), Tiro Devanagari Hindi (wordmark only).
@@ -94,7 +95,7 @@ glyphs.
 **Check:** `npm run check:fonts` fails on `next/font/google`, on an unknown
 family, and above 220 KB.
 
-### D-04 — Database identity and identifiers `[PENDING OWNER]`
+### D-04 — Database identity and identifiers `[DECIDED]`
 
 **Recommendation:** Dexie database **`manan`**, schema **version 1**, string
 primary keys from `crypto.randomUUID()` (UUIDv7 preferred where available, v4
@@ -110,7 +111,7 @@ an explicit index on the sort field. Slightly more bytes per row.
 **Check:** the database is named `manan`; no code path opens `nonotes`; a fresh
 profile creates version 1 only.
 
-### D-05 — Route shape `[PENDING OWNER]`
+### D-05 — Route shape `[DECIDED]`
 
 **Recommendation:** One route per area: `/`, `/courses`, `/library`, `/practice`,
 `/exams`, `/tutor`, `/plan`, `/insights`, `/settings`. Detail pages nest one
@@ -127,7 +128,7 @@ a single-page shell.
 **Check:** every route reloads to the same view; `/review` exists and is not in
 the rail.
 
-### D-06 — Scheduler parameters `[PENDING OWNER]`
+### D-06 — Scheduler parameters `[DECIDED]`
 
 **Recommendation:** `ts-fsrs` pinned, parameters declared as named constants in
 one module, clock injected. Defaults: `request_retention 0.9`,
@@ -144,7 +145,7 @@ plan's spread must absorb that. No per-learner retention tuning in 1.0.
 **Check:** a scheduler test with a fixed clock and fixed parameters produces a
 byte-identical `FsrsState` for the same inputs on every run.
 
-### D-07 — Key handling `[PENDING OWNER]`
+### D-07 — Key handling `[DECIDED]`
 
 **Recommendation:** Session only by default, held in memory. Optional
 "remember" stores ciphertext only: AES-GCM, key derived from the passphrase with
@@ -163,29 +164,37 @@ re-pasting on every new session.
 **Check:** grep of the export and the database finds no key material; a wrong
 passphrase fails closed; `forget` removes both values.
 
-### D-08 — Course and syllabus version are many-to-many `[PENDING OWNER]`
+### D-08 — Course and syllabus version are many-to-many `[DECIDED]`
 
 **Recommendation:** A **join table** `courseSyllabus` maps course → syllabus
 version. One syllabus structure record per document; per-course progress rows.
-Enterprise Computing and Software Engineering both point at the 2022 document;
-English Extension 1/2 and Mathematics Standard 1/2 each share one document.
+English Extension 1/2 and Mathematics Standard 1/2 each share one document, so
+the join is required for those two pairs. **Enterprise Computing and Software
+Engineering each have their own 2022 document and their own version record.**
+They are separate courses with separate HSC exams (course numbers 11175/15175
+and 11345/15365).
 
-**Why:** This is the `[OPEN]` question in SPEC §19.4. A foreign key cannot
-express it, and duplicating the topic tree per course would fork progress and
-break syllabus completion.
+**Why:** SPEC §19.1 keeps course identity and syllabus version apart, and this
+decision closes the question that §19.4 used to hold. A foreign key cannot
+express a shared document, and duplicating the topic tree per course would fork
+progress and break syllabus completion.
+
+**Correction 13 December 2026:** the first draft of this entry said Enterprise
+Computing and Software Engineering share one document. That is wrong. They are
+separate courses with separate documents and separate records. The decision
+itself (a join table) is unchanged.
+
+**Status 13 December 2026:** the owner confirmed this corrected entry (O-R10).
+It is `[DECIDED]`, and R-3 may create `courseSyllabus`.
 
 **Cost:** Every syllabus query needs a join; the UI must decide how to show one
 document under two course cards without implying two structures.
 
-**Check:** seed data links two courses to one syllabus; marking a content point
-covered in one course does not mark it in the other; deleting a course does not
-delete the shared document.
-
----
-
-## Approved after planning
-
-Approved by the owner on 13 December 2026. These three bind the build.
+**Check:** seed data links English Extension 1 and 2 to one syllabus, and
+Mathematics Standard 1 and 2 to one; Enterprise Computing and Software
+Engineering have two version rows; marking a content point covered in one
+course does not mark it in the other; deleting a course does not delete the
+shared document.
 
 ### D-09 — Reuse the code, not the data `[DECIDED]`
 
@@ -249,8 +258,9 @@ Removing it would either drop URL import from the specification or force it to
 be rebuilt later from nothing. It reads no learner data.
 
 **Cost:** The app keeps one server hop, and the host sees the URL a learner
-fetches. The route logs no URL and stores nothing, and this is stated at the
-point of import.
+fetches. The full contract is SPEC [10.12]–[10.17]: the route stores nothing,
+logs no URL, body or IP, forwards no cookie or credential, and refuses private
+addresses. It is stated at the point of import.
 
 **Rejected alternative:** Delete the route and cut URL from [10.2]. Cleaner
 network story, but a learner who finds a good page cannot keep it.
@@ -261,10 +271,91 @@ writes no log line that contains the URL.
 
 ---
 
-## Build round R-1 `[PENDING OWNER]`
+### D-12 — The previous cohort is seeded `[DECIDED]`
 
-**R-1 is the first build round. It is not approved. No code is written until it
-is.**
+**Recommendation:** Seed the 2017 English and Mathematics documents with
+`status: "superseded"`. Seven documents serve the nine courses: English
+Standard and English Advanced each have their own document, English Extension
+1 and 2 share one, Mathematics Standard 1 and 2 share one, and Mathematics
+Advanced, Extension 1 and Extension 2 each have their own. They stay out of the
+default picker and appear under "Previous syllabus".
+
+**Why:** the Year 12 cohort of 2026 sat these documents; their final HSC was
+2026. A learner with past papers from that year, or a learner who sat it, must
+be able to see the topic tree the papers come from. Without them, English and
+Mathematics are unusable for the 2026 cohort.
+
+**Approved by the owner on 13 December 2026 (O-R3, O-R11).**
+
+**Cost:** seven more topic trees in our own words, and an extra choice in the
+picker. The documents are historical from 2027, so they must never become the
+default for a new learner.
+
+**Check:** the seed holds seven `superseded` rows covering nine courses; the
+default picker hides them; "Previous syllabus" shows them; the 2026 cohort
+resolves to the 2017 document and the 2027 cohort to the 2024 document.
+
+### D-13 — Future documents are seeded `[DECIDED]`
+
+**Recommendation:** Seed Engineering Studies 2026 and Graphics and Multimedia
+Technology 2026 now, with `status: "future"`. The picker offers a `future`
+document only from its implementation year.
+
+**Why:** the row is written and checked once, in R-3, while the syllabus facts
+are at hand. Seeding it later is a data change that would need its own review.
+
+**Approved by the owner on 13 December 2026 (O-R4).**
+
+**Cost:** the database holds two documents that no current cohort can use, and
+the picker must gate on `status` rather than on absence of a row. Graphics and
+Multimedia Technology still has no NESA course number, so it stays
+unselectable until 2028.
+
+**Check:** both rows are `future` and seeded; neither appears in the default
+picker; Engineering Studies shows "Available from HSC 2029"; the status split
+asserts 21 current, 7 superseded and 2 future.
+
+### D-14 — Rule-based insight feed in 1.0 `[DECIDED]`
+
+**Recommendation:** Ship the rule-based insight feed in 1.0. It reads the
+learner's own records and states what they show, with no model call. The AI
+Insights coach stays out of 1.0.
+
+**Why:** requirement [1.4] needs a non-AI path that produces a real result.
+Rules over the 13 metrics give that, and they work offline with no key.
+
+**Approved by the owner on 13 December 2026 (O-R2).**
+
+**Cost:** R-8 grows. Every rule needs a test, a "not enough data" case and a
+wording that does not overclaim.
+
+**Check:** every rule has a unit test with fixed fixtures; no rule calls a
+model; the feed is labelled as based on the learner's records, and shows
+nothing below five data points. The AI coach remains `[PENDING OWNER]`.
+
+---
+
+## Build round R-1 `[DECIDED]`
+
+**Approved by the owner on 13 December 2026. T1–T9 are implemented; read the
+state below before treating the round as complete.**
+
+### Implementation state (13 December 2026)
+
+T1–T9 are implemented and committed on `manan/v1` as `ef4b7a3`. The acceptance
+tests are still unrun.
+
+Run and passed: `npm run typecheck`, `npm run lint`, `npm run check:contrast`,
+`npm run check:fonts`, `npm run build`, and `npx vitest run` (463 tests).
+
+Not verified — acceptance has not run:
+
+- `tests/e2e/r1-shell.spec.ts` has never been executed.
+- Offline reload after one visit is unverified.
+- Axe has not been run.
+- The 1024 px layout has not been checked.
+
+R-1 is implemented, gates passed, acceptance unverified. It is not "green".
 
 ### Scope — ordered tasks
 
@@ -362,6 +453,9 @@ rest: every surface reads the fonts and the tokens.
 
 ### Exit criteria
 
+These are the criteria, not a report of results. The results that exist are in
+"Implementation state" above.
+
 - `npm run typecheck`, `npm run lint`, `npm run check:contrast`,
   `npm run check:fonts`, and `npm run build` all pass.
 - Nine routes render at 1440 px, 1024 px and 390 px.
@@ -381,20 +475,17 @@ the shell first keeps that failure cheap.
 
 ## Open
 
-### O-1 — Two lockfiles `[OPEN]`
+### O-1 — Two lockfiles `[DECIDED]`
 
-`package-lock.json` (lockfileVersion 3) and `yarn.lock` both exist, both pin
-`next@16.4.3`, and `package.json` has no `packageManager` field. Two lockfiles
-means two possible dependency trees and two install commands that can disagree.
+`package-lock.json` (lockfileVersion 3) and `yarn.lock` both existed, and
+`package.json` had no `packageManager` field. Two lockfiles can give two
+dependency trees from one `package.json`.
 
-This is a finding, not a fix. Choosing one is a build change and out of scope
-for a docs-only change. It must be settled before R-1 installs anything, because
-R-1 adds font assets and may add licence files.
+**Resolved 13 December 2026:** npm is the lockfile of record. `package.json`
+carries `"packageManager": "npm@11.20.0"`, the installed version. `yarn.lock` is
+deleted. `package-lock.json` stays.
 
-Options: keep npm and delete `yarn.lock`; keep yarn and delete
-`package-lock.json`; both, with `packageManager` naming the supported one.
-Recommendation: keep npm, add `packageManager`, remove the stale yarn lock —
-but only with the owner's approval.
+**Check:** exactly one lockfile exists, and `npm ci` installs from it.
 
 ### O-2 — Syllabus parsing in 1.0 `[OPEN]`
 
