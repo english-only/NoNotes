@@ -82,6 +82,18 @@ Extend the existing script (currently it only rejects `next/font/google`):
 - [3.3.3] No provider key pattern (`sk-`, `AIza`) in the repository, in an
   export, or in a snapshot.
 
+### 3.4 Build tools stay out of the bundle
+
+- [3.4.1] No MCP client, server URL or tool token in `app/`, `components/`,
+  `lib/`, `public/` or `.next/static/`. [SPEC 21.8]
+- [3.4.2] `npm run build` passes with every MCP server disconnected. The build
+  never fetches a tool at build time.
+- [3.4.3] No environment variable names a tool. The only secret the build
+  knows is the learner's own provider key, and it is never `NEXT_PUBLIC_*`.
+- [3.4.4] Renaming the CSRF cookie touches `lib/security/constants.ts`,
+  `proxy.ts` and `lib/ingestion/url-extractor.ts` in one commit. A missed
+  rename fails `npm run build` or the extract-url route test, not just review.
+
 ## 4. Requirement coverage
 
 | Requirement | Check | Layer |

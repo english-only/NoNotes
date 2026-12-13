@@ -1,6 +1,6 @@
 # Manan — Decision Log
 
-Status: **decisions recorded, eight await owner approval**
+Status: **decisions recorded, eleven await owner approval**
 
 One entry per choice that constrains the build. Newest decisions go at the top
 of their section. A decision is not real until the owner approves it; until
@@ -38,7 +38,7 @@ These were settled during planning and are already written into `SPEC.md`.
 
 ## Pending owner approval
 
-These eight decisions are required before R-1 starts. Each has a recommendation
+These eleven decisions are required before R-1 starts. Each has a recommendation
 and a stated cost. The owner approves or rejects each one.
 
 ### D-01 — Theme default and storage key `[PENDING OWNER]`
@@ -180,6 +180,77 @@ document under two course cards without implying two structures.
 covered in one course does not mark it in the other; deleting a course does not
 delete the shared document.
 
+### D-09 — Reuse the code, not the data `[PENDING OWNER]`
+
+**Recommendation:** Keep and reuse the working code in NoNotes; replace only
+what the design changes. The file-level verdicts are in `ARCHITECTURE.md` §15.
+The parts that carry over:
+
+- the nine `components/ui/` primitives (599 lines);
+- the FSRS adapter and its golden test (110 + 137 lines);
+- the AI transport and policy, about 2,300 lines: OpenAI-compatible, Gemini,
+  registry, errors, context budget;
+- the repository pattern, the PDF worker extraction, and client-side search;
+- `app/api/extract-url/` and the SSRF and rate-limit guards that back it;
+- `check-contrast`, `sw-template`, `provider-cors-probe` and `overnight/` as
+  they are.
+
+The parts that are replaced or removed: the landing components, the old
+analytics set, the Feynman flow, every route body for the six old areas, and
+`app/style-tile/`.
+
+**Why:** A-03 drops the data because the old records are the wrong shape. It does
+not say the code is wrong. Rewriting about 3,000 lines of tested transport,
+primitives and scheduling would cost weeks and add no value.
+
+**Cost:** A kept file still carries a `nonotes` string and old assumptions, so
+every kept file needs a read, a rename and its test. "Keep" is not "ignore".
+
+**Check:** `git grep -i nonotes -- app components lib public` returns nothing;
+the kept-test suites pass; no kept file imports a deleted one.
+
+### D-10 — Build tools are build-time only `[PENDING OWNER]`
+
+**Recommendation:** Eight servers are configured on the build machine
+(Context7, shadcn, Radix UI, Playwright, Browse, UTCP, Prompteneering, SkillsMP).
+Seven help build Manan today. SkillsMP is configured and **not connected**: it
+holds no credential, answers no tool, and this client cannot start a browser
+sign-in for it. None of the eight is a runtime dependency, and none appears in
+the bundle. `ARCHITECTURE.md` §16 records the job and the true state of each.
+`SPEC.md` §21 makes the rule a requirement.
+
+**Why:** The product is local-first and has no server in the data path (A-15,
+ARCHITECTURE [1.2]). A tool client in the app would break that promise and add a
+credential risk. Recording the tools also stops a later builder from guessing
+what was available.
+
+**Cost:** The build does not get a design tool's opinion; it relies on the repo
+tokens and the scripts. The Better Design MCP is absent, so that gap stays open.
+
+**Check:** Gate [3.4.1] finds no tool client or endpoint in the bundle, and
+`npm run build` passes with every server disconnected.
+
+### D-11 — One server route stays `[PENDING OWNER]`
+
+**Recommendation:** Keep `/api/extract-url` and its guards. Library sources
+include URL [10.2], so 1.0 needs the proxy. `ARCHITECTURE.md` [1.2] is amended
+to name it. Every other route handler stays out of 1.0.
+
+**Why:** The route is written, SSRF-guarded and covered by 274 lines of tests.
+Removing it would either drop URL import from the specification or force it to
+be rebuilt later from nothing. It reads no learner data.
+
+**Cost:** The app keeps one server hop, and the host sees the URL a learner
+fetches. The route logs no URL and stores nothing, and this is stated at the
+point of import.
+
+**Rejected alternative:** Delete the route and cut URL from [10.2]. Cleaner
+network story, but a learner who finds a good page cannot keep it.
+
+**Check:** `[1.1]` holds: no handler reads or writes learner data. A request
+with a private address, a 2 MB+ body or a bad CSRF token is refused. The route
+writes no log line that contains the URL.
+
 ---
 
 ## Build round R-1 `[PENDING OWNER]`
@@ -199,6 +270,10 @@ is.**
 6. Theme control per D-01, including the `manan-theme` key change.
 7. Brand removal: metadata, manifest, icons, `localStorage` key, database name
    untouched until R-2.
+8. Reuse step one (D-09): delete `components/landing/`, the Feynman route and
+   `components/shared/section-placeholder.tsx`, and `app/style-tile/` once the
+   tokens are tuned. Nothing else in `ARCHITECTURE.md` §15 moves before R-2;
+   `/api/extract-url` and `lib/security/` stay (D-11).
 
 ### Not in R-1
 

@@ -12,7 +12,7 @@ no application code in this change.
 - Status: **planning complete, build not started**
 - Target release: **1.0.0**
 - Database name: **`manan`** (new, empty, no import from NoNotes)
-- Branch of record: `gen-makeover-phase-5`
+- Branch of record: `manan/v1`
 
 ## Why a successor
 
@@ -43,14 +43,15 @@ the practice, the paper, the tutor, the plan, and the evidence afterwards.
 
 Read them in this order.
 
-1. **[SPEC.md](SPEC.md)** — what Manan is and must do. Nineteen sections,
-   from the promise to the curriculum data. This is the product.
+1. **[SPEC.md](SPEC.md)** — what Manan is and must do. Twenty-one sections,
+   from the promise to the build tools. This is the product.
 2. **[REVIEW.md](REVIEW.md)** — the audit of that specification. It records
    what was wrong, what changed, and what is still open.
 3. **[DECISIONS.md](DECISIONS.md)** — the decision log. One entry per choice
    that constrains the build, with the reason and the cost.
 4. **[ARCHITECTURE.md](ARCHITECTURE.md)** — how the app is put together:
-   routes, modules, data flow, the AI boundary, the offline shell.
+   routes, modules, data flow, the AI boundary, the offline shell, the
+   file-level reuse map, and the tools the build uses.
 5. **[DATA_MODEL.md](DATA_MODEL.md)** — the `manan` database, table by table,
    with indexes, identifiers, and migration rules.
 6. **[TEST_PLAN.md](TEST_PLAN.md)** — how each requirement is checked, and the

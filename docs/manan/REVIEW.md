@@ -6,9 +6,9 @@ for owner approval
 This is the audit of `SPEC.md`. It records what was wrong, what changed, and
 what is still open. It does not restate the specification.
 
-Verdict: the specification is buildable, with two questions still open and eight
-decisions that need the owner's yes before any code is written. The gaps found
-were in the specification, not in the product idea.
+Verdict: the specification is buildable, with two questions still open and
+eleven decisions that need the owner's yes before any code is written. The gaps
+found were in the specification, not in the product idea.
 
 ---
 
@@ -277,7 +277,7 @@ break, and it is why no migration code is needed.
 | Findings raised | 32 |
 | Closed in the specification | 29 |
 | Open (`[OPEN]`) | 2 (course↔syllabus cardinality; syllabus parsing in 1.0 or 1.1) |
-| Decisions needing the owner | 8 |
+| Decisions needing the owner | 11 |
 | Build rounds blocked until approval | 1 (R-1) |
 
 No finding was closed by weakening a requirement. No test was removed to make a
