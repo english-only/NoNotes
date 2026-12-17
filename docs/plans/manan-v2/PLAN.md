@@ -1,0 +1,172 @@
+# Manan v2 — Build Plan
+
+**Status:** approved SPEC; core build complete pending owner review and verification summary (17 December 2026). Phase 4 (NESA research/expansion and optional landing video) has **not** started. No deployment has been performed or claimed.  
+**Authority:** `SPEC.md` §21, §22, §29, §24. Owner review and explicit approval gate every release action.  
+**Current state:** Phases 0–3 workstreams are integrated and the lead's final gates are recorded in `BUILD-STATE.md` (see `TEST_PLAN.md` §2.1 for the summary and `ARCHITECTURE.md` §12 for open gaps). Hosted data cutover, live-service verification and the Phase 4 workstreams remain open. This document describes the delivery plan and gates and does not itself claim gate results; evidence belongs in `BUILD-STATE.md` and the final report.
+
+---
+
+## 1 · Hard delivery constraints
+
+- **One writer per file.** Parallel subagents never edit the same module. Worktrees and explicit path ownership are used for independent units.
+- **Preserve pre-existing dirty v1 work.** Never `reset --hard`, `clean`, `restore`, `stash` or overwrite unrelated changes.
+- **No commit, push, deploy, publish or spend without explicit owner approval.** No production deployment unless asked.
+- **No secrets** in source, logs, errors, bundles, fixtures or docs. Hosted tools/MCPs are build-time only, never runtime dependencies.
+- **No NESA research/content expansion and no generated landing video this phase.** Both are deferred to Phase 4 (last).
+- **Honest evidence.** Every claim is verified by running the check and reading its output. Anything requiring external credentials/services is reported as unrun with the exact command.
+- **No code weakening to get green.** Never lower coverage thresholds, skip assertions, add suppressions or delete tests to pass.
+
+---
+
+## 2 · Phases 0–4
+
+### Phase 0 — Foundation
+
+Goal: repository hygiene, hosted foundation, design tokens, auth skeleton and a static landing shell.
+
+- Repo hygiene and feature-first boundaries; preserve v1 pure modules.
+- Supabase local config, `supabase/migrations/0001_init.sql`, `supabase/seed` placeholder, `vercel.json` region `syd1`.
+- Hosted adapters with local/demo fallback when env absent (`lib/auth/**`, `lib/db/hosted/**`, `lib/billing/**`, `app/api/**`).
+- Deep Indigo tokens and fonts; light-only; contrast and font gates (`app/globals.css`, `scripts/checks/check-contrast.mjs`, `scripts/checks/check-fonts.mjs`).
+- Base UI primitives; motion primitives in `lib/motion.ts`; marketing motion CSS.
+- Route move: `/` public marketing, `/today` workspace; thin route files.
+- Auth routes, age gate/guardian consent validation, demo-mode banner.
+- Credit ledger skeleton and plan/action constants.
+- Static landing skeleton without generated video.
+- Test harness and existing unit/component tests kept green.
+- **Curriculum rule:** use the existing v1 own-words catalogue as interim data (`lib/curriculum/**`). Do not start new NESA research/expansion or video generation.
+
+**Phase 0 gate:** typecheck, lint, unit tests, contrast, fonts, build; local demo workspace loads at `/` and `/today`; no secrets in bundle.
+
+### Phase 1 — Core surfaces
+
+Goal: the daily workspace and the agent spine.
+
+- Today (briefing, day proposal, one next action, material pane).
+- Courses (shelf, add-course picker, cohort resolution, course workspace).
+- Library (sources, notes, block editor, revisions, search).
+- Sources/uploads (text, Markdown, PDF on-device parse, URL through SSRF-safe route; free trial vs paid quota rules).
+- Notes (autosave, 10 block types, image downscale, maths, table, code, callout).
+- Credits/BYOK UI and settings (limited BYOK policy; key never leaves browser or enters logs/exports).
+- Persistent agent drawer (desktop right drawer 360–560 px, mobile bottom sheet 85dvh, `⌘J`/`Ctrl+J`, context chip, streaming Stop).
+- Auth/session wiring for hosted mode; hosted data repositories with RLS and demo fallback.
+
+**Phase 1 gate:** component and E2E coverage for core surfaces; no dead controls; loading/empty/error/offline states; responsive at 360 px and desktop.
+
+### Phase 2 — Study loop and monetisation
+
+Goal: the full loop from notes to marks to plan, plus paid path.
+
+- Review: FSRS 5.4.1 pinned, injected clock, deterministic queue, keyboard 1–4, undo, leech prompt at 8 lapses, offline outbox.
+- Practice: MC/short/extended question generation, sessions up to 20, AI marking with rubric/quoted answer/estimate label, self-marking same record shape, closed six error kinds, override audit trail.
+- Exams: paper import (PDF/text/structure editor), timed attempt computed from `startedAt` + duration, reload-safe, auto-submit, one submission, results and comparison.
+- Plan: week grid, 14-day forecast, spread control, skip destination, backlog, fit; plan never changes card due dates.
+- Insights: exactly 13 metrics, windows/denominators, fewer than 5 points = not enough data, ECharts with table fallback, AI insights stored in `ai_runs`.
+- Agent tools: server-side allowlist, zod validation, confirmation tokens, audit args hashes, tool limits (max 8 iterations, 20k output tokens, 60 s).
+- Billing: Stripe Checkout for Pro monthly/annual and top-ups, Billing Portal, signed idempotent webhook, credit ledger hold/settle/refund, receipts, renewal reminder and two-click cancel copy.
+- Settings tabs and account export/delete (typed confirmation, cascade, undo window in UI where specified).
+
+**Phase 2 gate:** E2E for first run, note, review, self-mark, AI mark, exam reload/submit, tutor modes, export/restore, offline day, delete all, agent tool action, credits top-up, plan move, insights; Stripe webhook contract tests; RLS tests where local Supabase is available.
+
+### Phase 3 — Hardening
+
+Goal: prove quality, security, accessibility, performance and recovery.
+
+- Accessibility: WCAG 2.2 AA, axe zero serious/critical, keyboard paths, focus rings, 44 px targets, 200% zoom, reduced motion, table fallbacks, live regions.
+- Performance: measure against budgets in §5; optimise only measured bottlenecks.
+- Security: RLS test suite per table; SSRF refusal; uploads MIME/magic bytes; prompt injection eval; no key in bundle/log/export; no PII or raw model text in logs; no arbitrary `fetch_url`; rate limits; CSP/CSRF headers.
+- Marking calibration: 24-question corpus (Manan-written fixtures, no NESA text), ≥80% of criterion marks within ±1, per-question ≥50%; rerun on any model or prompt change.
+- E2E across Chromium/Firefox/WebKit and production-mode E2E (CSP/CSRF/SW/headers).
+- Docs accurate: SPEC, SUMMARY, ARCHITECTURE, DATA_MODEL, CURRICULUM, PLAN, DECISIONS, TEST_PLAN, PRIVACY, LANDING; `BUILD-STATE` evidence.
+- Deployment prep only; no production deploy without approval.
+
+**Phase 3 gate:** all commands in §5 pass and outputs are recorded; external-service checks explicitly marked run or unrun; no open P0 defects.
+
+### Phase 4 — Last: NESA and video
+
+**Not started.** **Do not start until Phase 3 gates pass and the owner gives the go-ahead.** The interim v1 catalogue and static landing remain shipped in the meantime.
+
+- NESA syllabus/curriculum research, cohort matrix expansion, official source verification and final curriculum seed/import.
+- Final landing media: Remotion hero video (optional) and generated/edited subject stills, posters and OG images.
+- If Phase 4 slips, ship the core app with the interim v1 catalogue and static/SVG landing media. Never invent NESA data or block core delivery on video.
+
+---
+
+## 3 · Workstreams and ownership map
+
+Disjoint paths per workstream; lead integrates and verifies. This map reflects `SPEC.md` §29.1 and `BUILD-STATE.md`:
+
+| # | Workstream | Owner | Primary files | Gate |
+| ---: | --- | --- | --- | --- |
+| 1 | Foundation: routing move, tokens, motion, deps | lead | `app/globals.css`, `app/layout.tsx`, `app/(workspace)/today/**`, `lib/motion.ts`, `lib/theme.ts`, `scripts/checks/**`, `proxy.ts` | checks + build |
+| 2 | Marketing site | marketing subagent | `app/(marketing)/**`, `components/marketing/**`, `public/og/**`, `app/sitemap.ts`, `app/robots.ts` | budgets, axe, copy rules |
+| 3 | Hosted foundation: schema, auth, billing, Stripe, health | backend subagent | `lib/auth/**`, `lib/db/hosted/**`, `lib/billing/**`, `app/(auth)/**`, `app/auth/**`, `app/api/stripe/**`, `app/api/health/**`, `supabase/**`, `vercel.json` | schema/RLS tests, webhook tests |
+| 4 | AI gateway + agent tools | ai subagent | `lib/ai/gateway.ts`, `lib/ai/models.ts`, `lib/ai/server-prompts.ts`, `lib/ai/byok-policy.ts`, `lib/agent/**`, `app/api/ai/**`, tests | streaming, credits, injection, tool audit tests |
+| 5 | Workspace shell, agent drawer, Today, billing/account/agent pages | workspace subagent | `components/layout/**`, `components/agent/**`, `lib/agent/client.ts`, `app/(workspace)/layout.tsx`, `app/(workspace)/today/**`, `agent/**`, `billing/**`, `account/**` | E2E |
+| 6 | Insights/settings/billing UI polish | surfaces subagent | `app/(workspace)/insights/**`, `app/(workspace)/settings/**`, `lib/insights/**` | component/E2E |
+| 7 | QA, browser verification, docs completion | lead + QA | `tests/**`, `docs/plans/manan-v2/*.md`, `README.md` | all gates |
+| 8 | Review/Practice/Exams | general subagent | route-local `_components` and pure libs | E2E |
+| 9 | Plan/Insights | general subagent | route-local `_components` and pure libs | E2E |
+| 10 | Design system | design subagent | `app/globals.css`, `components/ui/**`, marketing components | contrast + fonts |
+| 11 | PWA/offline | lead | `public/sw.js`, build scripts, offline lib | offline E2E |
+| 12 | Docs | lead | `docs/plans/manan-v2/**` | accuracy review |
+| 15 | NESA curriculum research + verification — **last** | lead | `CURRICULUM.md`, final `supabase/seed` | official-source verification; tests; starts only after core gates |
+| 16 | Remotion landing video + media — **last, optional** | design | `my-video/` → `public/` assets | size and performance budgets; starts only after core gates |
+
+---
+
+## 4 · Sequenced delivery
+
+1. **Hour 0–1:** Foundation: schema, tokens, auth skeleton, routing move, static landing skeleton, interim v1 catalogue.
+2. **Hour 1–3:** Static landing page + core surfaces.
+3. **Hour 3–6:** Study loop (Review, Practice, Exams).
+4. **Hour 6–8:** Agent tools + billing.
+5. **Hour 8–10:** Plan, Insights, Settings.
+6. **Hour 10–12:** Hardening: a11y, performance, security, tests.
+7. **Hour 12–14:** Docs, summary review, evidence.
+8. **Last, only after all gates pass:** Phase 4 NESA research/verification and Remotion landing video/generated media.
+
+Integration rules:
+- Tests run after each phase; re-run any checks affected by the latest edit.
+- The lead reviews diffs, runs gates and verifies subagent claims. Subagent output is a draft, not evidence.
+- Files shared across workstreams are sequenced, never concurrently edited.
+
+---
+
+## 5 · Required gates (exact commands)
+
+Run, in order, and record real exit status and output:
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run test:coverage
+npm run check:contrast
+npm run check:fonts
+npm run build
+npm run test:e2e
+npm run test:e2e:prod
+```
+
+Additional gates when the external service exists:
+
+```bash
+supabase test db        # pgTAP RLS/migration tests via local Supabase CLI/Docker
+```
+
+- `npm test` is Vitest; `npm run test:coverage` enforces the coverage ratchet over `lib/**` and `app/**/_components/**` (lines 55, functions 47, branches 47, statements 54). Never lower thresholds.
+- `npm run test:e2e` runs Playwright on Chromium, Firefox and WebKit. `npm run test:e2e:prod` builds and checks production worker/CSP/CSRF/headers.
+- `npm run check:contrast` and `npm run check:fonts` are design gates, not visual opinions.
+- `supabase test db`, live Stripe webhook tests and live AI provider tests require external services/credentials. If not run, report them as unrun with the exact command; never invent results.
+- Definition of done also requires: no key in bundle/log/export; no NESA text; no raw model text in logs; axe zero serious/critical; performance budgets met; docs match reality; owner approval recorded.
+
+---
+
+## 6 · Owner review, rollback and rollout constraints
+
+- **Approval gates:** owner approved SPEC on 17 December 2026. Any commit, push, production deploy, live Stripe charge, Supabase project provisioning or spend needs explicit owner approval.
+- **Review checkpoints:** Phase 0 foundation, Phase 2 study loop/billing, Phase 3 evidence pack, Phase 4 final curriculum/media. Owner reviews docs and app before launch.
+- **Rollback:** feature flags can disable AI, uploads or billing independently; the AI route can be disabled; migrations carry a rollback plan; redeploy the previous version; never delete user data without explicit consent and export.
+- **Rollout:** staging project first, Vercel preview against staging, migrations on `main` only, never deploy to production without approval. Previews protected with Vercel Authentication and synthetic data only.
+- **Risk watchlist:** RLS mistakes, Stripe webhook failure, prompt injection, cost runaway, student privacy, landing performance, provider dependency, scope explosion, data migration, service worker leak, BYOK friction, marketing claims, legal compliance. Each risk has a test or review gate in `TEST_PLAN.md` and a mitigation in `ARCHITECTURE.md`.

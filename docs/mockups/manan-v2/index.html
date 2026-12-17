@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en" data-scheme="indigo-deep">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Manan v2 — light colour scheme mockups</title>
+  <link rel="stylesheet" href="mockup.css" />
+  <style>
+    .index-page { padding: 64px 0 72px; }
+    .index-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 0.55fr); gap: 48px; align-items: end; margin-bottom: 48px; }
+    .index-head h1 { margin: 0; font-family: var(--font-display); font-size: clamp(54px, 7vw, 104px); line-height: 0.86; letter-spacing: -0.055em; font-weight: 520; }
+    .index-head p { margin: 0; color: var(--ink-2); font-size: 17px; line-height: 1.5; max-width: 44ch; }
+    .scheme-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+    .scheme-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-l); overflow: hidden; background: var(--surface); text-decoration: none; transition: transform 260ms var(--ease-out), box-shadow 260ms var(--ease-out); }
+    .scheme-card:hover { transform: translateY(-5px); box-shadow: var(--shadow); }
+    .scheme-preview { min-height: 270px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; }
+    .scheme-preview h2 { margin: 0; font-family: var(--font-display); font-size: 38px; line-height: 0.95; letter-spacing: -0.035em; font-weight: 530; }
+    .scheme-preview p { margin: 10px 0 0; font-size: 12px; line-height: 1.45; max-width: 34ch; opacity: 0.82; }
+    .scheme-preview .mock-word { font-family: var(--font-display); font-size: clamp(64px, 7vw, 92px); line-height: 0.8; letter-spacing: -0.06em; margin: 0 0 12px; }
+    .scheme-preview .mock-ui { display: flex; gap: 6px; margin-top: 22px; }
+    .scheme-preview .mock-ui span { height: 5px; border-radius: 99px; flex: 1; opacity: 0.35; }
+    .scheme-preview .mock-ui span:first-child { opacity: 0.9; }
+    .scheme-card-body { padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 14px; flex: 1; }
+    .scheme-card-body h3 { margin: 0; font-family: var(--font-display); font-size: 24px; line-height: 1.05; letter-spacing: -0.025em; font-weight: 540; }
+    .scheme-card-body p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .swatches { display: flex; gap: 7px; margin-top: auto; }
+    .swatches span { width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.1); }
+    .scheme-link { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--accent); margin-top: 4px; }
+    .scheme-card:hover .scheme-link { color: var(--ink); }
+    .index-note { margin-top: 26px; color: var(--muted); font-size: 12px; max-width: 86ch; }
+    .research-note { margin-top: 14px; color: var(--muted); font-size: 12px; max-width: 86ch; }
+    .earlier { margin-top: 70px; }
+    .earlier-head { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 18px; }
+    .earlier-head h2 { margin: 0; font-family: var(--font-display); font-size: 32px; letter-spacing: -0.03em; font-weight: 540; }
+    .earlier-head p { margin: 0; color: var(--muted); font-size: 12px; }
+    .earlier-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .earlier-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--surface); text-decoration: none; transition: border-color 180ms, transform 180ms; }
+    .earlier-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .earlier-dot { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; border: 1px solid rgba(0, 0, 0, 0.1); }
+    .earlier-card div { display: flex; flex-direction: column; gap: 2px; }
+    .earlier-card strong { font-size: 13px; }
+    .earlier-card small { font-size: 11px; color: var(--muted); }
+    @media (max-width: 900px) { .scheme-grid, .earlier-grid { grid-template-columns: 1fr; } .index-head { grid-template-columns: 1fr; gap: 18px; } .scheme-preview { min-height: 200px; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="wordmark" href="index.html" aria-label="Manan mockups home">
+        <span class="wordmark-deva" lang="hi">मनन</span>
+        <span class="wordmark-latin">Manan</span>
+      </a>
+      <nav class="main-nav" aria-label="Mockup navigation">
+        <a href="mockup-indigo-deep.html">Deep indigo</a>
+        <a href="mockup-indigo-light.html">Light indigo</a>
+        <a href="mockup-pine.html">Pine</a>
+        <a href="mockup-cobalt.html">Cobalt</a>
+        <a href="#earlier">Earlier</a>
+      </nav>
+      <div class="top-actions">
+        <span class="mono" style="font-size:12px;color:var(--muted);">Round 2 · indigo studies</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap index-page">
+    <div class="index-head">
+      <div>
+        <h1>Deep Indigo.<br />Selected.</h1>
+      </div>
+      <p><strong>Deep Indigo is the final palette for Manan v2:</strong> warm cream white, deep ink-indigo, lavender wash and quiet copper. The other directions remain below as explorations.</p>
+    </div>
+
+    <div class="scheme-grid">
+      <a class="scheme-card" href="mockup-indigo-deep.html">
+        <div class="scheme-preview" style="background:#FAF7F0;color:#191827;">
+          <div>
+            <p class="mock-word">Aa</p>
+            <h2>Deep<br />Indigo</h2>
+            <p>Warm cream white, deep ink-indigo, soft lavender wash, quiet copper. Editorial, grounded, high contrast.</p>
+          </div>
+          <div class="mock-ui" aria-hidden="true"><span style="background:#1F1D52"></span><span style="background:#191827"></span><span style="background:#96572C"></span><span style="background:#E7E4F5"></span></div>
+        </div>
+        <div class="scheme-card-body">
+          <div>
+            <h3>Deep Indigo</h3>
+            <p>The darker option: indigo is dark enough to act as ink and anchor against cream white, with a soft lavender wash behind Highlights and a copper accent used sparingly.</p>
+          </div>
+          <div class="swatches" aria-label="Deep Indigo palette">
+            <span style="background:#FAF7F0" title="Background"></span>
+            <span style="background:#FFFDF8" title="Surface"></span>
+            <span style="background:#1F1D52" title="Accent"></span>
+            <span style="background:#96572C" title="Attention"></span>
+            <span style="background:#191827" title="Ink"></span>
+          </div>
+          <span class="scheme-link">Open Deep Indigo · selected <span aria-hidden="true">→</span></span>
+        </div>
+      </a>
+
+      <a class="scheme-card" href="mockup-indigo-light.html">
+        <div class="scheme-preview" style="background:#FAF7F0;color:#1B1B2E;">
+          <div>
+            <p class="mock-word">Aa</p>
+            <h2>Light<br />Indigo</h2>
+            <p>Warm cream white, periwinkle indigo, pale lilac wash, quiet copper. Airier, lighter, still grounded.</p>
+          </div>
+          <div class="mock-ui" aria-hidden="true"><span style="background:#5E5AD4"></span><span style="background:#1B1B2E"></span><span style="background:#96572C"></span><span style="background:#ECEAFB"></span></div>
+        </div>
+        <div class="scheme-card-body">
+          <div>
+            <h3>Light Indigo</h3>
+            <p>The lighter option: periwinkle indigo works alongside the cream instead of anchoring it. The colour field becomes a rich periwinkle rather than near-black violet.</p>
+          </div>
+          <div class="swatches" aria-label="Light Indigo palette">
+            <span style="background:#FAF7F0" title="Background"></span>
+            <span style="background:#FFFDF8" title="Surface"></span>
+            <span style="background:#5E5AD4" title="Accent"></span>
+            <span style="background:#96572C" title="Attention"></span>
+            <span style="background:#1B1B2E" title="Ink"></span>
+          </div>
+          <span class="scheme-link">Open Light Indigo <span aria-hidden="true">→</span></span>
+        </div>
+      </a>
+
+      <a class="scheme-card" href="mockup-pine.html">
+        <div class="scheme-preview" style="background:#F8FAF9;color:#11211B;">
+          <div>
+            <p class="mock-word">Aa</p>
+            <h2>Porcelain<br />&amp; Pine</h2>
+            <p>Crisp porcelain white, deep pine/emerald, cool mist, a whisper of copper. Clean, sharp, confident.</p>
+          </div>
+          <div class="mock-ui" aria-hidden="true"><span style="background:#0E5A46"></span><span style="background:#11211B"></span><span style="background:#9A5725"></span><span style="background:#D4E1DA"></span></div>
+        </div>
+        <div class="scheme-card-body">
+          <div>
+            <h3>Porcelain &amp; Pine</h3>
+            <p>White + deep emerald/pine with a cool porcelain base. More contrast and polish than the indigo directions; still unmistakably white-and-green.</p>
+          </div>
+          <div class="swatches" aria-label="Porcelain and Pine palette">
+            <span style="background:#F8FAF9" title="Background"></span>
+            <span style="background:#FFFFFF" title="Surface"></span>
+            <span style="background:#0E5A46" title="Accent"></span>
+            <span style="background:#9A5725" title="Attention"></span>
+            <span style="background:#11211B" title="Ink"></span>
+          </div>
+          <span class="scheme-link">Open Porcelain &amp; Pine <span aria-hidden="true">→</span></span>
+        </div>
+      </a>
+
+      <a class="scheme-card" href="mockup-cobalt.html">
+        <div class="scheme-preview" style="background:#F7F8FB;color:#162033;">
+          <div>
+            <p class="mock-word">Aa</p>
+            <h2>Chalk<br />&amp; Cobalt</h2>
+            <p>Chalk white, academic cobalt, cloud grey, tiny amber highlight. Trustworthy, modern, sharp.</p>
+          </div>
+          <div class="mock-ui" aria-hidden="true"><span style="background:#2449C8"></span><span style="background:#162033"></span><span style="background:#92590F"></span><span style="background:#D8E0EE"></span></div>
+        </div>
+        <div class="scheme-card-body">
+          <div>
+            <h3>Chalk &amp; Cobalt</h3>
+            <p>The non-green, non-violet experiment: white + deep academic cobalt with a small amber accent. A test of whether a crisp blue can feel as premium as green.</p>
+          </div>
+          <div class="swatches" aria-label="Chalk and Cobalt palette">
+            <span style="background:#F7F8FB" title="Background"></span>
+            <span style="background:#FFFFFF" title="Surface"></span>
+            <span style="background:#2449C8" title="Accent"></span>
+            <span style="background:#92590F" title="Attention"></span>
+            <span style="background:#162033" title="Ink"></span>
+          </div>
+          <span class="scheme-link">Open Chalk &amp; Cobalt <span aria-hidden="true">→</span></span>
+        </div>
+      </a>
+    </div>
+
+    <p class="research-note">Palette references from 2026 light-UI research: sage/cream and mint-linen white-green combinations, refined sage gallery whites, Better Design’s Atelier light system, and an online-course white/cloud/cobalt/amber palette.</p>
+    <p class="index-note">Visual drafts only. All data, conversations and charts are sample content; no AI or backend is connected.</p>
+
+    <section class="earlier" id="earlier">
+      <div class="earlier-head">
+        <h2>Earlier explorations</h2>
+        <p>Round 1 kept for comparison. Nocturne was the dark direction; Oxblood was the editorial red direction.</p>
+      </div>
+      <div class="earlier-grid">
+        <a class="earlier-card" href="mockup-vellum.html"><span class="earlier-dot" style="background:#0F5C4A"></span><div><strong>Vellum &amp; Verdigris</strong><small>Warm paper + green · round 1</small></div></a>
+        <a class="earlier-card" href="mockup-nocturne.html"><span class="earlier-dot" style="background:#63E2BF"></span><div><strong>Nocturne &amp; Jade</strong><small>Dark · not selected</small></div></a>
+        <a class="earlier-card" href="mockup-oxblood.html"><span class="earlier-dot" style="background:#6F1D2B"></span><div><strong>Oxblood &amp; Linen</strong><small>Editorial red · not selected</small></div></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer wrap">
+    <div class="footer-bottom">
+      <span>Manan v2 · round 2 colour mockups</span>
+      <nav aria-label="Mockup links">
+        <a href="mockup-indigo-deep.html">Deep indigo</a>
+        <a href="mockup-indigo-light.html">Light indigo</a>
+        <a href="mockup-pine.html">Pine</a>
+        <a href="mockup-cobalt.html">Cobalt</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,48 +1,247 @@
-# NoNotes
+# Manan — मनन
 
-A **local-first study application** built around active recall and spaced repetition: Gemini-powered flashcard generation from your own material, FSRS scheduling, Feynman evaluation, global search, analytics, and offline PWA support. Your data never leaves your browser.
+**Learn. Reflect. Master.**
 
-## Features
+Manan is a hosted-first, AI-assisted study workspace for the NSW Higher School
+Certificate. It brings courses and cohort-resolved syllabus documents, notes
+and sources, FSRS review, practice marking, timed papers, an always-available
+agent, a study plan and honest evidence into one workspace.
 
-- **PDF & URL ingestion** — parallel text extraction with live progress; everything chunked and stored locally in IndexedDB
-- **AI flashcard generation** — map-reduce generation over the *full* source (no truncation), zod-validated output, works with user-supplied Gemini keys or any OpenAI-compatible endpoint
-- **FSRS spaced repetition** — the modern scheduler, with golden-pinned outputs
-- **Feynman evaluation** — explain a topic, get scored feedback
-- **Global search, analytics, data export/import** — all client-side
-- **Offline PWA** — install and study without a connection
+The v2 build uses a deep indigo, light-only palette and is designed around a
+hosted stack (Vercel in Sydney + Supabase in Sydney + Stripe AU). When hosted
+credentials are absent, the repository runs in a clearly labelled **local demo
+mode** backed by IndexedDB so the app and tests work without secrets. No hosted
+or live provider call is faked.
 
-## Quick start
+## What it does
+
+- **Marketing site** — landing page with the approved hero copy, real workspace
+  preview, subject demos, continuity scenes, compliance/privacy sections,
+  pricing, FAQ, legal drafts, help centre and static help guides, install helper,
+  sitemap, robots and Open Graph image.
+- **Auth** — Supabase email/password, magic link and Google OAuth adapters,
+  age gate and guardian-consent validation for under-16s, password reset,
+  email verification and an honest demo-mode path when Supabase is unconfigured.
+- **Today** — briefing, exam countdown, day proposal from goal/due work, one
+  next action with a reason, material pane (Note/Sources/Questions/Syllabus),
+  done-today counts and the persistent agent drawer.
+- **Courses** — 24 HSC course identities, 23 selectable, 30 seeded syllabus
+  versions (interim v1 own-words catalogue), cohort resolver, revision coverage
+  and syllabus completion.
+- **Library** — pasted text, Markdown, PDF (on-device parse) and URL sources;
+  block note editor with autosave, revisions, image downscale and “Make a card”.
+  Hosted uploads use signed URLs, a private bucket, Pro quota checks and
+  magic-byte verification.
+- **Review** — FSRS 5.4.1 pinned parameters, keyboard-first, undo, leech prompt,
+  resumable sessions and time-studied accounting.
+- **Practice** — MC, short-answer and extended-response questions; streaming
+  generation; rubric marking with quoted evidence and a closed six-kind error
+  mix; self-marking with the same record shape and an additive override trail.
+- **Exams** — paper import, timed attempt computed from `startedAt` + duration,
+  reload-safe auto-submit, one submission, section timing, results and
+  comparison. AI is refused during an open timed attempt.
+- **Agent** — persistent desktop drawer (resizable 360–560 px) and mobile bottom
+  sheet (`⌘J`/`Ctrl+J`), streaming with Stop, context chip, credit estimate and
+  receipts, plus a focused `/agent` thread. Hosted credits unlock the agent;
+  BYO key is intentionally limited to basic chat and single-item basic marking.
+- **Plan & Insights** — week grid, 14-day forecast, fit and spread; exactly 13
+  metrics with window/denominator, “not enough data yet” states, table
+  fallbacks, JSON export and lazy Apache ECharts on metric detail.
+- **Billing & credits** — Free (30 credits/month), Pro (A$20/month or A$199/year,
+  2,000 credits/month), top-ups (100 credits per A$1, never expire), 14-day
+  no-card trial (500 credits). Stripe Checkout, Billing Portal and signed,
+  idempotent webhooks with paid/AUD/amount validation.
+- **Account & privacy** — export, typed-confirmation deletion, hosted private
+  storage, Sydney hosting posture, no third-party analytics, no sale or training
+  on student data.
+- **PWA** — installable shell, public-only service-worker caching (never
+  authenticated HTML/RSC/API), manifest shortcuts and screenshots, offline
+  fallback page and update notice.
+
+## Stack
+
+| Concern | Choice |
+| --- | --- |
+| Framework | Next.js **16.4.6** (App Router), React **19.2.8**, TypeScript strict |
+| Styling | Tailwind CSS v4, `@base-ui/react`, `class-variance-authority` |
+| Motion | `framer-motion` v13 in-app; CSS motion tokens in `app/globals.css`; catalogue in `lib/motion.ts` |
+| Local/demo data | Dexie 4 / IndexedDB (`lib/db/manan/**`) |
+| Hosted data & auth | Supabase (`@supabase/supabase-js`, `@supabase/ssr`), SQL migration with RLS (`supabase/migrations/0001_init.sql`) |
+| Payments | Stripe Checkout + Billing Portal + signed webhooks (`stripe` v23) |
+| AI | Hosted gateway with DeepSeek V4.1 Flash + Particle-1 only; BYO key client-direct (OpenAI-compatible/Gemini) with limited policy and PBKDF2/AES-GCM vault |
+| Charts | Lazy Apache ECharts on Insights metric detail; hand-built SVG + tables elsewhere |
+| Scheduling | `ts-fsrs` 5.4.1, fixed parameters, injected clock |
+| PDF | `pdfjs-dist`, parsed on device |
+| Validation | `zod` v4 |
+| Tests | Vitest + Testing Library + `fake-indexeddb`; Playwright |
+
+## Repository layout
+
+The full map, including plans, research, database docs and archives, is in
+[`docs/README.md`](docs/README.md).
+
+| Path | What lives there |
+| --- | --- |
+| `app/(marketing)/**` | Public landing, pricing, subjects, legal drafts, help + guides, install, OG/sitemap/robots |
+| `app/(auth)/**`, `app/auth/**` | Sign-in/up/reset/verify pages and PKCE/OTP callback |
+| `app/(workspace)/**` | Workspace shell, Today, Courses, Library, Review, Practice, Exams, Agent, Plan, Insights, Settings, Billing, Account, Welcome |
+| `app/api/**` | AI stream/tools/confirm, Stripe checkout/portal/webhook, account export/delete, uploads sign/complete, SSRF-safe URL extraction, health |
+| `components/` | UI primitives, layout, agent drawer, marketing sections, editor, search |
+| `lib/` | Auth, billing, AI gateway/BYOK, agent tools, curriculum, domain logic, repositories, security, storage |
+| `supabase/` | Migration, pgTAP RLS tests, config, seed |
+| `tests/` | Playwright journeys, shared fixtures, marking calibration corpus |
+| `docs/plans/manan-v2/` | Approved SPEC, summary, architecture, data model, curriculum, decision log, privacy, landing, test plan, build state |
+
+## Run it
+
+Node **22** is the supported runtime (`>=22 <23`).
 
 ```bash
-npm install
-npm run dev          # Next.js dev server → http://localhost:3000
+npm ci
+npm run dev            # http://localhost:3000
 ```
 
-Then open Settings and add your Gemini API key (stored only in your browser's localStorage).
+With no environment variables, the app starts in **local demo mode**:
+- study data uses IndexedDB (`manan` database) and the demo balance is shown as
+  a clearly labelled local demo balance, not a purchase;
+- the AI gateway returns an honest `provider_not_configured` response and never
+  fabricates a model reply;
+- Stripe checkout/portal/webhooks return `503 billing_not_configured` and never
+  mint credits;
+- hosted account export/delete routes fail closed; the Account page offers a
+  local JSON export and local delete confirmation instead.
 
-## Scripts
+Start from `/welcome` or `/today`. In local mode, the only server route that
+handles your study material is `/api/extract-url` (SSRF-hardened URL-to-text
+extraction), which stores nothing. AI and billing routes exist but report that
+they are not configured rather than inventing a response.
+
+### Hosted configuration
+
+All variables are optional in local/demo mode and live only in the deployment's
+server/secret store. Names are grouped in [`.env.example`](.env.example) (empty
+values, never commit real keys):
+
+- **Supabase:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+  `SUPABASE_SERVICE_ROLE_KEY` (server-only).
+- **Stripe:** `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
+  `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_PRO_ANNUAL`,
+  `STRIPE_PRICE_TOPUP_1/5/10/20/50/100`.
+- **Hosted AI (server-only):** `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`,
+  `DEEPSEEK_MODEL`, `PARTICLE_API_KEY`, `PARTICLE_BASE_URL`, `PARTICLE_MODEL`.
+- **Other:** `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_SITE_URL`,
+  `EXTRACT_URL_ENABLED`.
+
+`vercel.json` pins functions to `syd1`. Supabase should be created in Sydney
+(`ap-southeast-2`). Apply `supabase/migrations/0001_init.sql` only to a
+development/staging/production project with owner approval; never push from a
+preview deployment.
+
+## Commands
 
 ```bash
-npm run build        # production build
-npm run typecheck    # tsc --noEmit
-npm run test         # vitest (388 tests)
-npm run test:coverage # coverage ratchet on lib/** + app/_components
-npm run test:e2e     # playwright (133 tests)
-npm run lint         # eslint (app components lib)
+npm run typecheck
+npm run lint
+npm test
+npm run test:coverage   # ratchet: lines 55, functions 47, branches 47, statements 54
+npm run test:e2e        # Chromium + Firefox + WebKit; dev server
+npm run test:e2e:prod   # build + next start; production security/worker checks
+npm run build           # also runs postbuild to generate public/sw.js
+npm run check:contrast
+npm run check:fonts
+npm run test:marking    # live calibration; needs DEEPSEEK_API_KEY (unrun without it)
 ```
 
-## Tech stack
+## Design
 
-Next.js 16 (App Router) · React 19 · TypeScript strict · Dexie (IndexedDB) · @google/genai · ts-fsrs · Tailwind CSS 4 · shadcn-style UI · Vitest + Playwright
+**Deep Indigo**, light-only. No dark theme ships in v2.
 
-## Architecture in one paragraph
+| Role | Token |
+| --- | --- |
+| Canvas | `#FAF7F0` |
+| Surface | `#FFFDF8` |
+| Ink | `#191827` |
+| Accent | `#1F1D52` |
+| Accent wash | `#E7E4F5` |
+| Copper attention | `#96572C` |
+| Border | `#E4DBCB` |
 
-Everything runs in the browser: sources are chunked into IndexedDB, generation map-reduces batches against the AI provider directly from the client, FSRS drives scheduling, and a single server route (`/api/extract-url`) exists only as an SSRF-guarded, rate-limited URL-to-text proxy. See `AGENTS.md` for the engineering rules the codebase follows.
+Typography: Fraunces for display, Public Sans for interface, JetBrains Mono for
+numbers/code, Tiro Devanagari Hindi for the wordmark. All fonts are self-hosted
+OFL files under `app/fonts/` with a 220 KiB budget.
 
-## Agent harness (ECC subset)
+Motion follows the approved reel-study checklist: book/page flip, constrained
+liquid glass, optional landing ink/pour, 0.97 scale entrances, press feedback,
+error shake, directional steppers and transform-only transitions; noisy
+effects such as shatter, silk, flashlight and cursor trails are deliberately
+skipped. Reduced motion disables entrances and scroll effects.
 
-This repository carries a curated subset of the **ECC (Everything Claude Code)** agent harness used for development: `agents/` (68 agent checklists), `skills/` (286 skills), `rules/`, `hooks/`, and the `.claude/skills/` auto-load mirror. `AGENTS.md` documents how agents should operate in this codebase. These directories are development tooling — the application itself (`app/`, `lib/`, `components/`) has no dependency on them.
+## Data, privacy and security
 
-## License
+- Local/demo study data lives in IndexedDB (`manan`). A `nonotes` database is
+  never opened, read or migrated. Hosted mode uses Supabase with RLS on all 37
+  tables, same-owner parent checks and an append-only credit ledger.
+- Export is one JSON file; bad imports change nothing. Provider keys never
+  enter exports, logs, URLs or analytics. Remembered BYO keys are device-bound:
+  PBKDF2-SHA-256 (210,000 iterations) + AES-GCM-256 with a random salt/IV;
+  Gemini keys travel in the `x-goog-api-key` header, never the URL.
+- AI marks are labelled estimates in the UI and stored data. Raw model output
+  can be stored for audit and deleted by the user; logs carry token/cost/latency
+  data, not prompts or outputs.
+- Agent tool calls are allowlisted (21 tools, no arbitrary `fetch_url`),
+  zod-validated, budgeted (8 iterations / 20k tokens / 60s), CSRF-protected,
+  credit-gated, audited by args hash and require one-time confirmation tokens for
+  high-risk actions.
+- URL import uses `/api/extract-url`: http/https only, standard ports, private/
+  metadata address refusal, re-validation on redirects, size/time caps, no
+  caching or credential forwarding.
+- No third-party analytics or trackers are included.
 
-MIT.
+## Verification
+
+Latest run on 17 December 2026 (full details and open items in
+[`docs/plans/manan-v2/BUILD-STATE.md`](docs/plans/manan-v2/BUILD-STATE.md)):
+
+- `npm run typecheck` — pass (exit 0)
+- `npm run lint` — pass (exit 0)
+- `npm test` — **121 test files, 873 tests passed**
+- `npm run test:coverage` — pass; lines 63.35%, functions 54.91%, branches 53.48%, statements 61.79%
+- `npm run check:contrast` — all pairings meet target
+- `npm run check:fonts` — 106,772 B / 225,280 B budget
+- `npm run build` — pass; 67 generated pages; service worker 100 precache entries
+- `npm run test:e2e:prod` — 4/4 pass
+- `npm run test:e2e` — 69 passed on Chromium and Firefox (1 Chromium-only evidence spec skipped on Firefox); WebKit did not launch on this host because system libraries (`libicu74`, `libxml2`, `libflite1`) are missing — install with `sudo npx playwright install-deps`
+- `supabase test db` — **unrun** (no Supabase CLI/local stack in this environment)
+- `npm run test:marking` — **unrun** (no provider key); 24-question harness and synthetic scoring self-test pass
+
+Independent QA, security and performance audits were run during the build and
+their outcomes are recorded in `BUILD-STATE.md`, including open items.
+
+## Limits in this build
+
+- **Hosted cutover is incomplete:** the workspace UI still reads/writes the v1
+  Dexie repositories in local/demo mode. Hosted auth, billing, gateway,
+  uploads, account routes and SQL schema exist, but full hosted repositories,
+  workspace sync and the offline review outbox are not wired yet.
+- **External services are unverified live:** no Supabase, Stripe or AI provider
+  call was made from this environment; hosted code is covered by mocked tests.
+- **Pre-launch auth hardening:** server-side Supabase Auth hooks for age gate/
+  guardian consent, captcha and sign-up/reset rate limits are not configured yet.
+- **Performance budgets:** measured initial JS exceeds the SPEC targets (landing
+  175.1 KiB gzip vs 120 KiB target, with ~128.7 KiB from the Next/React runtime;
+  workspace routes 313–356 KiB vs 260 KiB). Fonts, CLS, lazy ECharts, 5k-card
+  Today render and search pass; PDF/first-token timings unrun. See BUILD-STATE.
+- **Phase 4 not started:** NESA syllabus research/expansion and final
+  curriculum seed are deferred last; the interim v1 own-words catalogue ships.
+  No NESA text is copied. The optional Remotion landing video is not generated.
+- Legal pages are drafts pending lawyer review; support contact is pre-launch.
+- AI features need hosted credits or a limited BYO key; AI marks are estimates.
+- No dark mode, no accounts/sync in local demo, no school/teacher accounts.
+- The marking calibration harness exists, but the live ≥80% gate is unrun
+  without a provider key.
+
+## Licensing
+
+Code and words are the repository owner's. NESA syllabus and paper text is all
+rights reserved and is not redistributed. Fonts are SIL Open Font License; their
+licences ship in `app/fonts/`.

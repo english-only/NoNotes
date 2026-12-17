@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Manan v2 — SPEC summary</title>
+<meta name="color-scheme" content="light" />
+<meta name="theme-color" content="#FAF7F0" />
+<style>
+  :root{
+    --bg:#FAF7F0;
+    --surface:#FFFDF8;
+    --surface-2:#F4EFE5;
+    --ink:#191827;
+    --ink-muted:#666273;
+    --accent:#1F1D52;
+    --accent-soft:#E7E4F5;
+    --attention:#96572C;
+    --border:#E4DBCB;
+    --focus:#1F1D52;
+    --radius:10px;
+  }
+  @font-face{
+    font-family:"Fraunces";
+    src:url("../../../app/fonts/Fraunces-Variable-latin.woff2") format("woff2");
+    font-display:swap;
+    font-weight:100 900;
+    font-style:normal;
+  }
+  @font-face{
+    font-family:"Public Sans";
+    src:url("../../../app/fonts/PublicSans-Variable-latin.woff2") format("woff2");
+    font-display:swap;
+    font-weight:100 900;
+    font-style:normal;
+  }
+  @font-face{
+    font-family:"JetBrains Mono";
+    src:url("../../../app/fonts/JetBrainsMono-Variable-latin.woff2") format("woff2");
+    font-display:swap;
+    font-weight:100 800;
+    font-style:normal;
+  }
+  @font-face{
+    font-family:"Tiro Devanagari Hindi";
+    src:url("../../../app/fonts/TiroDevanagariHindi-Wordmark.woff2") format("woff2");
+    font-display:swap;
+    font-weight:400;
+    font-style:normal;
+  }
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Public Sans",system-ui,sans-serif;
+    font-size:16px;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent);text-decoration:none}
+  a:hover{color:var(--ink)}
+  .wrap{max-width:1100px;margin:0 auto;padding:48px 24px 96px}
+  .hero{display:grid;grid-template-columns:1.2fr .8fr;gap:32px;align-items:start}
+  @media (max-width:820px){.hero{grid-template-columns:1fr}}
+  .eyebrow{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--ink-muted);letter-spacing:.06em}
+  h1,h2,h3{font-family:"Fraunces",Georgia,serif;font-weight:600;line-height:1.05;margin:0 0 8px}
+  h1{font-size:clamp(40px,6vw,64px);letter-spacing:-.02em}
+  h2{font-size:clamp(28px,3.4vw,36px);letter-spacing:-.02em;margin-top:32px}
+  h3{font-size:20px;margin-top:24px}
+  p{margin:8px 0 16px;max-width:65ch}
+  .sub{color:var(--ink-muted)}
+  .grid{display:grid;gap:16px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+  .card h3{margin-top:0}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;background:var(--surface-2);font-size:12px}
+  .pill strong{font-weight:700}
+  .tag{font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--ink-muted)}
+  .table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:var(--radius)}
+  table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+  th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border)}
+  th{background:var(--surface-2);font-weight:700}
+  tr:last-child td{border-bottom:0}
+  .center{text-align:center}
+  .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+  .story{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+  @media (max-width:900px){.story{grid-template-columns:1fr}}
+  .scene{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px}
+  .scene h4{margin:0 0 6px;font-size:16px}
+  .scene p{margin:0;font-size:14px;color:var(--ink-muted)}
+  .nav{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0 8px}
+  .nav a{padding:8px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--border);font-size:14px}
+  .notice{background:var(--accent-soft);border:1px solid var(--accent);border-radius:var(--radius);padding:14px 16px;color:var(--ink)}
+  .warn{background:#F2E3D5;border:1px solid var(--attention);border-radius:var(--radius);padding:14px 16px;color:var(--ink)}
+  .check{list-style:none;padding-left:0;margin:0}
+  .check li{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px}
+  .check li::before{content:"✓";color:var(--accent);font-weight:700}
+  .foot{margin-top:48px;color:var(--ink-muted);font-size:14px}
+  .logo{display:flex;align-items:center;gap:10px;font-family:"Fraunces",serif;font-size:22px}
+  .logo span{font-family:"Tiro Devanagari Hindi",serif}
+  .svg{width:100%;height:auto}
+  code{font-family:"JetBrains Mono",monospace;font-size:.88em;background:var(--surface-2);border-radius:4px;padding:1px 5px}
+  .flow{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+  @media (max-width:900px){.flow{grid-template-columns:repeat(2,1fr)}}
+  .step{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:14px;min-height:96px}
+  .step strong{display:block;font-size:15px;margin-bottom:4px}
+  .step span{display:block;font-size:13px;color:var(--ink-muted);line-height:1.35}
+  .kbd{font-family:"JetBrains Mono",monospace;background:var(--surface-2);border-radius:6px;padding:2px 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <div>
+      <div class="eyebrow">Manan v2 · SPEC summary</div>
+      <h1>Manan v2</h1>
+      <p class="sub">A hosted, AI-first HSC study workspace with an agent that can do the whole study loop across surfaces, cohort-correct syllabus intelligence, and a paid plan that actually earns money.</p>
+      <div class="pill"><strong>Status</strong> Approved — v2 build in progress</div>
+      <div class="pill"><strong>Owner</strong> Raghav</div>
+      <div class="pill"><strong>Date</strong> 17 Dec 2026</div>
+      <div class="nav">
+        <a href="#loop">Loop</a>
+        <a href="#surfaces">Surfaces</a>
+        <a href="#ai">AI</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#design">Design</a>
+        <a href="#reels">Reels</a>
+        <a href="#landing">Landing</a>
+        <a href="#plan">Plan</a>
+        <a href="#risks">Risks</a>
+        <a href="#approve">Approve</a>
+      </div>
+    </div>
+    <div class="card">
+      <h3>What this is</h3>
+      <p><strong>Manan</strong> becomes a real hosted product, not a local-only prototype. The agent is the spine. It reads your library, writes notes, makes cards, creates practice, marks answers, plans your week and tells you what to do next — all in one system.</p>
+      <p class="sub">No code has been written for v2 yet. Nothing is committed, pushed, deployed or spent without your approval.</p>
+    </div>
+  </div>
+
+  <h2 id="loop">The product loop</h2>
+  <p class="sub">One answer object flows through the whole product: read, mark, fix, drill, plan.</p>
+  <div class="card">
+    <div class="flow" role="list" aria-label="Manan product loop">
+      <div class="step" role="listitem"><strong>1 · Read</strong><span>Your notes, PDF or text</span></div>
+      <div class="step" role="listitem"><strong>2 · Mark</strong><span>Rubric, quoted answer, next step</span></div>
+      <div class="step" role="listitem"><strong>3 · Fix</strong><span>What the marker wanted</span></div>
+      <div class="step" role="listitem"><strong>4 · Drill</strong><span>Cards and variant questions</span></div>
+      <div class="step" role="listitem"><strong>5 · Plan</strong><span>Next best action</span></div>
+      <div class="step" role="listitem"><strong>Repeat</strong><span>Tomorrow, with less friction</span></div>
+    </div>
+  </div>
+
+  <h2 id="surfaces">Product surfaces</h2>
+  <div class="cols">
+    <div class="card"><h3>Public marketing</h3><p><code>/</code>, <code>/pricing</code>, <code>/subjects</code>, <code>/legal/*</code>. No account needed to see the pitch.</p></div>
+    <div class="card"><h3>Auth + onboarding</h3><p>Email/password, magic link, OAuth, age gate, guardian consent.</p></div>
+    <div class="card"><h3>Workspace shell</h3><p>Grouped rail, mobile bottom bar, command palette, agent drawer.</p></div>
+    <div class="card"><h3>Today</h3><p>Briefing, proposal, next action, material pane, agent drawer.</p></div>
+    <div class="card"><h3>Courses</h3><p>Catalogue + per-user courses, tabs, cohort-correct syllabus.</p></div>
+    <div class="card"><h3>Library</h3><p>Notes, sources, chunks, uploads, revisions, search.</p></div>
+    <div class="card"><h3>Review</h3><p>FSRS 5.4.1, keyboard, undo, leech, offline outbox.</p></div>
+    <div class="card"><h3>Practice</h3><p>Generated questions, rubric marking, error kinds, overrides.</p></div>
+    <div class="card"><h3>Exams</h3><p>Timed papers, one submission, results, section timing.</p></div>
+    <div class="card"><h3>Agent</h3><p>Universal chatbox, tool calls, citations, always available.</p></div>
+    <div class="card"><h3>Plan</h3><p>Week grid, forecast, spread, skipping destination.</p></div>
+    <div class="card"><h3>Insights</h3><p>13 metrics, AI insights, charts + table fallback.</p></div>
+    <div class="card"><h3>Settings</h3><p>Theme, study, keys, data, billing, about.</p></div>
+    <div class="card"><h3>Billing</h3><p>Plan, credits, invoices, top-ups, Stripe portal.</p></div>
+  </div>
+
+  <h2 id="ai">AI system</h2>
+  <div class="card">
+    <p><strong>Only two models:</strong> <strong>DeepSeek V4.1 Flash</strong> as orchestrator/router and structured/vision model; <strong>Particle-1</strong> for agent tools, bulk generation and tutor work. No Claude Opus, GLM or other models.</p>
+    <p class="sub">All AI runs through a server gateway. Credits are pre-flighted, streamed, settled and audited. BYOK stays client-direct but is feature-limited: basic chat/single-item marking only, no full Manan tutor prompt, learning-profile adaptation or agent tools.</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Surface</th><th>Model</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Orchestrator / routing</td><td>DeepSeek Flash</td><td>Short planning and intent decisions.</td></tr>
+        <tr><td>Agent tools + tutor</td><td>Particle-1</td><td>Cheaper high-token work; tool calling.</td></tr>
+        <tr><td>Bulk generation</td><td>Particle-1</td><td>Cheaper at volume; JSON outputs.</td></tr>
+        <tr><td>Marking + vision</td><td>DeepSeek Flash</td><td>Structured output and vision.</td></tr>
+        <tr><td>Deep marking</td><td>DeepSeek Flash + Particle-1</td><td>Two-pass rubric; no third model.</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <h2 id="pricing">Pricing</h2>
+  <div class="card">
+    <div class="table-scroll"><table>
+      <thead><tr><th>Plan</th><th>Price</th><th>Credits</th><th>What you get</th></tr></thead>
+      <tbody>
+        <tr><td>Free</td><td>A$0</td><td>30/month</td><td>Courses, syllabus, manual notes, 1 trial upload/month, manual review; BYOK limited (capped basic chat/marking).</td></tr>
+        <tr><td>Pro monthly</td><td>A$20</td><td>2,000/month</td><td>Everything in Free + unlimited notes, full file uploads within quota, hosted AI credits, full tutor/agent, top-ups.</td></tr>
+        <tr><td>Pro annual</td><td>A$199/year</td><td>2,000/month</td><td>Same as monthly, discounted.</td></tr>
+        <tr><td>Top-ups</td><td>A$1/5/10/20/50/100</td><td>100/500/1,000/2,000/5,000/10,000</td><td>Never expire; 100 credits per A$1.</td></tr>
+        <tr><td>Trial</td><td>14-day no-card</td><td>500 total</td><td>One per account.</td></tr>
+        <tr><td>Exam Sprint</td><td>A$29/30 days</td><td>3,000</td><td>Optional later.</td></tr>
+        <tr><td>Family</td><td>A$19/month or A$149/year</td><td>Pooled 2,000/month</td><td>Up to 4 children. Optional later.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="sub">Credits are service units, not provider-cost pass-through. A$20 carries a <strong>A$5 AUD hard-ceiling variable AI budget (25%)</strong>; the other A$15 covers payment fees, hosting, support, development and margin. Heavy benchmark: 50 tutor hints, 5 explanations, 10 markings, 3 source batches, 2 agent tasks and 1 full paper per day = ~169 credits and ~A$0.35–0.40 provider cost/day. Both 2,000 credits and A$5 last about <strong>12–14 days of heavy use</strong>; heavy users top up before renewal. No card surcharge, no dark patterns, 14-day no-card trial optional.</p>
+  </div>
+
+  <h2 id="design">Design direction</h2>
+  <div class="card">
+    <p><strong>Deep Indigo — selected.</strong> Warm cream-white canvas, deep ink-indigo anchor, lavender wash, copper attention and restrained glass chrome. Light-only: no dark theme ships in v2.</p>
+    <div class="cols">
+      <div class="card"><h3>Canvas &amp; ink</h3><p><code>bg #FAF7F0</code>, <code>surface #FFFDF8</code>, <code>surface-2 #F4EFE5</code>, <code>ink #191827</code>, <code>muted #666273</code>.</p></div>
+      <div class="card"><h3>Accent</h3><p><code>accent #1F1D52</code>, <code>accent wash #E7E4F5</code>, <code>attention #96572C</code>, <code>border #E4DBCB</code>.</p></div>
+      <div class="card"><h3>Contrast</h3><p>Ink on canvas 16.3:1 · accent on canvas 14.5:1 · muted 5.5:1 · copper 5.3:1. All pass WCAG AA.</p></div>
+      <div class="card"><h3>Typography</h3><p>Fraunces display, Public Sans UI, JetBrains Mono numerals, Tiro Devanagari wordmark.</p></div>
+      <div class="card"><h3>Motion &amp; glass</h3><p>Disciplined but heavier. Framer Motion for app, Anime.js only for landing timelines. Always reduced-motion safe. Max 2 glass layers.</p></div>
+    </div>
+  </div>
+
+  <h2 id="reels">Motion selected from reels</h2>
+  <div class="card">
+    <p class="sub">Audited each reel effect against Manan. Only the calm, study-relevant patterns stay; the rest are explicitly skipped. Full audit in SPEC §18.10.</p>
+    <div class="cols">
+      <div class="card">
+        <h3>Applied signature effects</h3>
+        <ul class="check">
+          <li>Book/page flip on landing scene transitions + Review flashcard flip.</li>
+          <li>Liquid glass only on nav/chrome/agent drawer/overlays; never behind body copy or charts.</li>
+          <li>Optional landing-only ink/pour scroll; static fallback, within landing JS budget.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Skipped effects</h3>
+        <p>Glass shatter, silk page, flashlight/torch, pond ripple, photo trail, sunset scroll, follow text. Too theatrical, performance-heavy, incompatible with light-only, or harmful to reading focus.</p>
+      </div>
+      <div class="card">
+        <h3>Motion rules applied globally</h3>
+        <p>Entrances at scale 0.97 + opacity 0 (never 0); press scale 0.97 over 150ms; error shake over 360ms with text + red state; directional steppers; smooth height with <code>interpolate-size</code>; transform/opacity/filter only; first tooltip delayed then instant; velocity springs on drag release; rubber-band carousels; focus rings and reduced motion always.</p>
+      </div>
+      <div class="card">
+        <h3>Button &amp; link language</h3>
+        <p><strong>Applied:</strong> liquid arrow on primary CTA; arrow shift on existing arrow links; rollover text on nav/footer links. <strong>Skipped:</strong> fast-forward fill, bouncy swap, pixel dissolve, arrow reveal, side swap, viewfinder, dock, standalone liquid-glass buttons.</p>
+      </div>
+      <div class="card">
+        <h3>Anti-tell checklist</h3>
+        <p>No pure white canvas, harsh/rainbow gradients, neon/pastels, radial orbs, dot grids, sparkle AI icons, 3 feature cards, bento grids, 3 pricing tiers, fake testimonials/terminals, checkmark bullets, coloured left stripes, emojis, tiny text, black shadows or fake urgency. No em-dash overuse or “it’s not X, it’s Y” copy.</p>
+      </div>
+      <div class="card">
+        <h3>Polish applied</h3>
+        <p>Fewer alignment lines; meta + OG preview; 24fps+; one hue family; buttons on one line at 360px; eased scrims only; tinted ink shadows; readable sizes, no page sideways scroll; SVG diagrams; hanging quotes; design tokens only.</p>
+      </div>
+    </div>
+    <p class="sub">Reference/remix research is build-time only; no runtime MCP and no new dependency. No glass shatter, no dark-mode tricks, no cursor gimmicks.</p>
+  </div>
+
+  <h2 id="landing">Landing page</h2>
+  <div class="story">
+    <div class="scene"><h4>0 · Nav</h4><p>Wordmark, 4 links, install, open Manan.</p></div>
+    <div class="scene"><h4>1 · Hero</h4><p>One promise + product moving.</p></div>
+    <div class="scene"><h4>2 · Stuck moment</h4><p>Real failure, not a feature list.</p></div>
+    <div class="scene"><h4>3 · Subject selector</h4><p>9 segments, real demos.</p></div>
+    <div class="scene"><h4>4–6 · Scenes</h4><p>Sciences → Maths, Software → Enterprise, stuck student.</p></div>
+    <div class="scene"><h4>7 · Universal agent</h4><p>Chatbox demo with <code>explain / quiz / mark this</code> chips.</p></div>
+    <div class="scene"><h4>8 · Syllabus alignment</h4><p>Built around NSW HSC syllabuses.</p></div>
+    <div class="scene"><h4>9 · Privacy/hosting</h4><p>Student data hosted in Sydney, not sold, not trained on.</p></div>
+    <div class="scene"><h4>10 · Pricing</h4><p>Free + Pro + top-ups + annual + trial.</p></div>
+    <div class="scene"><h4>11 · FAQ</h4><p>Real answers, no fake claims.</p></div>
+  </div>
+  <div class="card"><p class="sub">Landing video is optional and built last using Remotion; static landing pages can ship first. NESA syllabus/curriculum research and verification are also deferred to the final workstream.</p></div>
+
+  <h2 id="plan">Overnight build plan</h2>
+  <div class="card">
+    <div class="table-scroll"><table>
+      <thead><tr><th>Phase</th><th>Owner</th><th>Gate</th></tr></thead>
+      <tbody>
+        <tr><td>Foundation / schema</td><td>lead + build agent</td><td><code>supabase test db</code> green</td></tr>
+        <tr><td>Landing page</td><td>design agent</td><td>LCP/INP/CLS + axe</td></tr>
+        <tr><td>Auth + session</td><td>lead</td><td>E2E signup</td></tr>
+        <tr><td>Core surfaces</td><td>lead + general</td><td>E2E</td></tr>
+        <tr><td>AI gateway</td><td>lead</td><td>stream + credits tests</td></tr>
+        <tr><td>Agent tools</td><td>lead</td><td>tool audit test</td></tr>
+        <tr><td>Billing</td><td>lead</td><td>webhook tests</td></tr>
+        <tr><td>Review/Practice/Exams</td><td>general</td><td>E2E</td></tr>
+        <tr><td>Plan/Insights</td><td>general</td><td>E2E</td></tr>
+        <tr><td>Settings/Billing UI</td><td>general</td><td>E2E</td></tr>
+        <tr><td>Design system</td><td>design agent</td><td>contrast + fonts</td></tr>
+        <tr><td>PWA/offline</td><td>lead</td><td>offline E2E</td></tr>
+        <tr><td>QA</td><td>lead</td><td>all gates</td></tr>
+        <tr><td>Docs</td><td>lead</td><td>docs accurate</td></tr>
+        <tr><td>NESA syllabus/curriculum research + verification <strong>(last)</strong></td><td>lead</td><td>starts only after core gates pass</td></tr>
+        <tr><td>Remotion landing video + generated media <strong>(last, optional)</strong></td><td>design agent</td><td>starts only after core gates pass</td></tr>
+      </tbody>
+    </table></div>
+    <p class="sub">Parallelised with subagents, but never with overlapping file ownership. Every claim is verified. Nothing is committed, pushed or deployed without explicit approval.</p>
+  </div>
+
+  <h2 id="risks">Risks and gates</h2>
+  <div class="warn">
+    <p><strong>Biggest risks:</strong> RLS mistakes, Stripe webhook failure, prompt injection, cost runaway, privacy of student data, landing performance, AI provider dependency, scope explosion, service worker leak.</p>
+  </div>
+  <div class="cols">
+    <div class="card"><h3>RLS</h3><p>pgTAP for every table; two-account E2E; no service key in client.</p></div>
+    <div class="card"><h3>Stripe</h3><p>Signature verify + idempotency + replay test.</p></div>
+    <div class="card"><h3>Prompt injection</h3><p>Typed tools, allowlist, confirmation token, injection eval.</p></div>
+    <div class="card"><h3>Cost runaway</h3><p>Rate limits, token caps, budget breaker, balance check.</p></div>
+    <div class="card"><h3>Privacy</h3><p>Age gate, guardian consent, no ads, no sale, no training on student data.</p></div>
+    <div class="card"><h3>Landing performance</h3><p>LCP ≤2s, INP ≤200ms, CLS ≤0.02, reduced-motion safe.</p></div>
+  </div>
+
+  <h2 id="approve">Approval checklist</h2>
+  <div class="notice">
+    <p>SPEC approved 17 December 2026. Build in progress against the checklist below.</p>
+  </div>
+  <div class="card">
+    <ul class="check">
+      <li>Approve this SPEC.</li>
+      <li>Approve Free/Pro/annual/top-up pricing, A$5 AUD variable AI budget and heavy-usage benchmark.</li>
+      <li>Confirm 2,000-credit monthly Pro allowance.</li>
+      <li>Confirm two-model lineup: DeepSeek Flash orchestrator + Particle-1 agent/bulk (no Opus).</li>
+      <li>Confirm A$1 pack stays (100 credits).</li>
+      <li>Confirm BYOK allowed on Free with limited features only (no Manan tutor prompt or agent tools).</li>
+      <li>Confirm 14-day no-card trial (500 credits).</li>
+      <li>Confirm hosted-first + narrow offline.</li>
+      <li>Confirm no school accounts in v2.</li>
+      <li>Confirm no native app in v2.</li>
+      <li>Confirm AI notes are own words, no NESA text.</li>
+      <li>Confirm design direction Deep Indigo (light-only).</li>
+      <li>Confirm landing page structure and copy.</li>
+      <li>Confirm age gate / guardian consent.</li>
+      <li>Confirm no dark patterns.</li>
+      <li>Confirm storage quota.</li>
+      <li>Confirm marking calibration gate.</li>
+      <li>Confirm no runtime MCP.</li>
+      <li>Confirm build-time tool inventory.</li>
+      <li>Confirm landing image/video generation, produced last (Remotion optional; no generative video without extra approval).</li>
+      <li>Confirm NESA syllabus/curriculum work and video generation are deferred to the last workstream.</li>
+      <li>Confirm the selected reel-study motion, interaction and anti-tell brief (SPEC §18.10).</li>
+    </ul>
+  </div>
+
+  <p class="foot">Read the full spec at <a href="./SPEC.md">docs/plans/manan-v2/SPEC.md</a>. Nothing is implemented until you approve it.</p>
+
+</div>
+</body>
+</html>

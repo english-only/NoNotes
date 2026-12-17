@@ -1,0 +1,402 @@
+# Manan v2 — Architecture
+
+**Status:** build complete pending owner review (17 December 2026); final gate evidence is recorded in `BUILD-STATE.md`.  
+**Authority:** `SPEC.md` §14–§16, §33 is the source of truth. This document records the target architecture and the current implementation state where it differs.  
+**Scope:** hosted stack, route map, boundaries, fallback mode, auth/RLS, AI gateway, credits, narrow offline, observability and security controls.
+
+> **Current-state note.** Hosted services have no credentials in this environment. The repository contains real Supabase migrations and server-only adapters, plus a clearly labelled local/demo fallback so the app and tests run without secrets. Nothing in this document proves a deployment, a Stripe payment, a live AI call or a Supabase project. Any such check must be run and reported separately. Where implementation is partial, §12 lists the open gaps honestly; do not read target behaviour as shipped behaviour.
+
+---
+
+## 1 · Hosted stack and environments
+
+| Layer | Choice | Notes |
+| --- | --- | --- |
+| Web runtime | **Vercel Pro**, Next.js 16 App Router, React 19 | Commercial-legal plan. Vercel Hobby is non-commercial and may use content for AI training. |
+| Functions region | **Sydney `syd1`** | `vercel.json` sets `"regions": ["syd1"]`. Per-function region config is Vercel project configuration, not deprecated Next `preferredRegion`. Marketing/static pages may be global. |
+| Database, Auth, Storage | **Supabase Pro**, Sydney **`ap-southeast-2`** | Region is immutable at project creation. Pro adds 8 GB disk, 250 GB egress, 100 GB storage and 7-day backups. |
+| Server code | **Next.js route handlers**, Node runtime | Used for AI streaming, Stripe webhooks, uploads, account export/delete and `/api/health`. Not Supabase Edge Functions. One runtime, one server secret store. |
+| Scheduled jobs | `pg_cron` if needed | Not required for the first build. |
+| Payments | Stripe AU | Checkout for plans/top-ups; Billing Portal for card, invoices and cancellation; signed webhooks. |
+| Transactional email | Resend or Brevo via custom SMTP | Built-in Supabase SMTP is capped at 2 emails/hour. |
+| Error monitoring | Sentry (planned) | Client and server errors, PII scrubbed before send. |
+| Optional overflow storage | Cloudflare R2 | Later for overflow/backups, not the primary bucket. |
+
+### Environments
+
+| Environment | Supabase | Notes |
+| --- | --- | --- |
+| Production | Pro, Sydney | Real students. Migrations applied from `main` only. |
+| Staging | Free | Previews and synthetic data only. Preview deployments point at staging, never production. |
+| Local | Supabase CLI + Docker | `supabase start` for SQL/RLS tests and local development. |
+
+Rules:
+- Never run `supabase db push` from a preview deployment.
+- Separate Vercel environment variables per environment.
+- Protect preview URLs with Vercel Authentication; never use real student data.
+- Never deploy to production or spend money without explicit owner approval.
+
+### Local/demo fallback (no secrets required)
+
+When hosted environment variables are absent, the app must still build, test and render a usable local workspace in a clearly labelled demo mode:
+
+| Capability | Behaviour without hosted credentials | Source |
+| --- | --- | --- |
+| Supabase browser/server clients | Return `null`; `isSupabaseConfigured()` is `false`. | `lib/auth/config.ts`, `lib/db/hosted/client.ts`, `lib/db/hosted/server.ts` |
+| Server identity | Returns the explicit demo identity (`demo-user`, `isDemo: true`). Hosted-only routes refuse demo purchase/delete. | `lib/auth/session.ts` |
+| Auth forms | Show a demo-mode banner; no credentials sent or stored; "Continue in demo mode" opens the local workspace. | `app/(auth)/_components/demo-mode-banner.tsx`, `lib/auth/client.ts` |
+| Local workspace data | v1 Dexie `manan` persistence remains available for local demo until hosted cutover. | `lib/db/manan/**`, `components/db-initializer.tsx` |
+| Hosted AI | Gateway reports `not-configured` when provider env keys are absent; no fake model reply. Non-AI paths remain available. | `lib/ai/gateway.ts`, `lib/ai/models.ts` |
+| Billing and webhooks | Routes return `503 billing_not_configured`; no credits are minted. Chat/tools use the in-memory demo ledger (`serverLedger`) when the hosted ledger is unconfigured. | `app/api/stripe/**`, `lib/billing/stripe.ts`, `lib/billing/ledger.ts`, `lib/billing/hosted-ledger.ts` |
+| Hosted ledger and webhook persistence | When Supabase service-role credentials are configured, `hosted-ledger.ts` uses service-role-only RPCs (balance/hold/settle/refund/grant) against `credit_ledger`, and `hosted-store.ts` persists verified Stripe events, purchases, subscription state and grants. Tests and unconfigured mode fall back to the in-memory ledger/store. | `lib/billing/hosted-ledger.ts`, `lib/billing/hosted-store.ts` |
+| Uploads API | Sign/complete routes exist; they require auth, CSRF, Pro subscription and configured Supabase service role, and fail closed (403/503) when unconfigured or in demo mode. | `app/api/uploads/sign/route.ts`, `app/api/uploads/complete/route.ts`, `lib/storage/uploads.ts` |
+| Account export/delete | Hosted paths require configured Supabase service role; they fail closed with a clear message. | `app/api/account/**`, `lib/auth/account.ts` |
+
+Fallback rules:
+- Demo mode is a local development/test path, **not** a production authorisation boundary.
+- Never print, log, commit or return environment values. Only public `NEXT_PUBLIC_SUPABASE_URL` / anon key are exposed to the browser by design; service-role and provider keys stay server-side.
+- A missing credential must produce an honest state, never an invented success or model answer.
+
+---
+
+## 2 · Target route map
+
+Route files stay thin. They compose route-local `_components` or feature modules; business logic lives in `features/` or `lib/`.
+
+### 2.1 Public marketing (`app/(marketing)`)
+
+| Route | Purpose |
+| --- | --- |
+| `/` | Public landing page; static RSC shell with client motion islands. |
+| `/pricing` | Plans, credits, top-ups, annual and trial; GST treatment stated at checkout. |
+| `/subjects` | Subject catalogue and demo index (24 identities, 23 selectable). |
+| `/subjects/[slug]` | Subject-specific demo and stuck-moment page. |
+| `/legal/terms` | Terms of Service. |
+| `/legal/privacy` | Privacy Policy (APP posture). |
+| `/legal/ai` | AI notice: what is sent where. |
+| `/legal/refunds` | Refunds and cancellation. |
+| `/legal/acceptable-use` | Academic integrity and acceptable use. |
+| `/help` | Help centre and FAQ. |
+| `/help/[topic]` | Static help guides: `getting-started`, `credits-billing`, `uploads-offline`, `integrity`, `account-privacy`. Included in `app/sitemap.ts`. |
+| `/install` | PWA install helper. |
+| `/opengraph-image` | Generated Open Graph/Twitter preview image (`app/opengraph-image.tsx`), referenced by marketing metadata. `app/robots.ts` and `app/sitemap.ts` exist. |
+
+### 2.2 Auth (`app/(auth)`, `app/auth`)
+
+| Route | Purpose |
+| --- | --- |
+| `/sign-in` | Email/password, magic link and Google OAuth. |
+| `/sign-up` | Account creation with age gate and guardian consent under 16. |
+| `/forgot-password` | Password reset request. |
+| `/reset-password` | Password reset form. |
+| `/verify-email` | Email confirmation and resend. |
+| `/auth/callback` | OAuth/OTP callback route handler. |
+
+### 2.3 Workspace (`app/(workspace)`)
+
+| Route | Purpose | Primary data |
+| --- | --- | --- |
+| `/today` | Briefing, one next action, material pane, agent drawer. | `user_course_context`, `cards`, `review_logs`, `exam_dates`, `plan_blocks`, `notes`, `ai_runs` |
+| `/courses` | Course shelf and catalogue picker. | catalogue, `user_course_context`, `progress` |
+| `/courses/[courseId]` | Course workspace tabs: Overview, Notes, Cards, Practice, Exams. | `user_course_context`, `notes`, `cards`, `questions`, `exam_dates` |
+| `/library` | Notes and sources list with URL-backed filters. | `notes`, `sources`, `chunks` |
+| `/library/[sourceId]` | Source workspace, chunk viewer and citations. | `sources`, `chunks`, `media_assets` |
+| `/library/note/new` | New note draft. | `notes` |
+| `/library/note/[noteId]` | Block editor, autosave, revisions. | `notes`, `note_revisions` |
+| `/review` | Review flow; not a navigation destination. | `cards`, `review_logs` |
+| `/practice` | Practice hub with URL filters. | `questions`, `practice_sessions` |
+| `/practice/[sessionId]` | Practice runner, marking and error mix. | `questions`, `answers`, `ai_runs` |
+| `/exams` | Exam hub, countdown, papers, attempts. | `papers`, `exam_dates`, `exam_attempts` |
+| `/exams/[attemptId]` | Timed attempt, reload-safe, auto-submit, results. | `exam_attempts`, `questions`, `answers` |
+| `/agent` | Agent thread list and focused chat. | `tutor_threads`, `tutor_messages` |
+| `/tutor`, `/tutor/[threadId]` | Tutor hub and focused thread routes still present in the tree alongside the agent. | `tutor_threads`, `tutor_messages` |
+| `/plan` | Week grid, fit, forecast, backlog. | `plan_blocks`, `exam_dates` |
+| `/insights` | 13 metrics with chart and table fallback. | user workspace data |
+| `/insights/[metricId]` | Metric detail, history and export. | user workspace data |
+| `/settings` | Tabs: profile, appearance, study, ai, data, billing, about (tab in URL). | `profiles`, `user_settings`, keys, billing |
+| `/billing` | Plan, credits, invoices, top-ups, Stripe portal. | `subscriptions`, `purchases`, `credit_ledger` |
+| `/account` | Export all data; delete account with typed confirmation. | all user-scoped tables |
+| `/offline` | Offline shell. | static |
+
+Review is a flow reached from Today, a course, a topic or a due badge. Practice and Exams are separate destinations. The agent is both a destination and a persistent drawer available on every workspace route.
+
+### 2.4 API route handlers (`app/api`)
+
+| Route | Method | Responsibility |
+| --- | --- | --- |
+| `/api/ai/chat` | POST | SSE streaming AI gateway: CSRF, auth, 1 MB body cap, server-derived model/prompt role by action, per-action token ceilings, credit preflight/hold/settle/refund via hosted ledger when configured (demo ledger otherwise), prompt fencing, usage events. |
+| `/api/ai/tools` | POST | CSRF, 64 KB body cap, auth, balance > 0 check (`402 insufficient_credits`), allowlisted agent tool execution with zod args, rate limit, durable hosted `ai_tool_calls` audit (args hash only) when configured, confirmation token for high-risk tools. |
+| `/api/ai/confirm` | POST | CSRF, 64 KB body cap, auth, balance > 0 check, issue/verify one-time confirmation tokens; hosted durable token hashes in `audit_log` metadata (one-time, TTL, args/user/tool bound) when configured, in-memory fallback otherwise. |
+| `/api/uploads/sign` | POST | Auth + CSRF + Pro-only; validates MIME pdf/png/jpeg and 25 MB cap; returns signed upload URL and private path for `user-media`. |
+| `/api/uploads/complete` | POST | Auth + CSRF + Pro-only; downloads object, verifies size ≤25 MB and magic-byte MIME match, removes object on mismatch, inserts `media_assets` with actual size. |
+| `/api/stripe/checkout` | POST | Create Stripe Checkout session for Pro or a top-up; CSRF, auth, canonical amount. |
+| `/api/stripe/portal` | POST | Create Stripe Billing Portal session. |
+| `/api/stripe/webhook` | POST | Verify raw-body signature; strict payment validation (paid status, `aud` currency, canonical `amount_total` = pack AUD×100, matching metadata); idempotent grants; durable hosted persistence when service-role configured, in-memory store otherwise. |
+| `/api/account/export` | GET/POST | Export user-scoped rows and media references. |
+| `/api/account/delete` | POST | Hard-delete user rows and storage objects with service role after confirmation/CSRF. |
+| `/api/extract-url` | POST | SSRF-safe URL text extraction; no storage, no learner data, no cache. |
+| `/api/health` | GET | Uptime probe, returns `{ ok, service, version }` with no secrets. |
+
+Billing, webhook persistence, uploads and chat/tools hardening are implemented as above, but hosted workspace data and real hosted agent tool services are not yet wired (§12). Verify each path against the tree before assuming a live hosted integration works.
+
+---
+
+## 3 · Target repository structure and boundaries
+
+Feature-first, thin routes, pure domain logic, one database boundary (SPEC §33):
+
+```text
+app/
+  (marketing)/           public pages, legal, help, install
+  (auth)/                sign-in, sign-up, reset, verify
+  (workspace)/           shell + routes + _components (route-local only)
+  api/                   ai, uploads, stripe, account, extract-url, health
+components/
+  ui/                    base-ui primitives, CVA, cn()
+  layout/                shell, rail, mobile nav, command palette shell
+  editor/                block editor and image block
+  marketing/             landing sections, scenes, motion primitives
+  agent/                 drawer, thread, composer, provider
+  manan/                 shared small UI and toasts
+features/                today, courses, library, review, practice, exams,
+                         agent, plan, insights, settings, billing, onboarding
+lib/
+  auth/ db/ ai/ agent/ domain/ curriculum/ library/ review/ fsrs/
+  practice/ exams/ tutor/ plan/ insights/ billing/ security/
+  offline/ local/ utils.ts dates.ts ids.ts clock.ts motion.ts
+supabase/
+  migrations/ seed/ tests/
+public/
+  icons/ images/ manifest.json sw.js
+tests/
+  fixtures/ marking/ e2e/ agents/
+```
+
+Current repository notes:
+- Business logic already sits mainly under `lib/**` with colocated Vitest tests; route-local UI sits under `app/(workspace)/**/_components`.
+- `features/**` is the target boundary for v2; existing pure modules move there or remain under `lib/` without changing their logic.
+- **Rules:** route files are thin; `lib/` never imports React; `components/ui/` holds primitives only; one writer per file; no new dependency without a decision record and licence check; `app/globals.css` is the only token source.
+- The target removes Dexie domain tables at final hosted cutover; until then `lib/db/manan` remains for the local/demo path (see `DATA_MODEL.md`).
+
+---
+
+## 4 · Auth, session and RLS posture
+
+- **Supabase Auth:** email/password, magic link/OTP and Google OAuth. Email confirmation is on.
+- **Custom SMTP from day one** (Resend or Brevo) with branded templates.
+- **Age gate:** sign-up collects date of birth; under-16 accounts require a parent/guardian email and explicit guardian consent. Client-side validation is implemented in `lib/auth/validation.ts`; server-side Supabase Auth hook enforcement (age gate/guardian consent, disposable-domain block), captcha and sign-up/reset rate limits are not configured or tested yet and are required before launch.
+- **Session handling:** `@supabase/ssr` with Next 16 `proxy.ts`. Server identity uses `supabase.auth.getClaims()`; `getSession()` is never trusted server-side.
+- **Entitlement:** plan, credits and limits are read from the database, not trusted from a JWT claim or client input.
+- **Protection:** Turnstile/hCaptcha on sign-up and rate limits on sign-up/reset are required before production; verify implementation status before launch.
+- **Sign-out:** clears Supabase session, demo marker and browser caches.
+
+### RLS posture
+
+- Row Level Security is enabled on **every** table in `supabase/migrations/0001_init.sql`.
+- User-scoped tables: owner CRUD using policies scoped to `to authenticated` and `(select auth.uid()) = user_id`.
+- Catalogue tables: public read (`anon`, `authenticated`), writes only by `service_role`.
+- Money, credits, AI, audit and event tables: owner read only; writes only by `service_role` through server routes/webhooks.
+- `credit_ledger` is append-only: no authenticated update/delete grant; `service_role` can select/insert only; a trigger rejects UPDATE.
+- Service-role functions never exposed to `anon`/`authenticated`; service-role key never reaches a client bundle.
+- Storage bucket `user-media` is private with owner-folder policies keyed on the first path segment equal to the authenticated user id; bucket limit 25 MB, MIME pdf/png/jpeg.
+- Parent-ownership hardening: authenticated insert/update policies on user-scoped child tables require referenced user-owned parent rows to belong to the same caller (12 child-foreign-key checks across 11 tables; catalogue parents need no owner check).
+- `0001_init.sql` matches the SPEC §15 fields (syllabus provenance/status, course metadata, per-course progress, plan blocks, closed question/error checks, answer estimate/audit fields, service-role-only ledger RPCs).
+- `supabase/tests/rls_test.sql` contains 91 assertions (anon denied, owner CRUD, stranger denied, row intact, parent ownership, ledger append-only). **pgTAP/`supabase test db` has NOT been run** (no CLI/Docker) — see §12. See `DATA_MODEL.md` and `TEST_PLAN.md`.
+
+---
+
+## 5 · AI system
+
+### 5.1 Two-model lineup (no Opus, no third model)
+
+| Role | Model | Responsibility |
+| --- | --- | --- |
+| Orchestrator / structured / vision / marking | **DeepSeek V4.1 Flash** | Intent classification, tool planning, routing, structured JSON, vision and first-pass rubric marking. Peak list price used for conservative estimates: $0.30/M input, $1.20/M output. |
+| Agent tools / bulk generation / tutor | **Particle-1** | High-token agent, tutor, socratic mode, bulk notes/cards/questions. Budget conservatively at $0.25/M input, $1.00/M output; verify at signup. |
+| Deep marking | DeepSeek Flash + Particle-1 | Two-pass rubric marking using the same two models only. |
+
+- Registry: `lib/ai/models.ts` maps logical ids `deepseek-v4.1-flash` and `particle-1` to env-driven base URLs, model ids and server-only API keys. It never reads `NEXT_PUBLIC_*` variables.
+- If neither model can serve a request safely, the feature degrades to deterministic/non-AI behaviour; it never adds a hidden fallback model.
+- Model or prompt changes require a marking calibration rerun.
+
+### 5.2 Gateway (`app/api/ai/chat`, `lib/ai/gateway.ts`)
+
+- Runs in Node runtime on Vercel (`maxDuration = 60` for chat).
+- Requires CSRF, authenticates the user, validates body with zod, enforces a 1 MB body cap and rate limit.
+- Model and prompt role are derived server-side from the `action` field only; a client-supplied `promptRole` is dropped. Per-action `maxTokens` ceilings are enforced: tutorHint 512, explanation 1024, shortMark 1024, extendedMark 2048, sourceGeneration 4096, fullPaper 8192, agentStep 2048.
+- Pre-flights balance, estimates credits, holds, streams, then settles or refunds on abort/error. When Supabase service-role is configured, balance/hold/settle/refund use the durable hosted ledger RPCs (`lib/billing/hosted-ledger.ts`); otherwise the in-memory demo ledger.
+- Own SSE protocol encoded as `event:` frames: `delta`, `usage`, `done`, `error`.
+- Abort propagates to the upstream request and triggers a hold refund.
+- Limits enforced in code: max 20,000 output tokens, default 60s timeout, sliding-window rate limit, request body caps; agent max 8 tool iterations and 60s wall clock. Cross-instance idempotency, shared rate limits and `ai_runs`/`ai_raw_responses` persistence are not yet wired (§12).
+- Never logs raw model output, provider payloads or keys; usage records store tokens, model, credits, latency, status and internal provider cost for margin checks only.
+- BYOK is client-direct to OpenAI-compatible or Gemini endpoints, never through this gateway, and feature-limited (see §6).
+
+### 5.3 Prompts and injection defence
+
+- Server-only prompt module `lib/ai/server-prompts.ts` owns versioned prompts for roles: `orchestrator`, `agent`, `marking`, `notes`, `syllabus`, `tutor`, `socratic`.
+- The crafted Manan tutor/socratic persona, learning adaptation and agent system prompt stay server-side and are never shipped to BYOK clients.
+- Untrusted sources, notes, questions, model output and tool results are fenced with a randomized delimiter nonce and treated as data.
+- Tool allowlist only; no arbitrary `fetch_url` inside the agent (only the dedicated SSRF-safe `extract_url` path).
+- High-risk/destructive tools require a one-time confirmation token; tool calls record an args hash, not raw args.
+- Model Markdown is sanitised; no raw HTML from the model; KaTeX with `trust: false` when maths rendering is added.
+
+### 5.4 Agent tools (`lib/agent`)
+
+The agent is the spine. Tools in `lib/agent/tools.ts` cover profile/course context, library search, due cards, notes, cards, questions, practice/review/exam actions, marking, plan blocks, exam dates, source import, URL extraction, explanations, quizzes and next-action recommendation.
+
+- Typed zod input/output schemas; allowlist checked server-side. Routes require CSRF, 64 KB body caps and a positive credit balance (`402 insufficient_credits`).
+- Read tools and write/action tools separated; high-risk tools require confirmation. When hosted Supabase service role is configured, confirmation tokens are stored as hashes in `audit_log` metadata with one-time conditional update, TTL and args/user/tool binding; an in-memory fallback serves unhosted/demo mode.
+- Tool calls are audited to durable `ai_tool_calls` rows via service role when configured (args hash only); `lib/agent/audit.ts` owns audit helpers, with in-memory fallback when unhosted.
+- A demo workspace store backs local demo tool execution; real hosted tool services/state are not wired yet, and production execution must use the authenticated user's data through RLS or service-role server functions (§12).
+
+---
+
+## 6 · Credits and BYOK
+
+### 6.1 Credits ledger flow
+
+1. Client submits action (e.g. tutor hint, marking, generation).
+2. Server authenticates, validates, rate-limits and checks idempotency.
+3. Server estimates the action's credit cost from `ACTION_CREDITS` in `lib/billing/plans.ts`.
+4. Server checks balance and appends a **hold** entry to the append-only `credit_ledger` (hosted RPC when service role configured; in-memory demo ledger otherwise).
+5. Server streams the response and emits `usage` / `done`.
+6. Server appends a **settle** or **refund** correcting entry; repeated settle/refund calls are idempotent no-ops.
+7. Balance is always the sum of ledger entries. No client can mint credits.
+
+Concrete implementation values (`lib/billing/plans.ts`): tutor hint 1, explanation 2, short mark 3, extended mark 5, source generation 8, full paper 25, agent step 10. These sit inside the SPEC §14.6 schedule and are calibrated before launch.
+
+Pricing and budget:
+- Free: A$0, 30 credits/month.
+- Pro: A$20/month or A$199/year, 2,000 credits/month.
+- Top-ups: A$1→100, A$5→500, A$10→1,000, A$20→2,000, A$50→5,000, A$100→10,000; never expire.
+- 14-day no-card trial: 500 credits total, one per account (optional launch item per SPEC §17.3).
+- **Revenue rule:** A$20 carries a **A$5 AUD (25%) hard-ceiling variable AI/provider budget**; the other A$15 covers payment fees, hosting, support, development and margin.
+- Heavy benchmark ≈169 credits/day and A$0.35–0.40/day provider cost, so 2,000 credits and A$5 both last roughly 12–14 days of heavy use.
+- Spend order: subscription credits first, then top-ups (verify ledger enforcement at hosted cutover).
+- Credits are service units, not cash or a provider-cost pass-through. Receipts show credits, model and status, never raw provider cost.
+- Stripe webhooks verify the signature over the raw body and apply strict validation: top-up grants require `payment_status === "paid"`, `currency === "aud"`, canonical `amount_total === pack AUD × 100` and agreeing metadata; `checkout.session.async_payment_succeeded` grants idempotently with the same grant key; subscription checkout accepts `paid`/`no_payment_required`; unpaid, wrong-currency or mismatched-amount events are ignored with no grant.
+- When Supabase service-role credentials are configured, `app/api/stripe/webhook` persists events/purchases/subscription state and grants through `lib/billing/hosted-store.ts` (append-only `credit_ledger` grant RPC); tests and unhosted mode use the in-memory store. Live Stripe sandbox verification remains open (§12).
+
+### 6.2 BYOK limits
+
+- Optional, client-direct; the server never sees the key. Session-only by default. Optional encrypted remember (`lib/ai/manan-ai.ts` vault) derives a key with PBKDF2-SHA-256 at 210,000 iterations (random salt plus a random device secret stored in IndexedDB) and encrypts with AES-GCM-256 using a random 12-byte IV. It is **device-bound, not passphrase-protected**: forgetting the vault or clearing IndexedDB discards the key. Encrypted `@google/genai` was removed; Gemini requests send the key in the `x-goog-api-key` header, never in a URL.
+- Allowed on Free with a deliberately limited feature set:
+  - Allowed: basic chat/explain and single-item basic marking, with a daily cap.
+  - Denied: agent tools, bulk generation, full paper generation, the hosted Manan tutor/socratic prompt, learning-pattern adaptation, cross-feature actions and agent workflows.
+- Enforcement lives in the transport (`lib/ai/manan-ai.ts` + `lib/ai/byok-client.ts`): localStorage daily counters (20 basic chat / 5 single-item markings per UTC day) and denied features throw `locked` before any key read or network request. Constants in `lib/ai/byok-policy.ts` (the cap is an implementation judgement call within SPEC §14.5/§14.7, recorded in `DECISIONS.md`).
+- The BYOK client sends only the minimal basic BYOK prompt, never the hosted Manan persona (hosted prompts remain in `lib/ai/server-prompts.ts`). Generation/full-paper/plan-suggestion BYOK flows are locked with honest hosted-credits UI; practice single-item marking and basic chat work within caps. `lib/practice/prompts.ts` still holds legacy prompt constants used by tests/legacy callers, but owned callers no longer send `MARKING_SYSTEM` and bulk generation is locked before fetch (cleanup candidate). BYOK gating remains product gating, not DRM; direct provider calls are not a server-side security boundary.
+- Connector-only providers (for example Anthropic) remain filtered out of browser-direct selection with explanatory copy.
+- Keys never enter logs, URLs, database, exports, analytics or fixtures.
+
+---
+
+## 7 · PWA and narrow offline contract
+
+Hosted-first with a deliberately narrow offline promise (no full sync):
+
+| Contract | Behaviour |
+| --- | --- |
+| Precache | App shell, static chunks, fonts, icons, offline page. Never cache authenticated HTML/RSC or private API responses. |
+| Cache naming | `manan-<BUILD_ID>`; keep at most one previous generation. A failed precache must not activate a half-filled cache. |
+| Updates | Show an update banner; never auto-reload mid-answer. |
+| Read cache | Last-read pages held in IndexedDB/React Query for offline viewing. |
+| Drafts | Note autosave locally and report unsaved state honestly. |
+| Review outbox | Review ratings queue offline and replay idempotently with client-generated UUIDs; same-card ordering and idempotency keys prevent duplicates. |
+| Not supported offline | Full sync, creating courses/cards, uploads, AI calls, billing. Show honest states. |
+| Sign-out | Clear caches and demo markers so private data is not left on a shared device. |
+| Service worker | `public/sw.js` generated by `npm run build` (`postbuild`), manifest in `public/sw-manifest.json`; never hand-edit generated output. |
+
+Manifest: `start_url: "/today"`, `scope: "/"`, `theme_color`/`background_color` `#FAF7F0`, light-only, `lang: "en-AU"`, PWA shortcuts (Today, Ask/`/agent`, Practice) and screenshots (`public/screenshots/today-1280x720.png`, `landing-390x844.png`). Service worker remains public-only caching.
+
+---
+
+## 8 · Observability
+
+| Signal | Tool / destination | Rule |
+| --- | --- | --- |
+| Client/server exceptions | Sentry (planned) | Scrub emails, student text, keys and raw prompts; use synthetic test events before launch. |
+| Runtime logs | Vercel | No PII, no raw model text, no provider payloads, no keys. |
+| Database/Auth/Storage logs | Supabase | Restrict access; do not paste student content into tickets. |
+| Business metrics | Internal dashboard from ledger + AI runs | Credits granted/consumed, spend vs A$5 ceiling, margin, active subscriptions, error rates. |
+| Uptime | `/api/health` | Returns `{ ok: true, service: "manan", version: "2.0.0" }`; no env values. |
+| Alerts (planned) | Error rate, latency, AI spend, webhook failures, failed ingestion | Alert thresholds recorded before production launch. |
+
+Current state: `/api/health` exists. Sentry, monitoring, the business dashboard, alerting and shared cross-instance rate limits are **not configured** in this environment; `ai_runs`/`ai_raw_responses` persistence is not wired yet. Treat them as planned until verified.
+
+---
+
+## 9 · Security controls checklist
+
+| Control | Implementation |
+| --- | --- |
+| RLS | Deny-by-default on all tables; pgTAP tests required per table; service-role writes server-side only. |
+| CSP | Per-request nonce in `proxy.ts`, `script-src 'self' 'nonce-…' 'strict-dynamic'`; no `unsafe-eval` in production; `frame-ancestors 'none'`. |
+| Security headers | `next.config.ts`: `nosniff`, `X-Frame-Options: DENY`, referrer policy, permissions policy, HSTS, COOP; `poweredByHeader: false`. |
+| CSRF | Double-submit cookie set by `proxy.ts`; state-changing API routes validate it. |
+| SSRF | `/api/extract-url`: only `http`/`https`, ports 80/443, no cookies/Authorization, public-address checks, 2 MB cap, 15 s timeout, max 3 redirects, no cache, no URL/body/IP logs. |
+| Uploads | `POST /api/uploads/sign` and `/complete` (auth, CSRF, Pro-only): MIME allowlist pdf/png/jpeg, 25 MB cap, signed URLs, private bucket, path `{user_id}/{asset_id}/{filename}`, magic-byte verification on complete by downloading the object, object removed on mismatch, `media_assets` inserted with actual size; never serve HTML/SVG inline, force `Content-Disposition: attachment`. Free trial remains on-device 5 MB / 3,000-char excerpt at app level. |
+| Secrets | Provider, service-role and Stripe secrets server-only; no `NEXT_PUBLIC_*` secrets; no key in bundle, logs, exports or fixtures. Gemini BYOK key travels in `x-goog-api-key`, never in a URL. |
+| AI safety | Server-only prompts, server-derived role from action, per-action token ceilings, fenced untrusted content, zod-validated tool args, allowlist, 64 KB tool/confirm caps, hosted confirmation tokens, output sanitisation, credit holds with balance check, per-user rate limits, hosted audit (args hash only). |
+| Billing | Raw-body Stripe signature verification, idempotency, canonical `amount_total`/`aud`/paid-status validation, metadata agreement, hosted durable ledger/webhook persistence when configured, no client-minted credits. |
+| Supply chain | npm lockfile only; unused `@google/genai` removed from production dependencies; production audit 0 critical / 0 high / 1 moderate (semver). `@modelcontextprotocol/sdk` remains a transitive dev tree entry via `shadcn`, not a runtime dependency. Node `engines` `>=22 <23` in repo (audit host ran Node 26 — environment mismatch noted). |
+| Data deletion | Typed confirmation, CSRF, service-role hard delete of all user rows and storage objects; export offered first. |
+| Supply chain | npm lockfile only; new dependency requires decision entry, licence and maintenance check; build-time MCPs never shipped (INV-14). |
+| Privacy | No third-party analytics; no ads; no sale or model training on student data. |
+
+---
+
+## 10 · Data flow (text diagram)
+
+```text
+Browser (Next.js App Router)
+  ├─ Marketing RSC ──────────────► static HTML/CSS + small client motion islands
+  ├─ Auth forms ─────────────────► Supabase Auth (Sydney) ──► custom SMTP (Resend/Brevo)
+  ├─ Workspace UI ───────────────► hosted repositories (Supabase client, RLS as user)
+  │                                  └─ local/demo fallback when unconfigured: Dexie `manan`
+  ├─ Agent drawer / AI actions ──► POST /api/ai/chat (Vercel syd1)
+  │                                  ├─ verify user + rate limit
+  │                                  ├─ check credits → ledger hold
+  │                                  ├─ server-only prompt + fenced untrusted context
+  │                                  ├─ DeepSeek V4.1 Flash (orchestrator/marking)
+  │                                  │    or Particle-1 (agent/tutor/bulk)
+  │                                  ├─ SSE delta/usage/done/error
+  │                                  └─ ledger settle/refund + ai_runs/ai_tool_calls
+  ├─ Agent tools ────────────────► POST /api/ai/tools ──► allowlist + zod + audit
+  │                                  └─ confirmation token for high-risk actions
+  ├─ URL import ─────────────────► POST /api/extract-url (SSRF-safe, no storage)
+  ├─ Sources/uploads ────────────► /api/uploads/sign → Supabase Storage (private bucket)
+  ├─ Billing ────────────────────► /api/stripe/checkout|portal → Stripe Checkout/Portal
+  │                                  └─ Stripe webhook → verify → ledger grant (service role)
+  ├─ Account ────────────────────► /api/account/export|delete → Supabase (RLS/service role)
+  ├─ BYOK (optional) ────────────► browser directly to user-configured provider; key never sent to server
+  └─ Service worker ─────────────► shell/fonts/icons cache; narrow read cache + review outbox
+```
+
+---
+
+## 11 · Rollback and failure posture
+
+- Feature flags can disable AI, uploads or billing routes without redeploying data changes.
+- Migrations are additive and reversible; never edit remote schema directly; a rollback plan accompanies destructive-looking changes.
+- Redeploy the previous version if a release regresses.
+- Never delete user data without explicit consent and an export path.
+- Errors use honest states: unavailable, not configured, insufficient credits, offline or retry. No silent failure and no fabricated success.
+
+---
+
+## 12 · Current implementation vs target (open gaps)
+
+These are known gaps in the integrated build, not closed items. Gate evidence lives in `BUILD-STATE.md`.
+
+| # | Gap | Current state | Target / next step |
+| ---: | --- | --- | --- |
+| 1 | Hosted domain data layer cutover | UI/workspace still uses local Dexie repositories in local/demo mode; hosted repositories/RLS-backed workspace sync and offline review outbox are not wired. Hosted auth, billing, gateway, uploads and account routes exist. | Wire workspace surfaces to hosted repositories with RLS and offline review outbox (SPEC transition state). |
+| 2 | Hosted AI observability and idempotency | `ai_runs`/`ai_raw_responses` persistence, cross-instance chat idempotency, shared rate limits and real hosted agent tool services/state are not wired. Durable pieces that exist: hosted ledger, `ai_tool_calls` audit, hosted confirmation tokens. Tool handlers remain demo/in-memory adapters. | Persist AI run/raw response records, shared idempotency/rate-limit store, hosted tool services. |
+| 3 | Auth production controls | Client-side age gate/guardian consent validation exists; server-side Supabase Auth hook, captcha, and sign-up/reset server rate limits are not configured or tested. | Configure and test Supabase Auth hooks, Turnstile/hCaptcha, rate limits, custom SMTP before launch. |
+| 4 | Monitoring and alerts | `/api/health` exists. Sentry, monitoring and alerts are not configured. | Configure Sentry with PII scrubbing, uptime, alerts and business dashboard before launch. |
+| 5 | URL extractor production posture | Rate limiter remains per-instance in-memory; trusted proxy/header deployment config needs review. | Shared rate limit and documented proxy/header configuration before production. |
+| 6 | Performance budgets | Audited baseline in `/tmp/opencode/perf-audit.md`: landing initial JS 174.5 KiB gzip >120 target (shared Next/React runtime 128.7; route-specific 45.8); workspace routes 313–356 KiB >260 (Framer Motion ~43.5 + Dexie ~43 shared). Fonts/CLS/ECharts-off-landing/5k Today render/search pass. Today throttled Slow4G LCP/interactive miss 2.0 s/2.5 s (Fast4G interactive 1.76 s passes). PDF 40-page and first-AI-token timings unrun; field RUM absent. QA fixes may have changed Today LCP; final numbers are recorded in `BUILD-STATE.md`. | Do not claim budgets pass; re-measure after QA fixes and optimise measured bottlenecks. |
+| 7 | External/live verification | Live Supabase/Stripe/AI provider calls unrun; WebKit E2E could not launch (host missing libicu/libxml2/flite); real device/assistive-technology testing unrun; legal review pending; NESA research/expansion (Phase 4 last) and landing video (Phase 4 last/optional) not started; live marking calibration unrun (`DEEPSEEK_API_KEY` absent; harness recorded self-test only); `supabase test db` (91 pgTAP assertions) unrun. | Run each with the exact command in `TEST_PLAN.md`; do not claim passed. |
+| 8 | Legal and contact details | Legal pages are drafts pending lawyer review; payment/tool/live calls are mocked in tests; contact details are pre-launch. | Lawyer review and final contact details before charging or launch. |
+
+See `DATA_MODEL.md`, `DECISIONS.md`, `TEST_PLAN.md`, `PRIVACY.md` and `PLAN.md` for detail.
