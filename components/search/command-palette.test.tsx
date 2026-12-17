@@ -1,78 +1,33 @@
 // @vitest-environment jsdom
 /**
- * Regression tests for the search rebuild loop (DATA-08).
+ * The palette is a jump surface over the learner's own data (ADR-12).
  *
- * The palette used to call `rebuildIndex()` on mount and then subscribe to
- * `onIndexChange(() => rebuildIndex())`, while `rebuildIndex()` itself called
- * `notifyListeners()`. That produced an unbounded rebuild -> notify -> rebuild
- * cycle (measured in the audit as 4,720 rebuilds / 9,440 table reads in 2 s).
- *
- * These tests count reads of the heaviest tables (`flashcards`, `chunks`)
- * across mount + invalidation + a 400 ms settle window. The mocked tables
- * reject after a small read budget so a runaway loop fails instead of hanging
- * the test worker.
+ * These tests pin the parts that matter: the v2 areas appear before a
+ * query, a note or topic is found from its title, navigation uses the stored
+ * id, and no repository is read twice for one open.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-import { invalidateIndex } from "@/lib/search/index";
 import { CommandPalette } from "./command-palette";
 
-/** Anything beyond this is a loop, not legitimate index work. */
-const RUNAWAY_LIMIT = 25;
+const repo = vi.hoisted(() => ({
+  listCourses: vi.fn(async () => [
+    { id: "course-1", title: "Biology", code: "biology" },
+  ]),
+  listTopics: vi.fn(async () => [
+    { id: "topic-1", title: "Cells as the basis of life", summary: "Cell structure" },
+  ]),
+  listNotes: vi.fn(async () => [
+    { id: "note-1", title: "Photosynthesis notes", plainText: "Light reactions and the Calvin cycle" },
+  ]),
+  listSources: vi.fn(async () => [
+    { id: "source-1", title: "2024 trial paper", text: "Question 21" },
+  ]),
+  listQuestions: vi.fn(async () => []),
+}));
 
-const dbMock = vi.hoisted(() => {
-  const counts: Record<string, number> = {};
-  const rows: Record<string, Array<Record<string, unknown>>> = {
-    courses: [],
-    topics: [],
-    decks: [],
-    flashcards: [],
-    sources: [],
-    chunks: [],
-  };
-
-  function makeTable(name: string) {
-    return {
-      toArray: vi.fn(async () => {
-        counts[name] = (counts[name] ?? 0) + 1;
-        if (counts[name] > RUNAWAY_LIMIT) {
-          throw new Error(
-            `runaway search rebuild: ${name}.toArray called ${counts[name]} times`
-          );
-        }
-        return [...rows[name]];
-      }),
-    };
-  }
-
-  return {
-    counts,
-    rows,
-    reset() {
-      for (const name of Object.keys(counts)) delete counts[name];
-      for (const name of Object.keys(rows)) rows[name].length = 0;
-    },
-    db: {
-      courses: makeTable("courses"),
-      topics: makeTable("topics"),
-      decks: makeTable("decks"),
-      flashcards: makeTable("flashcards"),
-      sources: makeTable("sources"),
-      chunks: makeTable("chunks"),
-    },
-  };
-});
-
-vi.mock("@/lib/db/client", () => ({ db: dbMock.db }));
+vi.mock("@/lib/db/manan/repositories", () => repo);
 
 const routerMock = vi.hoisted(() => ({ push: vi.fn() }));
 
@@ -80,106 +35,91 @@ vi.mock("next/navigation", () => ({
   useRouter: () => routerMock,
 }));
 
-/** Let debounce timers, IndexedDB promises and React updates settle. */
-async function settle(ms: number): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, ms));
-  });
-}
-
-function openPalette(): void {
-  fireEvent.click(screen.getByRole("button", { name: /open search/i }));
-}
-
 beforeEach(() => {
-  dbMock.reset();
-  invalidateIndex();
+  vi.clearAllMocks();
 });
 
 afterEach(() => {
   cleanup();
-  vi.clearAllMocks();
 });
 
-describe("CommandPalette area commands", () => {
-  it("lists the nine areas before a query and navigates to one", () => {
-    render(<CommandPalette />);
-    openPalette();
+function open(): void {
+  fireEvent.click(screen.getByRole("button", { name: /open search/i }));
+}
 
-    const list = screen.getByRole("listbox", { name: /search results/i });
+describe("CommandPalette", () => {
+  it("lists the v2 areas before a query and goes to one", async () => {
+    render(<CommandPalette />);
+    open();
+
+    const list = screen.getByRole("listbox", { name: /results/i });
     for (const label of [
       "Today",
       "Courses",
       "Library",
       "Practice",
       "Exams",
-      "Tutor",
+      "Ask Manan",
       "Plan",
       "Insights",
       "Settings",
     ]) {
-      expect(within(list).getByRole("option", { name: label })).toBeInTheDocument();
+      expect(within(list).getByRole("option", { name: new RegExp(label, "i") })).toBeInTheDocument();
     }
 
-    fireEvent.click(within(list).getByRole("option", { name: "Library" }));
+    fireEvent.click(within(list).getByRole("option", { name: /library/i }));
     expect(routerMock.push).toHaveBeenCalledWith("/library");
   });
-});
 
-describe("CommandPalette search indexing", () => {
-  it("does not rebuild the index in a notification loop after mount + invalidate", async () => {
+  it("finds a note by a word in its body and opens the editor route", async () => {
     render(<CommandPalette />);
-    openPalette();
-    await settle(100);
+    open();
 
-    act(() => {
-      invalidateIndex();
-    });
-    await settle(400);
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "calvin" } });
 
-    // One build on open, at most one rebuild on the next query/open. The old
-    // implementation produced dozens of full-table reads per settle window.
-    expect(dbMock.counts.flashcards ?? 0).toBeLessThanOrEqual(2);
-    expect(dbMock.counts.chunks ?? 0).toBeLessThanOrEqual(2);
+    const result = await screen.findByText("Photosynthesis notes");
+    fireEvent.click(result);
+    expect(routerMock.push).toHaveBeenCalledWith("/library/note/note-1");
   });
 
-  it("shows results written since the index was built, once the palette re-queries", async () => {
-    dbMock.rows.decks.push({ id: "deck-1", courseId: "course-1", title: "Biology" });
-    dbMock.rows.flashcards.push({
-      id: "card-1",
-      deckId: "deck-1",
-      prompt: "Photosynthesis overview",
-      answer: "Light reactions",
-    });
-
+  it("finds a topic and a course from the same query", async () => {
     render(<CommandPalette />);
-    openPalette();
+    open();
 
-    const input = screen.getByRole("combobox", { name: /search/i });
-    fireEvent.change(input, { target: { value: "photosynthesis" } });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "biology" } });
+    await waitFor(() => expect(screen.getByText("Biology")).toBeInTheDocument());
+
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "cells" } });
+    await waitFor(() =>
+      expect(screen.getByText("Cells as the basis of life")).toBeInTheDocument(),
+    );
+  });
+
+  it("reads each table once per open, not per keystroke", async () => {
+    render(<CommandPalette />);
+    open();
+    await waitFor(() => expect(repo.listNotes).toHaveBeenCalled());
+
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "p" } });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "ph" } });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "photosynthesis" } });
+
+    expect(repo.listNotes).toHaveBeenCalledTimes(1);
+    expect(repo.listCourses).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes on Escape and returns focus to the trigger", async () => {
+    render(<CommandPalette />);
+    fireEvent.click(screen.getByRole("button", { name: /open search/i }));
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
 
     await waitFor(() =>
-      expect(screen.getByText("Photosynthesis overview")).toBeInTheDocument()
+      expect(screen.queryByRole("dialog", { name: /search manan/i })).not.toBeInTheDocument(),
     );
-
-    act(() => {
-      dbMock.rows.flashcards.push({
-        id: "card-2",
-        deckId: "deck-1",
-        prompt: "Mitochondria respiration",
-        answer: "Produces ATP",
-      });
-      invalidateIndex();
-    });
-
-    fireEvent.change(input, { target: { value: "mitochondria" } });
-
     await waitFor(() =>
-      expect(screen.getByText("Mitochondria respiration")).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: /open search/i })).toHaveFocus(),
     );
-
-    // open prewarm + one rebuild after invalidation, and nothing else.
-    expect(dbMock.counts.flashcards ?? 0).toBeLessThanOrEqual(2);
-    expect(dbMock.counts.chunks ?? 0).toBeLessThanOrEqual(2);
   });
 });

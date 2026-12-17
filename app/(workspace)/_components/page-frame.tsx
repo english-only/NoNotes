@@ -47,20 +47,6 @@ export function PageHeader({
   );
 }
 
-/** Marks content that is a layout preview, not learner data. */
-export function SampleBadge({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border border-saffron/40 bg-saffron/10 px-2.5 py-0.5 text-2xs font-medium text-saffron-ink",
-        className
-      )}
-    >
-      Sample layout
-    </span>
-  );
-}
-
 export function EmptyPanel({
   icon: Icon,
   title,

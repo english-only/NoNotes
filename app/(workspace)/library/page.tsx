@@ -1,35 +1,23 @@
-import Link from "next/link";
-import { Library } from "lucide-react";
+import { Suspense } from "react";
 
-import {
-  EmptyPanel,
-  PageFrame,
-  PageHeader,
-} from "@/app/(workspace)/_components/page-frame";
-import { buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { LibraryScreen } from "./_components/library-screen";
 
 export const metadata = { title: "Library" };
 
 export default function LibraryPage() {
   return (
-    <PageFrame>
-      <PageHeader
-        area="Library"
-        title="Library"
-        description="Everything you bring in or write: sources, past papers and notes."
-      />
-
-      <EmptyPanel
-        icon={Library}
-        title="Nothing in the library yet"
-        description="Paste text, add a markdown file, drop a PDF, or fetch a page from a URL. PDFs are parsed on this device, not on a server."
-        note="Import arrives with the database in the next build round."
-        action={
-          <Link className={buttonVariants({ variant: "outline" })} href="/">
-            Back to Today
-          </Link>
-        }
-      />
-    </PageFrame>
+    <Suspense
+      fallback={
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-10 sm:px-6">
+          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+      }
+    >
+      <LibraryScreen />
+    </Suspense>
   );
 }

@@ -1,35 +1,23 @@
-import Link from "next/link";
-import { PencilLine } from "lucide-react";
+import type { Metadata } from "next";
 
-import {
-  EmptyPanel,
-  PageFrame,
-  PageHeader,
-} from "@/app/(workspace)/_components/page-frame";
-import { buttonVariants } from "@/components/ui/button";
+import { PracticeHub } from "./_components/practice-hub";
 
-export const metadata = { title: "Practice" };
+export const metadata: Metadata = {
+  title: "Practice",
+  description:
+    "Questions from your own papers and sources, marked against a rubric, with six error kinds and an honest estimate label.",
+};
 
-export default function PracticePage() {
-  return (
-    <PageFrame>
-      <PageHeader
-        area="Practice"
-        title="Practice"
-        description="Questions from your imported papers, marked against your own key or by you."
-      />
+type SearchParams = Record<string, string | string[] | undefined>;
 
-      <EmptyPanel
-        icon={PencilLine}
-        title="No practice sessions yet"
-        description="A session is built from a filter: course, topic, marks or source. Every answer records the six error kinds, so the weakest one is easy to find."
-        note="Manan ships no question bank. Questions come from your papers, or from a key you supply."
-        action={
-          <Link className={buttonVariants({ variant: "outline" })} href="/">
-            Back to Today
-          </Link>
-        }
-      />
-    </PageFrame>
-  );
+export default async function PracticePage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
+  const params = await searchParams;
+  const courseId = typeof params.courseId === "string" ? params.courseId : null;
+  const topicId = typeof params.topicId === "string" ? params.topicId : null;
+
+  return <PracticeHub initialCourseId={courseId} initialTopicId={topicId} />;
 }

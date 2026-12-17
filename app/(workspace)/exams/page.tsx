@@ -1,35 +1,19 @@
-import Link from "next/link";
-import { FileText } from "lucide-react";
+import { Suspense } from "react";
 
-import {
-  EmptyPanel,
-  PageFrame,
-  PageHeader,
-} from "@/app/(workspace)/_components/page-frame";
-import { buttonVariants } from "@/components/ui/button";
+import { ExamsHub } from "./_components/exams-hub";
 
 export const metadata = { title: "Exams" };
 
 export default function ExamsPage() {
   return (
-    <PageFrame>
-      <PageHeader
-        area="Exams"
-        title="Exams"
-        description="Papers, timed attempts and the countdown to each exam."
-      />
-
-      <EmptyPanel
-        icon={FileText}
-        title="No exams yet"
-        description="Add an exam with its course, paper and date. The countdown then appears here and on Today, and becomes the first item inside 14 days."
-        note="A timed attempt is marked at the end, once, like the real paper."
-        action={
-          <Link className={buttonVariants({ variant: "outline" })} href="/">
-            Back to Today
-          </Link>
-        }
-      />
-    </PageFrame>
+    <Suspense
+      fallback={
+        <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+          <p className="text-sm text-muted-foreground">Reading your papers…</p>
+        </div>
+      }
+    >
+      <ExamsHub />
+    </Suspense>
   );
 }
