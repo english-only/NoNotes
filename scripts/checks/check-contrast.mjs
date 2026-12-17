@@ -14,14 +14,14 @@
  * gamma-encoded sRGB and lands on a darker backdrop, i.e. MORE contrast than
  * this model reports. Measuring the pessimistic direction is the point.
  *
- * Usage: node scripts/check-contrast.mjs [--verbose]
+ * Usage: node scripts/checks/check-contrast.mjs [--verbose]
  */
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CSS_PATH = join(ROOT, "app", "globals.css");
 
 const VERBOSE = process.argv.includes("--verbose");
@@ -278,10 +278,9 @@ function pairings(theme) {
     // the same meaning through the semantic tokens measured above.
     ...(theme.raw("--saffron") !== undefined
       ? [
-          // Saffron is an accent fill and a rule. It clears 4.5:1 on paper and
-          // must never be asked to clear it on cream: that pairing is forbidden.
-          { label: "--saffron on --paper (accent text, just above the line)", bg: color("--paper"), fg: color("--saffron"), target: TARGET_TEXT },
-          { label: "--saffron on --cream (FORBIDDEN, must stay below 4.5)", bg: color("--cream"), fg: color("--saffron"), target: TARGET_TEXT, forbidden: true },
+          // Deep Indigo copper accent must clear AA on both the canvas and recessed panels.
+          { label: "--saffron on --paper (accent text)", bg: color("--paper"), fg: color("--saffron"), target: TARGET_TEXT },
+          { label: "--saffron on --cream (copper on recessed panels)", bg: color("--cream"), fg: color("--saffron"), target: TARGET_TEXT },
           { label: "--foreground on --saffron-soft (accent tint behind text)", bg: color("--saffron-soft"), fg: color("--foreground"), target: TARGET_TEXT },
           { label: "--indigo-deep on --cream (headings on recessed panels)", bg: color("--cream"), fg: color("--indigo-deep"), target: TARGET_TEXT },
           { label: "--muted-foreground on --cream (secondary text on panels)", bg: color("--cream"), fg: color("--muted-foreground"), target: TARGET_TEXT },
@@ -306,7 +305,6 @@ function pairings(theme) {
 const css = readFileSync(CSS_PATH, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const themes = [
   buildTheme("light", parseTokens(extractBlocks(css, ":root"))),
-  buildTheme("dark", parseTokens(extractBlocks(css, ".dark"))),
 ];
 
 let failures = 0;

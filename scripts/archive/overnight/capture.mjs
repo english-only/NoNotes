@@ -1,8 +1,8 @@
 /**
  * Overnight redesign screenshot harness.
  *
- * Usage: node scripts/overnight/capture.mjs before
- *        node scripts/overnight/capture.mjs after
+ * Usage: node scripts/archive/overnight/capture.mjs before
+ *        node scripts/archive/overnight/capture.mjs after
  *
  * Production build is expected at http://127.0.0.1:3002.
  * Seeds a small local dataset through the app's own Dexie connection.
@@ -13,7 +13,7 @@ import { chromium } from "@playwright/test";
 
 const phase = process.argv[2] ?? "before";
 const base = process.env.CAPTURE_BASE ?? "http://127.0.0.1:3002";
-const outRoot = join(process.cwd(), "docs", "overnight", phase);
+const outRoot = join(process.cwd(), "docs", "archive", "overnight", phase);
 const now = 1_700_000_000_000;
 
 const fsrs = {

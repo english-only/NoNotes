@@ -1,6 +1,6 @@
 /**
  * Overnight performance baseline/after capture.
- * Usage: node scripts/overnight/perf.mjs before
+ * Usage: node scripts/archive/overnight/perf.mjs before
  */
 import { readdir, readFile, stat, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -10,7 +10,7 @@ import { chromium } from "@playwright/test";
 const phase = process.argv[2] ?? "before";
 const base = process.env.CAPTURE_BASE ?? "http://127.0.0.1:3002";
 const root = process.cwd();
-const outDir = join(root, "docs", "overnight", phase);
+const outDir = join(root, "docs", "archive", "overnight", phase);
 await mkdir(outDir, { recursive: true });
 
 async function walk(dir, suffix) {

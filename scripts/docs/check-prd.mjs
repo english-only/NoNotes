@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-/** Structural checks for docs/manan/PRD.md and its eleven parts. */
+/** Structural checks for docs/plans/manan-v1/PRD.md and its eleven parts. */
 import { readFileSync } from "node:fs";
 
-const root = new URL("../docs/manan/", import.meta.url);
+const root = new URL("../../docs/plans/manan-v1/", import.meta.url);
 const prd = readFileSync(new URL("PRD.md", root), "utf8");
 let fail = 0;
 const bad = (m) => {

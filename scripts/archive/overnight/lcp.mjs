@@ -1,6 +1,6 @@
 /**
  * Reproducible lab LCP probe for the production build at 1440 and 390.
- * Usage: node scripts/overnight/lcp.mjs after
+ * Usage: node scripts/archive/overnight/lcp.mjs after
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ import { chromium } from "@playwright/test";
 
 const phase = process.argv[2] ?? "after";
 const base = process.env.CAPTURE_BASE ?? "http://127.0.0.1:3002";
-const outDir = join(process.cwd(), "docs", "overnight", phase);
+const outDir = join(process.cwd(), "docs", "archive", "overnight", phase);
 await mkdir(outDir, { recursive: true });
 
 const browser = await chromium.launch({ headless: true });

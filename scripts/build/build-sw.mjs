@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generate public/sw.js from scripts/sw-template.mjs and the real Next build.
+ * Generate public/sw.js from scripts/build/sw-template.mjs and the real Next build.
  * The build ID is embedded in the worker bytes so a deploy always installs a
  * new worker (a byte-identical /sw.js would never update).
  */
@@ -8,7 +8,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync, existsSync } from "
 import { join, relative } from "node:path";
 import template from "./sw-template.mjs";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = new URL("../..", import.meta.url).pathname;
 const buildIdPath = join(root, ".next", "BUILD_ID");
 if (!existsSync(buildIdPath)) {
   console.error("Missing .next/BUILD_ID; run `next build` before generating the worker.");
@@ -32,23 +32,27 @@ function walk(dir) {
 }
 walk(staticRoot);
 
-// The nine Manan areas, plus the offline fallback and the shell assets.
-// Every route here must exist, or install fails at cache.addAll.
+// Public shell only. Authenticated workspace HTML/RSC is never precached
+// (SPEC §16.7); the offline fallback stays static.
 const shellRoutes = [
   "/",
-  "/courses",
-  "/library",
-  "/practice",
-  "/exams",
-  "/tutor",
-  "/plan",
-  "/insights",
-  "/settings",
+  "/pricing",
+  "/subjects",
+  "/legal/terms",
+  "/legal/privacy",
+  "/legal/ai",
+  "/legal/refunds",
+  "/legal/acceptable-use",
+  "/help",
+  "/install",
   "/offline",
   "/manifest.json",
   "/favicon.svg",
   "/icons/icon-192.svg",
   "/icons/icon-512.svg",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/apple-touch-icon.png",
 ];
 const precache = [...new Set([...shellRoutes, ...assets])].sort();
 
