@@ -8,20 +8,23 @@ import { CSRF_COOKIE } from "@/lib/security/constants";
  * CSRF cookie. The API (excluded from the matcher) validates the token.
  *
  * CSP exception: `connect-src` must allow user-configured AI provider origins,
- * and style attributes are used by the component layer, so style-src keeps
- * 'unsafe-inline'. Scripts stay nonce + strict-dynamic.
+ * style attributes are used by the component layer, so style-src keeps
+ * 'unsafe-inline', and the optional Cloudflare Turnstile widget needs its
+ * challenges.cloudflare.com script and iframe origins. Scripts stay nonce +
+ * strict-dynamic.
  */
 export function proxy(request: NextRequest) {
   const nonce = crypto.randomUUID().replaceAll("-", "");
   const isDev = process.env.NODE_ENV === "development";
   const csp = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
     "worker-src 'self' blob:",
     "manifest-src 'self'",
+    "frame-src 'self' https://challenges.cloudflare.com",
     "connect-src 'self' http: https: ws: wss:",
     "object-src 'none'",
     "base-uri 'self'",
