@@ -165,7 +165,7 @@ Latest final build (lead-measured; fresh production build, service workers block
 | --- | --- | --- |
 | Landing first-load JS ≤120 KiB gzip | **152.8 KiB** (down from 175.1; marketing mobile Sheet/Base UI replaced by native portal dialog; shared Next/React runtime alone ~128.7 KiB) | **Over target (FAIL) — owner decision required on framework-baseline budget** |
 | Other public routes | `/pricing` 156.7, `/subjects` 155.9 KiB gzip | Over 120 target for public routes; workspace budget met |
-| Any workspace route JS ≤260 KiB | `/today` 254.3, `/settings` 259.7, `/insights` 252.2, `/plan` 255.1, `/exams` 246.2, `/practice` 250.6, `/review` 249.0, `/courses` 244.6, `/library` 246.5, `/agent` 242.9, `/billing` 245.5, `/account` 249.9 KiB gzip | **Pass** |
+| Any workspace route JS ≤260 KiB | `/today` 253.9, `/settings` 259.6, `/insights` 251.8, `/plan` 254.7, `/exams` 245.8, `/practice` 250.2, `/review` 248.6, `/courses` 244.2, `/library` 246.1, `/agent` 242.5, `/billing` 245.1, `/account` 249.5 KiB gzip | **Pass** |
 | Lazy metric detail | ECharts named-import optimisation cut metric-detail session JS from ~708.5 KiB baseline; retention detail ~493.5 KiB script gzip (23 chunks), still heavy but lazy; 0 ECharts on initial routes | Improved; over 260 on lazy detail only |
 | Fonts ≤220 KiB | 106,772 B, 4 self-hosted families, no `next/font/google` | Pass (`check:fonts`) |
 | ECharts off landing | 0 ECharts requests on landing, Today, Insights list and initial detail | Pass |
@@ -176,7 +176,7 @@ Latest final build (lead-measured; fresh production build, service workers block
 | PDF 40-page extraction ≤5 s / first AI token ≤1.5 s | Unrun | Unverified |
 | Video (if Phase 4) | Not built | Deferred |
 
-JS changes that produced this pass: workspace layout no longer imports MotionConfig/framer; toast/Today/review/plan/exams/practice-runner converted to CSS motion with reduced-motion support; AgentDrawer, CommandPalette dialog, mobile More sheet and plan/exams/practice/courses/library/settings dialogs lazy-loaded on open; exam-results/session-model route-local pure helpers avoid zod-heavy lib imports; PDF import dynamically imports `readPdf`; settings About moved to a server component; marketing SiteHeader native portal menu removes Base UI Sheet/Button (landing −22 KiB). Host load materially affects throttled timings; record load and both runs rather than cherry-picking. Do not claim the 120 KiB landing budget or throttled Today timings pass.
+JS changes that produced this pass: workspace layout no longer imports MotionConfig/framer; toast/Today/review/plan/exams/practice-runner converted to CSS motion with reduced-motion support; AgentDrawer, CommandPalette dialog, mobile More sheet and plan/exams/practice/courses/library/settings dialogs lazy-loaded on open; exam-results/session-model route-local pure helpers avoid zod-heavy lib imports; PDF import dynamically imports `readPdf`; settings About moved to a server component; settings hosted export/import/delete helpers lazy-loaded; marketing SiteHeader native portal menu removes Base UI Sheet/Button (landing −22 KiB). Host load materially affects throttled timings; record load and both runs rather than cherry-picking. Do not claim the 120 KiB landing budget or throttled Today timings pass.
 
 ---
 

@@ -1,8 +1,8 @@
 # Manan v2 — build state
 
-**Status:** third hardening pass complete, pending owner review, hosted credentials and one performance-budget decision (17 Dec 2026).
+**Status:** fourth hardening pass complete, pending owner review, hosted credentials, one landing performance-budget decision and Phase 4 start (17 Dec 2026).
 **Source of truth:** `docs/plans/manan-v2/SPEC.md` · review summary `SUMMARY.html`.
-**Branch:** `manan/v1` · first 11 commits `c11e3c5..835c211`; hosted-facade + bundle pass pending local commit · **not pushed, not deployed, no spend**.
+**Branch:** `manan/v1` · commits through `7bf592f` (hosted facade, bundle cuts, atomic writes, hosted blobs/account APIs) · **not pushed, not deployed, no spend**.
 
 ## Non-negotiables observed
 
@@ -20,7 +20,8 @@
 | 3 | Hosted foundation: Supabase schema/RLS + runtime/auth-hook migrations, billing/credits, Stripe, uploads, account, health | Done (live unverified) | `supabase/**`, `lib/billing/**`, `lib/storage/**`, `app/api/stripe/**`, `app/api/uploads/**`, `app/api/account/**`, `app/api/health/**` |
 | 4 | AI gateway + agent tools: two-model registry, server prompts, credit preflight/streaming, durable runs/rate limits, allowlist, audit, confirmations, BYOK policy | Done (live unverified) | `lib/ai/**`, `lib/agent/**`, `app/api/ai/**` |
 | 5 | Workspace: Today, Courses, Library, Review, Practice, Exams, Agent drawer, Plan, Insights, Settings, Billing, Account, Welcome | Done | `app/(workspace)/**`, `components/**`, `lib/domain|exams|library|plan|practice|review|insights|tutor/**` |
-| 6 | Hosted repository layer + offline review outbox: `createHostedRepositories`/mappers, active-backend resolver, facade over Dexie local implementation, hosted topics/undo/attempt helpers, outbox queue and idempotent replay; workspace + undo/exam/plan/review-source paths wired through facade | Done (live Supabase unverified; local-only gaps documented) | `lib/db/hosted/**`, `lib/db/manan/repositories.ts` facade + `local-repositories.ts`, `lib/db/active-backend.ts`, `lib/db/backend-access.ts`, `lib/offline/**`, `lib/exams/store.ts`, `lib/plan/store.ts`, `lib/review/undo.ts`, `lib/review/sources.ts` |
+| 6 | Hosted repository layer + offline review outbox: `createHostedRepositories`/mappers, active-backend resolver, facade over Dexie local implementation, hosted topics/undo/attempt helpers, outbox queue and idempotent replay; workspace + undo/exam/plan/review-source paths wired through facade; duplicate/non-atomic hosted write paths replaced by `0004_atomic_writes.sql` RPCs (note save/revisions, source+chunks, course delete fan-out, answer override, undo) | Done (live Supabase unverified) | `lib/db/hosted/**`, `supabase/migrations/0004_atomic_writes.sql`, `lib/db/manan/repositories.ts` facade + `local-repositories.ts`, `lib/db/active-backend.ts`, `lib/offline/**`, `lib/exams/store.ts`, `lib/plan/store.ts`, `lib/review/undo.ts`, `lib/review/sources.ts` |
+| 6b | Hosted media/account gaps: browser blob upload/download, `/api/uploads/download`, hosted export with media base64, hosted v2 import (strict safe-table allowlist, user_id forcing, referential validation, media magic bytes/cleanup), hosted delete-all study content (keeps account/billing), hosted `saveAiRawResponse` route; Data settings wires hosted endpoints with local fallback | Done (live Supabase unverified; import/replace not one cross-storage transaction) | `lib/storage/browser.ts`, `app/api/uploads/download/**`, `lib/db/hosted/{blobs,ai-raw,account-data}.ts`, `lib/auth/{account,account-import,account-data}.ts`, `app/api/account/{export,import,data/delete}/**`, `app/api/ai/raw/**`, `lib/db/manan/repositories.ts` facade, `app/(workspace)/settings/_components/data-*.tsx` |
 | 7 | Server auth hooks + optional CAPTCHA: `0003_auth_hooks.sql` age/guardian/disposable-domain hook; config enabled; Turnstile widget/token flow + CSP when configured | Done (SQL verified in Postgres+pgTAP; live hosted auth unverified) | `supabase/migrations/0003_auth_hooks.sql`, `supabase/config.toml`, `lib/auth/captcha.ts`, `app/(auth)/**`, `proxy.ts` |
 | 8 | QA fixes: focus traps, `/billing` axe, auth error summary/skip link/headings, Today tabs/layout stability/LCP, Sparkles/checkmark/left-stripe removal, 12px labels, touch targets | Done | auth, billing, today, agent drawer, workspace surfaces, `app/globals.css` |
 | 9 | Performance pass: all workspace routes ≤260 KiB gzip; landing reduced to 152.8 KiB; CSS motion replacing initial Framer; lazy drawers/palette/dialogs; ECharts named imports on detail | Done | `app/(workspace)/**`, `components/layout/**`, `components/manan/toast.tsx`, `components/search/**`, `components/marketing/site-header.tsx`, `app/globals.css` |
@@ -35,12 +36,12 @@
 | --- | --- |
 | `npm run typecheck` | **Pass** — exit 0 |
 | `npm run lint` | **Pass** — exit 0 |
-| `npm test` | **Pass** — **133 files, 1003 tests passed** |
-| `npm run test:coverage` | **Pass** — ratchet enforced (lines 55, functions 47, branches 47, statements 54). Measured: statements **64.28%**, branches **55.32%**, functions **59.10%**, lines **66.07%** |
+| `npm test` | **Pass** — **142 files, 1073 tests passed** |
+| `npm run test:coverage` | **Pass** — ratchet enforced (lines 55, functions 47, branches 47, statements 54). Measured: statements **65.36%**, branches **56.78%**, functions **59.86%**, lines **67.15%** |
 | `npm run check:contrast` | **Pass** — `OK — all pairings meet target.` |
 | `npm run check:fonts` | **Pass** — 4 self-hosted OFL families, **106,772 B / 225,280 B** budget |
-| `npm run build` | **Pass** — Next.js 16.4.6; 67 generated pages; postbuild service worker generated (latest measured manifest 121 precache assets) |
-| `npm run test:rls` | **Pass** — Docker Postgres 16 + pgTAP 1.3.2; migrations 0001–0003 applied; **159/159 assertions** pass (27 auth-hooks + 132 RLS/runtime) |
+| `npm run build` | **Pass** — Next.js 16.4.6; 67 generated pages; postbuild service worker generated (125 precache assets at latest measured build) |
+| `npm run test:rls` | **Pass** — Docker Postgres 16 + pgTAP 1.3.2; migrations 0001–0004 applied; **222/222 assertions** pass (63 atomic-writes + 27 auth-hooks + 132 RLS/runtime) |
 | `npm run test:e2e:prod` | **Pass** — **4/4** production security/worker/URL tests |
 | `npx playwright test --project=chromium --project=firefox` | **Pass** — **69 passed, 1 skipped** (evidence capture is Chromium-only) |
 | `npm run test:e2e:webkit` | **Pass** — **34 passed, 1 skipped** in Playwright Noble Docker container |
@@ -51,6 +52,7 @@
 - `0001_init.sql`: 37 application tables, RLS on every table, `(select auth.uid())` owner policies, catalogue public read, append-only `credit_ledger`, same-owner parent checks for 12 child-FK relationships, SPEC syllabus/plan/question/answer fields, private `user-media` (25 MB; PDF/PNG/JPEG), service-role ledger RPCs.
 - `0002_runtime_durability.sql`: `apply_review_log_idempotent`, `consume_rate_limit`, `reserve_ai_run`, `complete_ai_run`, rate-limit audit index.
 - `0003_auth_hooks.sql`: `disposable_email_domains` lookup (38th public table, RLS locked; 13 domains) and `hook_before_user_created` (DOB/age/guardian/disposable-domain enforcement, granted only to `supabase_auth_admin`).
+- `0004_atomic_writes.sql`: `save_note_atomic`, `add_source_atomic`, `delete_course_atomic`, `override_answer_atomic`, `undo_review_log_atomic` (security definer, auth.uid/service_role guard, advisory locks, atomic revision prune, source duplicate + chunks rollback, course delete counts, override + audit rollback, latest-log undo guard/restore). `atomic_writes_test.sql` adds 63 assertions including rollback checks.
 - `npm run test:rls` builds `manan-pgtap:16` and runs migrations + both pgTAP files against `scripts/checks/pgtap/supabase-stubs.sql`. Real SQL failures were found and fixed by running it (invalid UUID fixture, nested data-modifying CTE, pgtap privileges for service_role). `supabase test db` CLI remains unavailable; this is local Postgres+pgTAP, not hosted Supabase.
 
 ### Accessibility, QA and browser checks
@@ -68,18 +70,18 @@ Final measured initial JS gzip (`encodedBodySize`, fresh context per route, seed
 | `/` | **152.8 KiB** | ≤120 KiB (target) | **FAIL** — Next/React shared runtime alone ~128.7 KiB; native mobile menu removed Base UI (~22 KiB saved). Needs owner decision on framework-baseline budget |
 | `/pricing` | 156.7 KiB | ≤120 target | FAIL (framework baseline) |
 | `/subjects` | 155.9 KiB | ≤120 target | FAIL (framework baseline) |
-| `/today` | **254.3 KiB** | ≤260 KiB | **PASS** |
-| `/settings` | **259.7 KiB** | ≤260 KiB | **PASS** (tightest; ~0.3 KiB headroom) |
-| `/insights` | **252.2 KiB** | ≤260 KiB | **PASS** |
-| `/plan` | **255.1 KiB** | ≤260 KiB | **PASS** |
-| `/exams` | **246.2 KiB** | ≤260 KiB | **PASS** |
-| `/practice` | **250.6 KiB** | ≤260 KiB | **PASS** |
-| `/review` | **249.0 KiB** | ≤260 KiB | **PASS** |
-| `/courses` | **244.6 KiB** | ≤260 KiB | **PASS** |
-| `/library` | **246.5 KiB** | ≤260 KiB | **PASS** |
-| `/agent` | **242.9 KiB** | ≤260 KiB | **PASS** |
-| `/billing` | **245.5 KiB** | ≤260 KiB | **PASS** |
-| `/account` | **249.9 KiB** | ≤260 KiB | **PASS** |
+| `/today` | **253.9 KiB** | ≤260 KiB | **PASS** |
+| `/settings` | **259.6 KiB** | ≤260 KiB | **PASS** (tightest; hosted data helpers lazy-loaded) |
+| `/insights` | **251.8 KiB** | ≤260 KiB | **PASS** |
+| `/plan` | **254.7 KiB** | ≤260 KiB | **PASS** |
+| `/exams` | **245.8 KiB** | ≤260 KiB | **PASS** |
+| `/practice` | **250.2 KiB** | ≤260 KiB | **PASS** |
+| `/review` | **248.6 KiB** | ≤260 KiB | **PASS** |
+| `/courses` | **244.2 KiB** | ≤260 KiB | **PASS** |
+| `/library` | **246.1 KiB** | ≤260 KiB | **PASS** |
+| `/agent` | **242.5 KiB** | ≤260 KiB | **PASS** |
+| `/billing` | **245.1 KiB** | ≤260 KiB | **PASS** |
+| `/account` | **249.5 KiB** | ≤260 KiB | **PASS** |
 
 - Changes that achieved this: removed Framer Motion from workspace layout/Today/Toasts/review/plan/exams/practice-runner (CSS motion with reduced-motion guards); lazy-loaded AgentDrawer, command palette dialog, mobile More sheet, and all open-only plan/exam/practice/course/library/settings dialogs; route-local pure helpers avoid zod-heavy lib imports; PDF parsing imported on file selection; settings About moved server-side; marketing mobile menu replaced Base UI Sheet/Button with a native portal dialog.
 - ECharts named-import renderer cut metric-detail session JS from ~708.5 KiB baseline to ~493.5 KiB script gzip; ECharts remains 0 requests on initial routes.
@@ -95,7 +97,7 @@ Final measured initial JS gzip (`encodedBodySize`, fresh context per route, seed
 ### Remaining open items / owner decisions
 
 1. **Landing performance budget decision:** initial JS is 152.8 KiB vs 120 KiB target; Next 16 + React shared root runtime is ~128.7 KiB before any app code. Options: accept the framework baseline / change the landing target to route-specific ≤120 KiB (currently ~24 KiB), or move landing to a separate static architecture. Owner decision required.
-2. **Hosted cutover residual gaps:** facade routes all workspace repository reads/writes, undo, exams store, plan store and review source lookup through hosted repositories when configured; remaining local-only utilities are binary blobs (`addBlob/getBlob/blobFromRow`), local full export/import/delete-all helpers, storage estimates/diagnostics, and Dexie seed only used in demo. Hosted `saveAiRawResponse` is browser-forbidden (service-role only). Multi-step HTTP writes are not atomic (documented). No live Supabase smoke test yet.
+2. **Hosted cutover residual gaps:** facade routes all workspace repository reads/writes, undo, exams store, plan store, review source lookup, hosted blobs and `saveAiRawResponse` when configured; hosted export includes media base64, hosted import/delete-all study-content routes exist, and the five multi-step write paths use atomic RPCs. Residual: hosted import/replace is not one cross-storage transaction (sequential row deletes + storage operations + inserts; cleanup best-effort); media sign + upload + complete remains two requests; local demo helpers remain for offline/local mode; no live Supabase smoke test yet.
 3. **Live external services and calibration:** no live Supabase/Stripe/AI/CAPTCHA calls (no credentials); `DEEPSEEK_API_KEY` absent so live marking calibration unrun; captcha keys/SMTP/hosted auth rate limits need hosted project configuration.
 4. **Monitoring/ops:** Sentry/alerting not configured; `/api/health` exists; URL extractor limiter per-instance and proxy IP header config needs production review.
 5. **Phase 4 (last, not started):** NESA syllabus research/expansion, final curriculum seed/import, optional Remotion landing video/media; interim v1 own-words catalogue remains; no NESA text copied.
@@ -105,7 +107,7 @@ Final measured initial JS gzip (`encodedBodySize`, fresh context per route, seed
 
 - [x] P0 surfaces built and unit/component/E2E covered on Chromium, Firefox and WebKit.
 - [x] Typecheck, lint, unit tests, coverage, contrast, fonts, build, production E2E pass.
-- [x] RLS pgTAP suite executed and passing **159/159** in local Docker Postgres 16 + pgTAP.
+- [x] RLS pgTAP suite executed and passing **222/222** in local Docker Postgres 16 + pgTAP (migrations 0001–0004).
 - [ ] Live Stripe/Supabase/AI/CAPTCHA checks — unrun (no credentials).
 - [x] BYOK policy enforced; no key in bundle/log/export/fixtures.
 - [ ] Live marking calibration ≥80% — harness exists; live run needs provider key.

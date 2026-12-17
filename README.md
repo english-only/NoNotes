@@ -217,12 +217,12 @@ Latest run on 17 December 2026 (full details and open items in
 
 - `npm run typecheck` — pass (exit 0)
 - `npm run lint` — pass (exit 0)
-- `npm test` — **133 test files, 1003 tests passed**
-- `npm run test:coverage` — pass; lines 66.07%, functions 59.10%, branches 55.32%, statements 64.28%
+- `npm test` — **142 test files, 1073 tests passed**
+- `npm run test:coverage` — pass; lines 67.15%, functions 59.86%, branches 56.78%, statements 65.36%
 - `npm run check:contrast` — all pairings meet target
 - `npm run check:fonts` — 106,772 B / 225,280 B budget
-- `npm run build` — pass; 67 generated pages; service worker generated (121 precache assets in the latest measured build)
-- `npm run test:rls` — **159/159 pgTAP assertions pass** in Docker Postgres 16 (27 auth-hook + 132 RLS/runtime)
+- `npm run build` — pass; 67 generated pages; service worker generated (125 precache assets in the latest measured build)
+- `npm run test:rls` — **222/222 pgTAP assertions pass** in Docker Postgres 16 (63 atomic-writes + 27 auth-hook + 132 RLS/runtime)
 - `npm run test:e2e:prod` — 4/4 pass
 - `npm run test:e2e` on Chromium + Firefox — **69 passed, 1 skipped** (evidence spec is Chromium-only)
 - `npm run test:e2e:webkit` — **34 passed, 1 skipped** in the Playwright Noble Docker image
@@ -235,11 +235,14 @@ their outcomes are recorded in `BUILD-STATE.md`, including open items.
 ## Limits in this build
 
 - **Hosted cutover residual gaps:** the facade routes workspace reads, writes,
-  undo, exam/plan stores and review source lookup through hosted repositories
-  when configured; remaining local-only pieces are binary note-image blobs,
-  full local export/import/delete-all helpers and storage diagnostics, and
-  Dexie seeding is skipped in hosted mode. Multi-step HTTP writes are not
-  atomic, and no live Supabase smoke test has been run.
+  undo, exam/plan stores, review source lookup, hosted note-image blobs and
+  `saveAiRawResponse` through hosted paths when configured; hosted account
+  export includes media base64, hosted import and study-content delete-all
+  routes exist, and note save/revisions, source+chunks, course delete,
+  answer override and undo use atomic SQL RPCs. Residual: hosted import/replace
+  is not a single cross-storage transaction (cleanup is best-effort), media
+  upload remains sign + PUT + complete, local demo helpers remain for offline
+  mode, and no live Supabase smoke test has been run.
 - **External services are unverified live:** no Supabase, Stripe, AI provider or
   CAPTCHA call was made from this environment; hosted code, durable RPC adapters
   and the local SQL/RLS behaviour are covered by mocked tests plus local
@@ -250,9 +253,9 @@ their outcomes are recorded in `BUILD-STATE.md`, including open items.
   must enable them; CAPTCHA keys, SMTP and server-side sign-up/reset rate limits
   are still hosted configuration work.
 - **Performance budgets:** every workspace route now meets the 260 KiB initial-JS
-  target (`/today` **254.3 KiB**, `/settings` 259.7, `/insights` 252.2, `/plan`
-  255.1, `/exams` 246.2, `/practice` 250.6, `/review` 249.0, `/courses` 244.6,
-  `/library` 246.5, `/agent` 242.9, `/billing` 245.5, `/account` 249.9 gzip).
+  target (`/today` **253.9 KiB**, `/settings` 259.6, `/insights` 251.8, `/plan`
+  254.7, `/exams` 245.8, `/practice` 250.2, `/review` 248.6, `/courses` 244.2,
+  `/library` 246.1, `/agent` 242.5, `/billing` 245.1, `/account` 249.5 gzip).
   Landing is **152.8 KiB** gzip, still above the 120 KiB target because the
   Next/React shared runtime alone is ~128.7 KiB — an owner decision is needed on
   the framework-baseline budget. Named ECharts imports cut lazy metric-detail
