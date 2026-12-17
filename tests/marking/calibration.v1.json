@@ -1,0 +1,320 @@
+{
+  "version": "calibration.v1",
+  "provenance": "manan-original",
+  "description": "24 Manan-authored calibration questions (original prompts, criteria, answers and reference marks). No NESA or past-paper text. Agreement is marks-weighted: a criterion counts when |awarded - referenceMark| <= 1.",
+  "cases": [
+    {
+      "id": "eng-01",
+      "courseFamily": "English",
+      "questionType": "short",
+      "prompt": "Read these original lines: 'The lighthouse keeps its one eye open / while the town sleeps.' Explain how the lighthouse image shapes the speaker's sense of separation from the town.",
+      "marks": 4,
+      "criteria": [
+        { "id": "c1", "text": "Explains the lighthouse as watchful and apart from the sleeping town", "marks": 2, "referenceMark": 2 },
+        { "id": "c2", "text": "Links the image to the speaker's own feeling of separation", "marks": 2, "referenceMark": 1 }
+      ],
+      "studentAnswer": "The lighthouse is awake while the town sleeps, so it is alone. This suggests the speaker feels left out.",
+      "expectedErrorKinds": ["missing-cause"]
+    },
+    {
+      "id": "eng-02",
+      "courseFamily": "English",
+      "questionType": "mc",
+      "prompt": "Which technique is used in the original line 'the harbour swallowed the last light'? A. simile B. metaphor C. alliteration D. hyperbole. Explain your choice in one sentence.",
+      "marks": 2,
+      "criteria": [
+        { "id": "c1", "text": "Selects B (metaphor)", "marks": 1, "referenceMark": 1 },
+        { "id": "c2", "text": "Explains that the harbour is described as able to swallow without 'like' or 'as'", "marks": 1, "referenceMark": 1 }
+      ],
+      "studentAnswer": "B. It calls the harbour a swallowing thing without using like or as.",
+      "expectedErrorKinds": []
+    },
+    {
+      "id": "eng-03",
+      "courseFamily": "English",
+      "questionType": "extended",
+      "prompt": "A character returns to a coastal town after ten years and finds the main street changed. Write an analytical response explaining how two language choices could position the reader to feel the character's unease.",
+      "marks": 6,
+      "criteria": [
+        { "id": "c1", "text": "Identifies two language choices and explains their effect", "marks": 4, "referenceMark": 3 },
+        { "id": "c2", "text": "Connects both choices to reader positioning and the character's unease", "marks": 2, "referenceMark": 1 }
+      ],
+      "studentAnswer": "The writer uses two language choices to show the street changed and that the character is uneasy. This makes the reader feel that the character does not belong.",
+      "expectedErrorKinds": ["no-evidence"]
+    },
+    {
+      "id": "eng-04",
+      "courseFamily": "English",
+      "questionType": "short",
+      "prompt": "Explain the difference between a 'theme' and a 'motif' in literary study. Use one brief original example.",
+      "marks": 4,
+      "criteria": [
+        { "id": "c1", "text": "Defines theme as the central idea or message explored by a text", "marks": 2, "referenceMark": 2 },
+        { "id": "c2", "text": "Defines motif as a recurring image, symbol or idea and gives an example", "marks": 2, "referenceMark": 1 }
+      ],
+      "studentAnswer": "A theme is a repeated image or symbol in a text. A motif is the main message the composer wants to teach.",
+      "expectedErrorKinds": ["term-misuse"]
+    },
+    {
+      "id": "eng-05",
+      "courseFamily": "English",
+      "questionType": "extended",
+      "prompt": "A student writes: 'The novel is about how a family keeps secrets. The author uses tension to make it interesting.' Write a paragraph that improves this response by naming one technique, including a short original quotation you create, and explaining its effect on the reader.",
+      "marks": 6,
+      "criteria": [
+        { "id": "c1", "text": "Names a technique and includes a relevant original quotation", "marks": 3, "referenceMark": 2 },
+        { "id": "c2", "text": "Explains the effect of the technique on the reader", "marks": 3, "referenceMark": 3 }
+      ],
+      "studentAnswer": "The author uses short sentences to build tension, which makes the reader feel nervous about the family's secrets and want to keep reading to find out what is hidden.",
+      "expectedErrorKinds": ["no-evidence"]
+    },
+    {
+      "id": "math-01",
+      "courseFamily": "Mathematics",
+      "questionType": "mc",
+      "prompt": "A linear function has gradient -3 and passes through (2, 5). What is its y-intercept? A. -1 B. 11 C. 5 D. 2. Show or explain the step you used.",
+      "marks": 2,
+      "criteria": [
+        { "id": "c1", "text": "Selects B (11)", "marks": 1, "referenceMark": 1 },
+        { "id": "c2", "text": "Uses y = mx + b or substitution 5 = -3(2) + b to justify the intercept", "marks": 1, "referenceMark": 1 }
+      ],
+      "studentAnswer": "B. 5 = -3(2) + b, so 5 = -6 + b and b = 11.",
+      "expectedErrorKinds": []
+    },
+    {
+      "id": "math-02",
+      "courseFamily": "Mathematics",
+      "questionType": "short",
+      "prompt": "Solve 3x + 7 = 22 and check your answer by substitution. Show working.",
+      "marks": 4,
+      "criteria": [
+        { "id": "c1", "text": "Solves for x = 5 with valid working", "marks": 2, "referenceMark": 2 },
+        { "id": "c2", "text": "Checks by substituting 5 back into the original equation", "marks": 2, "referenceMark": 1 }
+      ],
+      "studentAnswer": "3x = 15, x = 5.",
+      "expectedErrorKinds": ["unfinished"]
+    },
+    {
+      "id": "math-03",
+      "courseFamily": "Mathematics",
+      "questionType": "short",
+      "prompt": "A taxi fare has a base fee of $4 plus $2 per kilometre. Write an equation for total cost C in dollars for d kilometres, and find the cost of a 7 km trip.",
+      "marks": 4,
+      "criteria": [
+        { "id": "c1", "text": "Writes C = 4 + 2d", "marks": 2, "referenceMark": 2 },
+        { "id": "c2", "text": "Calculates C = $18 for d = 7", "marks": 2, "referenceMark": 1 }
+      ],
+      "studentAnswer": "C = 2d + 4. For 7 km, C = 2 x 7 + 4 = 18, so the fare is $18.",
+      "expectedErrorKinds": []
+    },
+    {
+      "id": "math-04",
+      "courseFamily": "Mathematics",
+      "questionType": "extended",
+      "prompt": "A rectangular school garden has perimeter 26 m. Its length is 3 m more than its width. Form an equation, solve for the dimensions, and justify why your solution fits the perimeter.",
+      "marks": 6,
+      "criteria": [
+        { "id": "c1", "text": "Forms and solves equations to get width 5 m and length 8 m", "marks": 4, "referenceMark": 4 },
+        { "id": "c2", "text": "Verifies 2(5 + 8) = 26 and states the dimensions with units", "marks": 2, "referenceMark": 1 }
+      ],
+      "studentAnswer": "Let width be w and length w + 3. Then 2(w + w + 3) = 26, so 4w + 6 = 26, 4w = 20, w = 5. So the length is 8. The perimeter works.",
+      "expectedErrorKinds": []
+    },
+    {
+      "id": "math-05",
+      "courseFamily": "Mathematics",
+      "questionType": "short",
+      "prompt": "A spinner has 5 equal sectors numbered 1 to 5. Find the probability of spinning an even number, then the probability of spinning an even number twice in a row with replacement. Explain whether the events are independent.",
+      "marks": 4,
+      "criteria": [
+        { "id": "c1", "text": "Gives P(even) = 2/5 and P(two even) = 4/25", "marks": 2, "referenceMark": 2 },
+        { "id": "c2", "text": "Explains independence because the first spin does not change the second spin's probabilities", "marks": 2, "referenceMark": 1 }
+      ],
+      "studentAnswer": "P(even) = 2/5. Twice is 2/5 x 2/5 = 4/25. The events are dependent because one spin follows the other.",
+      "expectedErrorKinds": ["term-misuse"]
+    },
+    {
+      "id": "sci-01",
+      "courseFamily": "Science",
+      "questionType": "mc",
+      "prompt": "In a closed circuit, a 12 V battery drives current through two 3 ohm resistors in series. What is the current? A. 2 A B. 4 A C. 0.5 A D. 72 A. Explain your calculation.",
+      "marks": 2,
+      "criteria": [
+        { "id": "c1", "text": "Selects A (2 A)", "marks": 1, "referenceMark": 1 },
+        { "id": "c2", "text": "Adds series resistances to 6 ohms and uses I = V/R = 2 A", "marks": 1, "referenceMark": 1 }
+      ],
+      "studentAnswer": "A. Total resistance is 3 + 3 = 6 ohms. I = V/R = 12/6 = 2 A.",
+      "expectedErrorKinds": []
+    },
+    {
+      "id": "sci-02",
+      "courseFamily": "Science",
+      "questionType": "short",
+      "prompt": "Explain why a plant leaf with a waxy cuticle reduces water loss. Refer to the role of the cuticle in your answer.",
+      "marks": 4,
+      "criteria": [
+        { "id": "c1", "text": "States the cuticle is a waterproof waxy layer covering the leaf surface", "marks": 2, "referenceMark": 2 },
+        { "id": "c2", "text": "Explains that it limits evaporation or diffusion of water vapour from leaf cells", "marks": 2, "referenceMark": 1 }
+      ],
+      "studentAnswer": "The waxy cuticle is on top of the leaf and stops water from escaping.",
+      "expectedErrorKinds": ["missing-cause"]
+    },
+    {
+      "id": "sci-03",
+      "courseFamily": "Science",
+      "questionType": "short",
+      "prompt": "Describe the difference between speed and velocity, and give one example showing why the distinction matters.",
+      "marks": 4,
+      "criteria": [
+        { "id": "c1", "text": "Defines speed as a scalar (magnitude only) and velocity as a vector (magnitude and direction)", "marks": 2, "referenceMark": 0 },
+        { "id": "c2", "text": "Gives an example such as circular motion where speed is constant but velocity changes", "marks": 2, "referenceMark": 0 }
+      ],
+      "studentAnswer": "Velocity is a scalar because it measures how fast something moves in a straight line, while speed is a vector because it has direction.",
+      "expectedErrorKinds": ["term-misuse"]
+    },
+    {
+      "id": "sci-04",
+      "courseFamily": "Science",
+      "questionType": "extended",
+      "prompt": "A student says, 'If I heat a gas in a sealed rigid container, the pressure goes up because the particles get bigger.' Assess this explanation and describe the particle model behind the pressure change.",
+      "marks": 6,
+      "criteria": [
+        { "id": "c1", "text": "Rejects the claim that particles get bigger and identifies increased particle speed or kinetic energy", "marks": 3, "referenceMark": 3 },
+        { "id": "c2", "text": "Explains increased frequency and force of collisions with the container walls in a fixed volume", "marks": 3, "referenceMark": 2 }
+      ],
+      "studentAnswer": "Heating makes the gas particles move faster and hit the container walls harder. The volume is fixed, so the pressure increases. The particles do not actually get bigger.",
+      "expectedErrorKinds": []
+    },
+    {
+      "id": "sci-05",
+      "courseFamily": "Science",
+      "questionType": "extended",
+      "prompt": "Design a fair experiment to test whether light intensity affects the rate of photosynthesis in pondweed. Identify the independent, dependent and controlled variables, and describe one source of error.",
+      "marks": 8,
+      "criteria": [
+        { "id": "c1", "text": "Identifies independent variable (light intensity or lamp distance) and dependent variable (bubbles per minute or oxygen produced)", "marks": 3, "referenceMark": 2 },
+        { "id": "c2", "text": "States controlled variables kept constant (temperature, pondweed, time, carbon dioxide)", "marks": 3, "referenceMark": 2 },
+        { "id": "c3", "text": "Describes one valid error or limitation and how it would affect the data", "marks": 2, "referenceMark": 0 }
+      ],
+      "studentAnswer": "I will change the light and count the bubbles. I will keep temperature and the pondweed the same. The experiment will prove light changes photosynthesis.",
+      "expectedErrorKinds": ["unfinished", "unsupported-claim"]
+    },
+    {
+      "id": "hsie-01",
+      "courseFamily": "HSIE",
+      "questionType": "mc",
+      "prompt": "A town council proposes a new light rail line to reduce traffic. Which of these is a primary source for investigating how residents reacted at the time the line opened? A. a recent blog summary B. a local newspaper report from the opening week C. a textbook chapter on transport D. a documentary made fifty years later. Explain your choice.",
+      "marks": 2,
+      "criteria": [
+        { "id": "c1", "text": "Selects B (local newspaper report from the opening week)", "marks": 1, "referenceMark": 1 },
+        { "id": "c2", "text": "Explains it is primary because it was created at the time by someone connected to the event", "marks": 1, "referenceMark": 1 }
+      ],
+      "studentAnswer": "B. It was written by a local paper when the line opened, so it is a primary source from the time.",
+      "expectedErrorKinds": []
+    },
+    {
+      "id": "hsie-02",
+      "courseFamily": "HSIE",
+      "questionType": "short",
+      "prompt": "Explain one cause and one effect of urban congestion in a growing coastal city.",
+      "marks": 4,
+      "criteria": [
+        { "id": "c1", "text": "Names a plausible cause and explains how it increases congestion", "marks": 2, "referenceMark": 2 },
+        { "id": "c2", "text": "Names an effect on people or the environment and links it to congestion", "marks": 2, "referenceMark": 1 }
+      ],
+      "studentAnswer": "Congestion happens in growing cities because there are more cars. It causes long delays and pollution.",
+      "expectedErrorKinds": ["missing-cause"]
+    },
+    {
+      "id": "hsie-03",
+      "courseFamily": "HSIE",
+      "questionType": "short",
+      "prompt": "A map shows a proposed flood levee near a river. Describe one benefit and one limitation of using this map to decide whether the levee should be built.",
+      "marks": 4,
+      "criteria": [
+        { "id": "c1", "text": "Describes a benefit of the map, such as showing areas likely to be protected or at risk", "marks": 2, "referenceMark": 1 },
+        { "id": "c2", "text": "Describes a limitation, such as not showing costs, community views, or data date and accuracy", "marks": 2, "referenceMark": 0 }
+      ],
+      "studentAnswer": "The map is useful because it shows where the water goes. The map is bad because maps are not always right.",
+      "expectedErrorKinds": ["unsupported-claim"]
+    },
+    {
+      "id": "hsie-04",
+      "courseFamily": "HSIE",
+      "questionType": "extended",
+      "prompt": "Explain how a change in transport technology can change where people live and work in a city. Use one example in your answer.",
+      "marks": 6,
+      "criteria": [
+        { "id": "c1", "text": "Explains a transport change and how it reduces travel time or expands access", "marks": 3, "referenceMark": 0 },
+        { "id": "c2", "text": "Links that change to a shift in residential or workplace location with a specific example", "marks": 3, "referenceMark": 0 }
+      ],
+      "studentAnswer": "Transport technology changes where people live and work in cities. It makes a big difference to everyone.",
+      "expectedErrorKinds": ["structure", "unsupported-claim"]
+    },
+    {
+      "id": "hsie-05",
+      "courseFamily": "HSIE",
+      "questionType": "extended",
+      "prompt": "A source says: 'The new harbour bridge will benefit the whole region.' Write a response that explains two questions a historian should ask about this source and why each question matters.",
+      "marks": 6,
+      "criteria": [
+        { "id": "c1", "text": "Identifies two relevant questions about authorship, purpose, audience or evidence", "marks": 4, "referenceMark": 1 },
+        { "id": "c2", "text": "Explains why each question matters for evaluating reliability or usefulness", "marks": 2, "referenceMark": 0 }
+      ],
+      "studentAnswer": "The source was written by someone who supports the bridge. It is useful for knowing that people liked the bridge. Historians ask questions about sources.",
+      "expectedErrorKinds": ["structure", "unsupported-claim"]
+    },
+    {
+      "id": "tas-01",
+      "courseFamily": "TAS",
+      "questionType": "mc",
+      "prompt": "In a 3D printing workflow, which step should come immediately after creating a CAD model before printing? A. sanding the print B. slicing the model into layers C. choosing filament colour D. gluing the parts. Explain why.",
+      "marks": 2,
+      "criteria": [
+        { "id": "c1", "text": "Selects B (slicing the model into layers)", "marks": 1, "referenceMark": 1 },
+        { "id": "c2", "text": "Explains slicing converts the 3D model into layer or toolpath instructions for the printer", "marks": 1, "referenceMark": 1 }
+      ],
+      "studentAnswer": "B. Slicing turns the model into layers and paths the printer can follow.",
+      "expectedErrorKinds": []
+    },
+    {
+      "id": "tas-02",
+      "courseFamily": "TAS",
+      "questionType": "short",
+      "prompt": "A recipe says to bake at 180 degrees Celsius for 25 minutes, but the oven is running 20 degrees hot. Explain the likely effect on the food and how the cook could adjust the recipe.",
+      "marks": 4,
+      "criteria": [
+        { "id": "c1", "text": "Explains that higher temperature speeds cooking or browning and may dry or burn the outside", "marks": 2, "referenceMark": 2 },
+        { "id": "c2", "text": "Suggests a concrete adjustment such as lowering the oven setting to 160 degrees or checking early", "marks": 2, "referenceMark": 1 }
+      ],
+      "studentAnswer": "The food will cook faster because the oven is hotter. The cook should check it early.",
+      "expectedErrorKinds": ["unfinished"]
+    },
+    {
+      "id": "tas-03",
+      "courseFamily": "TAS",
+      "questionType": "short",
+      "prompt": "A website form lets users upload images. Describe one validation check the developer should add and explain why it protects the site.",
+      "marks": 4,
+      "criteria": [
+        { "id": "c1", "text": "Names a concrete check such as file type or MIME check, size limit, or image decoding on the server", "marks": 2, "referenceMark": 2 },
+        { "id": "c2", "text": "Explains how it reduces a risk such as malicious files, storage abuse or oversized uploads", "marks": 2, "referenceMark": 1 }
+      ],
+      "studentAnswer": "The developer should check that the file is an image using its content type. This matters because otherwise people could upload anything.",
+      "expectedErrorKinds": ["missing-cause"]
+    },
+    {
+      "id": "tas-04",
+      "courseFamily": "TAS",
+      "questionType": "extended",
+      "prompt": "A small cafe wants to reduce food waste. Propose one change to its ordering or preparation process, and explain how you would measure whether the change worked over four weeks.",
+      "marks": 6,
+      "criteria": [
+        { "id": "c1", "text": "Proposes a specific, feasible change to ordering or preparation", "marks": 3, "referenceMark": 2 },
+        { "id": "c2", "text": "Explains a measurement plan with a baseline, indicator and comparison over four weeks", "marks": 3, "referenceMark": 1 }
+      ],
+      "studentAnswer": "The cafe could order less food every day. They can measure how much food waste they have left at the end of each week.",
+      "expectedErrorKinds": ["no-evidence", "unsupported-claim"]
+    }
+  ]
+}

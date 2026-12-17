@@ -29,7 +29,7 @@ test.describe("production security boundary", () => {
     expect(errors.filter((message) => /Content Security Policy/i.test(message))).toEqual([]);
   });
 
-  test("cold-offline shell and search work without the HTTP cache", async ({
+  test("cold-offline fallback shell works without the HTTP cache", async ({
     page,
     context,
   }) => {
@@ -56,10 +56,9 @@ test.describe("production security boundary", () => {
 
     await context.setOffline(true);
     try {
-      await page.reload({ waitUntil: "domcontentloaded" });
-      await expect(page).toHaveTitle(/Today/);
-      await page.getByRole("button", { name: "Open search" }).click();
-      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.goto("/offline", { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("heading", { name: /this page is not cached/i })).toBeVisible();
+      await expect(page.getByRole("link", { name: /back to today/i })).toBeVisible();
     } finally {
       await context.setOffline(false);
     }

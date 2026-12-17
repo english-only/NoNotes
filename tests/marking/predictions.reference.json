@@ -1,0 +1,248 @@
+{
+  "version": "calibration.v1",
+  "kind": "reference",
+  "description": "Reference predictions matching calibration.v1 reference marks. Used only to self-test scoring math and the --recorded runner path; not a live model result.",
+  "predictions": [
+    {
+      "caseId": "eng-01",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 2 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "The lighthouse is awake while the town sleeps, so it is alone.",
+      "nextStep": "Explain how the lighthouse's isolation shapes the speaker's feeling of separation.",
+      "errorKinds": ["missing-cause"]
+    },
+    {
+      "caseId": "eng-02",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 1 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "B. It calls the harbour a swallowing thing without using like or as.",
+      "nextStep": "Keep naming the technique and explaining why it is not a simile.",
+      "errorKinds": []
+    },
+    {
+      "caseId": "eng-03",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 3 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "The writer uses two language choices to show the street changed",
+      "nextStep": "Name two specific language choices and quote short phrases for each.",
+      "errorKinds": ["no-evidence"]
+    },
+    {
+      "caseId": "eng-04",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 2 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "A theme is a repeated image or symbol in a text.",
+      "nextStep": "Write the definition of theme first, then the definition of motif with an example.",
+      "errorKinds": ["term-misuse"]
+    },
+    {
+      "caseId": "eng-05",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 2 },
+        { "criterionId": "c2", "awarded": 3 }
+      ],
+      "quoted": "The author uses short sentences to build tension",
+      "nextStep": "Add the short original quotation and explain how it creates the effect.",
+      "errorKinds": ["no-evidence"]
+    },
+    {
+      "caseId": "math-01",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 1 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "5 = -3(2) + b, so 5 = -6 + b and b = 11.",
+      "nextStep": "State the gradient-intercept form clearly before substituting.",
+      "errorKinds": []
+    },
+    {
+      "caseId": "math-02",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 2 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "3x = 15, x = 5.",
+      "nextStep": "Finish by substituting x = 5 into 3x + 7 and showing it equals 22.",
+      "errorKinds": ["unfinished"]
+    },
+    {
+      "caseId": "math-03",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 2 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "C = 2d + 4. For 7 km, C = 2 x 7 + 4 = 18",
+      "nextStep": "Include the dollar sign and units in the final statement.",
+      "errorKinds": []
+    },
+    {
+      "caseId": "math-04",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 4 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "Let width be w and length w + 3.",
+      "nextStep": "Show the explicit substitution check 2(5 + 8) = 26.",
+      "errorKinds": []
+    },
+    {
+      "caseId": "math-05",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 2 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "The events are dependent because one spin follows the other.",
+      "nextStep": "Define independence: the first spin does not change the second spin's probability.",
+      "errorKinds": ["term-misuse"]
+    },
+    {
+      "caseId": "sci-01",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 1 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "I = V/R = 12/6 = 2 A.",
+      "nextStep": "Keep showing the series resistance sum before substituting.",
+      "errorKinds": []
+    },
+    {
+      "caseId": "sci-02",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 2 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "The waxy cuticle is on top of the leaf and stops water from escaping.",
+      "nextStep": "Explain how the cuticle limits evaporation or diffusion of water vapour.",
+      "errorKinds": ["missing-cause"]
+    },
+    {
+      "caseId": "sci-03",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 0 },
+        { "criterionId": "c2", "awarded": 0 }
+      ],
+      "quoted": "Velocity is a scalar because it measures how fast something moves in a straight line",
+      "nextStep": "Write the definition of scalar and vector first, then apply them to speed and velocity.",
+      "errorKinds": ["term-misuse"]
+    },
+    {
+      "caseId": "sci-04",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 3 },
+        { "criterionId": "c2", "awarded": 2 }
+      ],
+      "quoted": "Heating makes the gas particles move faster and hit the container walls harder.",
+      "nextStep": "Add the collision frequency and force explanation in a sealed volume.",
+      "errorKinds": []
+    },
+    {
+      "caseId": "sci-05",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 2 },
+        { "criterionId": "c2", "awarded": 2 },
+        { "criterionId": "c3", "awarded": 0 }
+      ],
+      "quoted": "I will change the light and count the bubbles.",
+      "nextStep": "Add one source of error and explain how it would affect the data.",
+      "errorKinds": ["unfinished", "unsupported-claim"]
+    },
+    {
+      "caseId": "hsie-01",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 1 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "B. It was written by a local paper when the line opened",
+      "nextStep": "Keep linking the source's creation time to why it is primary.",
+      "errorKinds": []
+    },
+    {
+      "caseId": "hsie-02",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 2 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "Congestion happens in growing cities because there are more cars.",
+      "nextStep": "Explain the mechanism linking population growth and car numbers to congestion.",
+      "errorKinds": ["missing-cause"]
+    },
+    {
+      "caseId": "hsie-03",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 1 },
+        { "criterionId": "c2", "awarded": 0 }
+      ],
+      "quoted": "The map is useful because it shows where the water goes.",
+      "nextStep": "Give a specific limitation such as missing costs or community views.",
+      "errorKinds": ["unsupported-claim"]
+    },
+    {
+      "caseId": "hsie-04",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 0 },
+        { "criterionId": "c2", "awarded": 0 }
+      ],
+      "quoted": "Transport technology changes where people live and work in cities.",
+      "nextStep": "Follow the question parts: explain the transport change, then give a specific example.",
+      "errorKinds": ["structure", "unsupported-claim"]
+    },
+    {
+      "caseId": "hsie-05",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 1 },
+        { "criterionId": "c2", "awarded": 0 }
+      ],
+      "quoted": "The source was written by someone who supports the bridge.",
+      "nextStep": "Answer both parts: list two questions and explain why each matters.",
+      "errorKinds": ["structure", "unsupported-claim"]
+    },
+    {
+      "caseId": "tas-01",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 1 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "B. Slicing turns the model into layers and paths the printer can follow.",
+      "nextStep": "Keep using the term slicer and explain the layer output.",
+      "errorKinds": []
+    },
+    {
+      "caseId": "tas-02",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 2 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "The food will cook faster because the oven is hotter.",
+      "nextStep": "Finish with a concrete adjustment such as lowering the oven to 160 degrees.",
+      "errorKinds": ["unfinished"]
+    },
+    {
+      "caseId": "tas-03",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 2 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "The developer should check that the file is an image using its content type.",
+      "nextStep": "Explain the risk this check reduces, such as malicious or oversized uploads.",
+      "errorKinds": ["missing-cause"]
+    },
+    {
+      "caseId": "tas-04",
+      "criteria": [
+        { "criterionId": "c1", "awarded": 2 },
+        { "criterionId": "c2", "awarded": 1 }
+      ],
+      "quoted": "The cafe could order less food every day.",
+      "nextStep": "Add a baseline and a four-week comparison for the waste measurement.",
+      "errorKinds": ["no-evidence", "unsupported-claim"]
+    }
+  ]
+}
