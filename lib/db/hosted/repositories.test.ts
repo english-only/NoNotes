@@ -641,45 +641,86 @@ describe("hosted repositories — courses and syllabus", () => {
       value: "user-1",
     });
 
+    fake.rpcHandler = () => ({
+      data: {
+        contextsDeleted: 1,
+        notes: 0,
+        sources: 0,
+        papers: 0,
+        questions: 0,
+        cards: 0,
+      },
+      error: null,
+    });
     await repo.deleteCourse("course-1", { keepLibrary: true }, fixedClock(T0));
+    expect(fake.callsFor("user_course_context", "delete")).toHaveLength(0);
     expect(fake.callsFor("notes", "update")).toHaveLength(0);
-    expect(fake.rows("user_course_context").map((row) => row.user_id)).toEqual(["user-2"]);
+    expect(fake.rpcCalls).toEqual([
+      {
+        fn: "delete_course_atomic",
+        args: {
+          p_user_id: "user-1",
+          p_course_id: "course-1",
+          p_keep_library: true,
+          p_now: ISO0,
+        },
+      },
+    ]);
   });
 
-  it("soft-deletes course-scoped notes, sources, papers, questions and cards in one flow", async () => {
+  it("delegates course soft-delete to delete_course_atomic without direct table writes", async () => {
     const { fake, repo } = makeRepo();
     fake.seed("notes", [
       { id: "n1", user_id: "user-1", course_id: "course-1", deleted_at: null, updated_at: ISO0 },
       { id: "n2", user_id: "user-1", course_id: "course-2", deleted_at: null, updated_at: ISO0 },
-      { id: "n3", user_id: "user-2", course_id: "course-1", deleted_at: null, updated_at: ISO0 },
     ]);
-    fake.seed("papers", [
-      { id: "paper-1", user_id: "user-1", course_id: "course-1", deleted_at: null, updated_at: ISO0 },
-      { id: "paper-2", user_id: "user-1", course_id: "course-2", deleted_at: null, updated_at: ISO0 },
-    ]);
-    fake.seed("questions", [
-      { id: "q1", user_id: "user-1", paper_id: "paper-1", deleted_at: null, updated_at: ISO0 },
-      { id: "q2", user_id: "user-1", paper_id: "paper-2", deleted_at: null, updated_at: ISO0 },
-    ]);
-    fake.seed("cards", [
-      { ...CARD_ROW, id: "card-1", deleted_at: null },
-      { ...CARD_ROW, id: "card-2", user_id: "user-2", deleted_at: null },
-    ]);
+    fake.rpcHandler = () => ({
+      data: {
+        contextsDeleted: 1,
+        notes: 1,
+        sources: 0,
+        papers: 1,
+        questions: 1,
+        cards: 1,
+      },
+      error: null,
+    });
     await repo.deleteCourse("course-1", {}, fixedClock(T0));
-    expect(fake.rows("notes").find((row) => row.id === "n1")?.deleted_at).toBe(ISO0);
-    expect(fake.rows("notes").find((row) => row.id === "n2")?.deleted_at).toBeNull();
-    expect(fake.rows("notes").find((row) => row.id === "n3")?.deleted_at).toBeNull();
-    expect(fake.rows("questions").find((row) => row.id === "q1")?.deleted_at).toBe(ISO0);
-    expect(fake.rows("questions").find((row) => row.id === "q2")?.deleted_at).toBeNull();
-    expect(fake.rows("cards").find((row) => row.id === "card-1")?.deleted_at).toBe(ISO0);
-    expect(fake.rows("cards").find((row) => row.id === "card-2")?.deleted_at).toBeNull();
-    for (const call of fake.calls.filter((entry) => entry.op === "update")) {
-      expect(call.filters).toContainEqual({
-        type: "eq",
-        column: "user_id",
-        value: "user-1",
-      });
-    }
+    expect(fake.rpcCalls).toEqual([
+      {
+        fn: "delete_course_atomic",
+        args: {
+          p_user_id: "user-1",
+          p_course_id: "course-1",
+          p_keep_library: false,
+          p_now: ISO0,
+        },
+      },
+    ]);
+    expect(
+      fake.calls.filter((entry) =>
+        [
+          "user_course_context",
+          "notes",
+          "sources",
+          "papers",
+          "questions",
+          "cards",
+        ].includes(entry.table),
+      ),
+    ).toHaveLength(0);
+    expect(fake.rows("notes").find((row) => row.id === "n1")?.deleted_at).toBeNull();
+
+    fake.rpcHandler = () => ({
+      data: null,
+      error: { code: "42501", message: "permission denied for function delete_course_atomic" },
+    });
+    await expect(
+      repo.deleteCourse("course-1", {}, fixedClock(T0)),
+    ).rejects.toMatchObject({
+      code: "rpc_failed",
+      table: "user_course_context",
+    });
   });
 
   it("maps syllabus modules, content points and progress, honouring cohort year", async () => {
@@ -774,7 +815,7 @@ describe("hosted repositories — courses and syllabus", () => {
 });
 
 describe("hosted repositories — notes, sources and papers", () => {
-  it("creates notes and saves with revision snapshot + prune to 20, skipping no-op saves", async () => {
+  it("creates notes and saves through save_note_atomic with revision payload, skipping no-op saves", async () => {
     const { fake, repo } = makeRepo();
     const note = await repo.createNote(
       { courseId: "course-1", title: " Cells ", text: "First paragraph\n\nSecond paragraph" },
@@ -789,50 +830,87 @@ describe("hosted repositories — notes, sources and papers", () => {
     const noop = await repo.saveNote({ id: note.id }, fixedClock(T0 + 10));
     expect(noop).toEqual(note);
     expect(fake.callsFor("notes", "update")).toHaveLength(0);
+    expect(fake.rpcCalls).toHaveLength(0);
 
-    // Seed 20 existing revisions to prove the oldest one is pruned.
-    fake.seed(
-      "note_revisions",
-      Array.from({ length: 20 }, (_, index) => ({
-        id: `rev-${index}`,
-        note_id: note.id,
-        user_id: "user-1",
-        title: "Cells",
-        blocks: [],
-        created_at: new Date(T0 - (20 - index) * 1000).toISOString(),
-      })),
-    );
-    await repo.saveNote(
+    fake.rpcHandler = (_fn, args) => {
+      const rows = fake.rows("notes");
+      const target = rows.find((row) => row.id === args.p_note_id);
+      if (!target) return { data: null, error: null };
+      const updated = {
+        ...target,
+        title: args.p_title,
+        blocks: args.p_blocks,
+        updated_at: args.p_now,
+      };
+      fake.setRows(
+        "notes",
+        rows.map((row) => (row.id === target.id ? updated : row)),
+      );
+      return { data: updated, error: null };
+    };
+    const saved = await repo.saveNote(
       { id: note.id, title: "Cells v2" },
       fixedClock(T0 + 1000),
     );
-    const revisions = fake.rows("note_revisions");
-    expect(revisions).toHaveLength(20); // inserted + pruned back to 20
-    expect(revisions.some((row) => row.id === "rev-0")).toBe(false);
-    expect(fake.callsFor("note_revisions", "insert")[0].values).toMatchObject({
-      user_id: "user-1",
-      note_id: note.id,
-      title: "Cells",
+    expect(saved).toMatchObject({
+      id: note.id,
+      title: "Cells v2",
+      updatedAt: T0 + 1000,
+      blocks: note.blocks,
+      plainText: note.plainText,
     });
-    const deleteCall = fake.callsFor("note_revisions", "delete")[0];
-    expect(deleteCall.filters).toContainEqual({
-      type: "eq",
-      column: "user_id",
-      value: "user-1",
+    expect(fake.callsFor("notes", "update")).toHaveLength(0);
+    expect(fake.callsFor("note_revisions", "insert")).toHaveLength(0);
+    expect(fake.callsFor("note_revisions", "delete")).toHaveLength(0);
+    expect(fake.rpcCalls).toHaveLength(1);
+    const rpc = fake.rpcCalls[0];
+    expect(rpc.fn).toBe("save_note_atomic");
+    expect(rpc.args).toMatchObject({
+      p_user_id: "user-1",
+      p_note_id: note.id,
+      p_title: "Cells v2",
+      p_blocks: note.blocks,
+      p_now: new Date(T0 + 1000).toISOString(),
+      p_limit: 20,
+      p_revision: {
+        note_id: note.id,
+        user_id: "user-1",
+        title: "Cells",
+        blocks: note.blocks,
+        created_at: new Date(T0).toISOString(),
+      },
     });
-    expect(deleteCall.filters.find((filter) => filter.type === "in")).toMatchObject({
-      column: "id",
-      value: expect.arrayContaining(["rev-0"]),
-    });
+    expect(typeof (rpc.args.p_revision as Row).id).toBe("string");
 
-    await repo.deleteNote(note.id, fixedClock(T0 + 2000));
+    // Missing note: getNote returns null before any RPC.
+    expect(
+      await repo.saveNote({ id: "missing", title: "Nope" }, fixedClock(T0 + 2000)),
+    ).toBeNull();
+    expect(fake.rpcCalls).toHaveLength(1);
+
+    // A concurrent delete can make the RPC return SQL null even though the
+    // pre-read found the note; saveNote maps that to null.
+    fake.rpcHandler = () => ({ data: null, error: null });
+    expect(
+      await repo.saveNote({ id: note.id, title: "Race" }, fixedClock(T0 + 3000)),
+    ).toBeNull();
+
+    fake.rpcHandler = () => ({
+      data: null,
+      error: { code: "42501", message: "permission denied" },
+    });
+    await expect(
+      repo.saveNote({ id: note.id, title: "Denied" }, fixedClock(T0 + 4000)),
+    ).rejects.toMatchObject({ code: "rpc_failed", table: "notes" });
+
+    await repo.deleteNote(note.id, fixedClock(T0 + 5000));
     const update = fake.callsFor("notes", "update").at(-1);
     expect(update?.filters).toContainEqual({
       type: "eq",
       column: "user_id",
       value: "user-1",
     });
-    expect(update?.values).toMatchObject({ deleted_at: new Date(T0 + 2000).toISOString() });
+    expect(update?.values).toMatchObject({ deleted_at: new Date(T0 + 5000).toISOString() });
   });
 
   it("rejects malformed hosted rows and wraps Supabase errors without leaking raw text", async () => {
@@ -872,8 +950,16 @@ describe("hosted repositories — notes, sources and papers", () => {
     }
   });
 
-  it("adds a source with metadata mapping and bulk-inserts chunks in one call", async () => {
+  it("adds a source and chunks atomically through add_source_atomic with metadata mapping", async () => {
     const { fake, repo } = makeRepo();
+    fake.rpcHandler = (fn, args) => {
+      if (fn !== "add_source_atomic") throw new Error(`unexpected rpc ${fn}`);
+      const source = args.p_source as Row;
+      const chunks = args.p_chunks as Row[];
+      fake.seed("sources", [source]);
+      fake.seed("chunks", chunks);
+      return { data: { duplicate: false, source, chunks }, error: null };
+    };
     const result = await repo.addSource(
       {
         courseId: "course-1",
@@ -894,11 +980,36 @@ describe("hosted repositories — notes, sources and papers", () => {
       pageAnchors: [{ page: 1, start: 0 }],
     });
     expect(result.source.contentHash).toBeTruthy();
+    expect(fake.callsFor("sources", "insert")).toHaveLength(0);
+    expect(fake.callsFor("chunks", "insert")).toHaveLength(0);
+    expect(fake.rpcCalls).toHaveLength(1);
+    const rpc = fake.rpcCalls[0];
+    expect(rpc.fn).toBe("add_source_atomic");
+    expect(rpc.args.p_user_id).toBe("user-1");
+    expect(rpc.args.p_source).toMatchObject({
+      user_id: "user-1",
+      course_id: "course-1",
+      kind: "text",
+      title: "Notes on cells",
+    });
+    expect((rpc.args.p_source as Row).metadata).toMatchObject({
+      originalKind: "markdown",
+      originalName: "cells.md",
+      pageCount: 1,
+      contentHash: result.source.contentHash,
+    });
+    expect(Array.isArray(rpc.args.p_chunks)).toBe(true);
+    const payloadChunks = rpc.args.p_chunks as Row[];
+    expect(payloadChunks).toHaveLength(result.chunks.length);
+    expect(payloadChunks.every((row) => row.user_id === "user-1")).toBe(true);
+    expect(payloadChunks[0]).toMatchObject({
+      source_id: result.source.id,
+      chunk_index: 0,
+      content: expect.stringContaining("Paragraph one"),
+    });
     const sourceRow = fake.rows("sources")[0];
     expect(sourceRow).toMatchObject({ user_id: "user-1", kind: "text" });
     expect((sourceRow.metadata as Record<string, unknown>).originalKind).toBe("markdown");
-    expect(fake.callsFor("chunks", "insert")).toHaveLength(1);
-    expect(Array.isArray(fake.callsFor("chunks", "insert")[0].values)).toBe(true);
     expect(fake.rows("chunks").every((row) => row.user_id === "user-1")).toBe(true);
 
     const chunks = await repo.listChunks(result.source.id);
@@ -912,6 +1023,97 @@ describe("hosted repositories — notes, sources and papers", () => {
 
     await repo.deleteSource(result.source.id, fixedClock(T0));
     expect(fake.rows("sources")[0].deleted_at).toBe(ISO0);
+  });
+
+  it("maps duplicate add_source_atomic results and validates malformed/error responses", async () => {
+    const { fake, repo } = makeRepo();
+    const input = {
+      courseId: "course-1",
+      title: "Notes on cells",
+      kind: "markdown" as const,
+      text: "Paragraph one.",
+    };
+    const existingSourceRow = {
+      id: "source-existing",
+      user_id: "user-1",
+      course_id: "course-1",
+      topic_id: null,
+      kind: "text",
+      title: "Existing source",
+      url: null,
+      storage_path: null,
+      metadata: {
+        contentHash: "hash-1",
+        originalKind: "markdown",
+        text: "Existing",
+        pageAnchors: [],
+        pageCount: 1,
+        originalName: null,
+        blobId: null,
+      },
+      created_at: ISO0,
+      updated_at: ISO0,
+      deleted_at: null,
+    };
+    const existingChunkRow = {
+      id: "chunk-existing",
+      user_id: "user-1",
+      source_id: "source-existing",
+      content: "Existing chunk",
+      chunk_index: 0,
+      token_count: 2,
+      metadata: { page: 1 },
+      created_at: ISO0,
+      updated_at: ISO0,
+    };
+    fake.rpcHandler = () => ({
+      data: {
+        duplicate: true,
+        source: existingSourceRow,
+        chunks: [existingChunkRow],
+      },
+      error: null,
+    });
+    const duplicate = await repo.addSource(input, fixedClock(T0));
+    expect(duplicate.duplicate).toBe(true);
+    expect(duplicate.source).toMatchObject({
+      id: "source-existing",
+      title: "Existing source",
+      contentHash: "hash-1",
+    });
+    expect(duplicate.chunks).toHaveLength(1);
+    expect(duplicate.chunks[0]).toMatchObject({
+      id: "chunk-existing",
+      sourceId: "source-existing",
+      text: "Existing chunk",
+      page: 1,
+    });
+    expect(fake.callsFor("sources", "insert")).toHaveLength(0);
+    expect(fake.callsFor("chunks", "insert")).toHaveLength(0);
+
+    fake.rpcHandler = () => ({ data: { duplicate: "yes" }, error: null });
+    await expect(repo.addSource(input, fixedClock(T0))).rejects.toMatchObject({
+      code: "malformed_row",
+      table: "sources",
+    });
+
+    fake.rpcHandler = () => ({
+      data: { duplicate: false, source: existingSourceRow, chunks: "no" },
+      error: null,
+    });
+    await expect(repo.addSource(input, fixedClock(T0))).rejects.toMatchObject({
+      code: "malformed_row",
+      table: "chunks",
+    });
+
+    fake.rpcHandler = () => ({
+      data: null,
+      error: { message: "Failed to fetch" },
+    });
+    await expect(repo.addSource(input, fixedClock(T0))).rejects.toMatchObject({
+      code: "network",
+      table: "sources",
+    });
   });
 
   it("maps papers and questions, resolves courseId through papers, and updates per-user only", async () => {
@@ -1042,6 +1244,21 @@ describe("hosted repositories — answers, sessions and attempts", () => {
     expect(await repo.listAnswers({ courseId: "course-1", sessionId: "sess-1" })).toHaveLength(1);
     expect(await repo.listAnswers({ courseId: "course-2" })).toHaveLength(0);
 
+    fake.rpcHandler = (fn, args) => {
+      if (fn !== "override_answer_atomic") throw new Error(`unexpected rpc ${fn}`);
+      const patch = args.p_patch as Row;
+      fake.setRows(
+        "answers",
+        fake
+          .rows("answers")
+          .map((entry) =>
+            entry.id === args.p_answer_id ? { ...entry, ...patch } : entry,
+          ),
+      );
+      const overrideRows = args.p_override as Row[];
+      if (overrideRows.length) fake.seed("error_overrides", overrideRows);
+      return { data: null, error: null };
+    };
     await repo.overrideAnswer(
       answer.id,
       { markAwarded: 3, addErrorKind: "term-misuse", removeErrorKind: "no-evidence" },
@@ -1049,15 +1266,53 @@ describe("hosted repositories — answers, sessions and attempts", () => {
     );
     expect(fake.rows("answers")[0].marks_awarded).toBe(3);
     expect(fake.rows("answers")[0].error_kinds).toEqual(["term-misuse"]);
-    const overrideInsert = fake.callsFor("error_overrides", "insert")[0];
-    expect(Array.isArray(overrideInsert.values)).toBe(true);
-    const overrides = overrideInsert.values as Row[];
+    expect(fake.callsFor("answers", "update")).toHaveLength(0);
+    expect(fake.callsFor("error_overrides", "insert")).toHaveLength(0);
+    expect(fake.rpcCalls).toHaveLength(1);
+    const overrideRpc = fake.rpcCalls[0];
+    expect(overrideRpc.fn).toBe("override_answer_atomic");
+    expect(overrideRpc.args.p_user_id).toBe("user-1");
+    expect(overrideRpc.args.p_answer_id).toBe(answer.id);
+    expect(overrideRpc.args.p_patch).toMatchObject({
+      marks_awarded: 3,
+      error_kinds: ["term-misuse"],
+      updated_at: new Date(T0 + 100).toISOString(),
+      criteria_scores: {
+        courseId: "course-1",
+        sessionId: "sess-1",
+        markedBy: "ai",
+      },
+    });
+    expect((overrideRpc.args.p_patch as Row).ai_mark).toBe(3);
+    const overrides = overrideRpc.args.p_override as Row[];
     expect(overrides).toHaveLength(2);
     expect(overrides.map((entry) => [entry.error_kind, entry.note])).toEqual([
       ["term-misuse", "add"],
       ["no-evidence", "remove"],
     ]);
     expect(overrides.every((entry) => entry.user_id === "user-1")).toBe(true);
+    expect(overrides.every((entry) => entry.answer_id === answer.id)).toBe(true);
+    expect(fake.rows("error_overrides")).toHaveLength(2);
+
+    // Missing answers are a no-op before the RPC.
+    await repo.overrideAnswer(
+      "missing",
+      { markAwarded: 1 },
+      fixedClock(T0 + 200),
+    );
+    expect(fake.rpcCalls).toHaveLength(1);
+
+    fake.rpcHandler = () => ({
+      data: null,
+      error: { code: "42501", message: "permission denied" },
+    });
+    await expect(
+      repo.overrideAnswer(
+        answer.id,
+        { markAwarded: 4 },
+        fixedClock(T0 + 300),
+      ),
+    ).rejects.toMatchObject({ code: "rpc_failed", table: "answers" });
   });
 
   it("refuses ai_raw_responses writes unless explicitly server-authorised", async () => {
@@ -1751,32 +2006,6 @@ describe("hosted repositories — course code and topic overrides", () => {
 });
 
 describe("hosted repositories — undo review grade", () => {
-  const reviewSnapshot = {
-    state: 0,
-    stability: 0,
-    difficulty: 0,
-    due: T0,
-    scheduled_days: 0,
-    elapsed_days: 0,
-    last_elapsed_days: 0,
-    learning_steps: 0,
-  };
-
-  function logRow(
-    id: string,
-    options: { cardId?: string; userId?: string; createdAt?: string } = {},
-  ) {
-    return {
-      id,
-      user_id: options.userId ?? "user-1",
-      card_id: options.cardId ?? "card-1",
-      rating: 3,
-      duration_ms: 500,
-      review: reviewSnapshot,
-      created_at: options.createdAt ?? ISO0,
-    };
-  }
-
   function priorCard(): Card {
     return {
       id: "card-1",
@@ -1794,12 +2023,26 @@ describe("hosted repositories — undo review grade", () => {
     };
   }
 
-  it("restores prior fsrs/due/content and deletes only the owner's latest log", async () => {
+  it("restores through undo_review_log_atomic with prior content/fsrs/due payload", async () => {
     const { fake, repo } = makeRepo();
-    fake.seed("cards", [CARD_ROW]);
-    fake.seed("review_logs", [logRow("log-1")]);
     const prior = priorCard();
-
+    const restoredCardRow = {
+      ...CARD_ROW,
+      content: {
+        courseId: prior.courseId,
+        front: prior.front,
+        back: prior.back,
+        sourceChunkIds: prior.sourceChunkIds,
+        suspendedAt: prior.suspendedAt,
+      },
+      fsrs: prior.fsrs,
+      due: new Date(prior.dueAt).toISOString(),
+      updated_at: new Date(T0 + 1000).toISOString(),
+    };
+    fake.rpcHandler = () => ({
+      data: { status: "restored", card: restoredCardRow },
+      error: null,
+    });
     const result = await repo.undoReviewGrade({
       cardId: "card-1",
       logId: "log-1",
@@ -1807,133 +2050,88 @@ describe("hosted repositories — undo review grade", () => {
       now: T0 + 1000,
     });
     expect(result).toBe("restored");
-    expect(fake.rows("review_logs")).toHaveLength(0);
-    const card = fake.rows("cards")[0];
-    expect(card.fsrs).toEqual(prior.fsrs);
-    expect(card.due).toBe(new Date(prior.dueAt).toISOString());
-    expect(card.updated_at).toBe(new Date(T0 + 1000).toISOString());
-    expect(card.content).toMatchObject({
-      courseId: "course-1",
-      front: prior.front,
-      back: prior.back,
-      sourceChunkIds: [],
-      suspendedAt: prior.suspendedAt,
+    expect(fake.rpcCalls).toHaveLength(1);
+    const rpc = fake.rpcCalls[0];
+    expect(rpc.fn).toBe("undo_review_log_atomic");
+    expect(rpc.args).toEqual({
+      p_user_id: "user-1",
+      p_card_id: "card-1",
+      p_log_id: "log-1",
+      p_prior_content: {
+        courseId: "course-1",
+        front: prior.front,
+        back: prior.back,
+        sourceChunkIds: [],
+        suspendedAt: prior.suspendedAt,
+      },
+      p_prior_fsrs: prior.fsrs,
+      p_prior_due: new Date(prior.dueAt).toISOString(),
+      p_now: new Date(T0 + 1000).toISOString(),
     });
-    const logSelect = fake.callsFor("review_logs", "select")[0];
-    expect(logSelect.filters).toContainEqual({ type: "eq", column: "user_id", value: "user-1" });
-    const deleteCall = fake.callsFor("review_logs", "delete")[0];
-    expect(deleteCall.filters).toEqual(
-      expect.arrayContaining([
-        { type: "eq", column: "user_id", value: "user-1" },
-        { type: "eq", column: "id", value: "log-1" },
-      ]),
-    );
-    const updateCall = fake.callsFor("cards", "update")[0];
-    expect(updateCall.filters).toEqual(
-      expect.arrayContaining([
-        { type: "eq", column: "user_id", value: "user-1" },
-        { type: "eq", column: "id", value: "card-1" },
-      ]),
-    );
+    expect(fake.callsFor("review_logs")).toHaveLength(0);
+    expect(fake.callsFor("cards")).toHaveLength(0);
   });
 
-  it("removes only the log when the card is soft-deleted or missing", async () => {
+  it("maps missing/refused/log-only statuses from the RPC without direct writes", async () => {
     const { fake, repo } = makeRepo();
-    fake.seed("cards", [{ ...CARD_ROW, deleted_at: ISO1 }]);
-    fake.seed("review_logs", [logRow("log-1")]);
-    expect(
-      await repo.undoReviewGrade({
+    for (const status of ["missing", "refused", "log-only"] as const) {
+      fake.rpcHandler = () => ({ data: { status }, error: null });
+      expect(
+        await repo.undoReviewGrade({
+          cardId: "card-1",
+          logId: "log-1",
+          priorCard: priorCard(),
+          now: T0,
+        }),
+      ).toBe(status);
+    }
+    expect(fake.rpcCalls).toHaveLength(3);
+    expect(fake.callsFor("review_logs")).toHaveLength(0);
+    expect(fake.callsFor("cards")).toHaveLength(0);
+  });
+
+  it("validates input and surfaces malformed/error RPC results", async () => {
+    const { fake, repo } = makeRepo();
+    await expect(
+      repo.undoReviewGrade({ cardId: "", logId: "log-1", priorCard: priorCard() }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(
+      repo.undoReviewGrade({ cardId: "card-1", logId: "", priorCard: priorCard() }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    expect(fake.rpcCalls).toHaveLength(0);
+
+    fake.rpcHandler = () => ({ data: { status: "weird" }, error: null });
+    await expect(
+      repo.undoReviewGrade({
         cardId: "card-1",
         logId: "log-1",
         priorCard: priorCard(),
-        now: T0 + 1000,
       }),
-    ).toBe("log-only");
-    expect(fake.rows("review_logs")).toHaveLength(0);
-    expect(fake.callsFor("cards", "update")).toHaveLength(0);
+    ).rejects.toMatchObject({ code: "malformed_row", table: "review_logs" });
 
-    fake.setRows("cards", []);
-    fake.seed("review_logs", [logRow("log-2")]);
-    expect(
-      await repo.undoReviewGrade({
-        cardId: "card-1",
-        logId: "log-2",
-        priorCard: priorCard(),
-        now: T0 + 2000,
-      }),
-    ).toBe("log-only");
-    expect(fake.rows("review_logs")).toHaveLength(0);
-    expect(fake.callsFor("cards", "update")).toHaveLength(0);
-  });
-
-  it("refuses an older log and uses id tie-breakers for equal timestamps", async () => {
-    const { fake, repo } = makeRepo();
-    fake.seed("cards", [CARD_ROW]);
-    fake.seed("review_logs", [
-      logRow("log-old", { createdAt: ISO0 }),
-      logRow("log-new", { createdAt: ISO1 }),
-    ]);
-    expect(
-      await repo.undoReviewGrade({
-        cardId: "card-1",
-        logId: "log-old",
-        priorCard: priorCard(),
-        now: T0 + 1000,
-      }),
-    ).toBe("refused");
-    expect(fake.callsFor("review_logs", "delete")).toHaveLength(0);
-    expect(fake.rows("review_logs")).toHaveLength(2);
-
-    fake.setRows("review_logs", [
-      logRow("log-a", { createdAt: ISO0 }),
-      logRow("log-b", { createdAt: ISO0 }),
-    ]);
-    expect(
-      await repo.undoReviewGrade({
-        cardId: "card-1",
-        logId: "log-a",
-        priorCard: priorCard(),
-        now: T0 + 2000,
-      }),
-    ).toBe("refused");
-    expect(
-      await repo.undoReviewGrade({
-        cardId: "card-1",
-        logId: "log-b",
-        priorCard: priorCard(),
-        now: T0 + 2000,
-      }),
-    ).toBe("restored");
-  });
-
-  it("reports a missing log and never touches another user's log", async () => {
-    const { fake, repo } = makeRepo();
-    fake.seed("cards", [CARD_ROW]);
-    expect(
-      await repo.undoReviewGrade({
-        cardId: "card-1",
-        logId: "missing",
-        priorCard: priorCard(),
-        now: T0,
-      }),
-    ).toBe("missing");
-
-    fake.seed("review_logs", [logRow("log-other", { userId: "user-2" })]);
-    expect(
-      await repo.undoReviewGrade({
-        cardId: "card-1",
-        logId: "log-other",
-        priorCard: priorCard(),
-        now: T0,
-      }),
-    ).toBe("missing");
-    expect(fake.rows("review_logs")).toHaveLength(1);
-    expect(fake.callsFor("review_logs", "select")[0].filters).toContainEqual({
-      type: "eq",
-      column: "user_id",
-      value: "user-1",
+    fake.rpcHandler = () => ({
+      data: { status: "restored", card: { id: "bad" } },
+      error: null,
     });
-    expect(fake.callsFor("review_logs", "delete")).toHaveLength(0);
+    await expect(
+      repo.undoReviewGrade({
+        cardId: "card-1",
+        logId: "log-1",
+        priorCard: priorCard(),
+      }),
+    ).rejects.toMatchObject({ code: "malformed_row", table: "cards" });
+
+    fake.rpcHandler = () => ({
+      data: null,
+      error: { message: "Failed to fetch" },
+    });
+    await expect(
+      repo.undoReviewGrade({
+        cardId: "card-1",
+        logId: "log-1",
+        priorCard: priorCard(),
+      }),
+    ).rejects.toMatchObject({ code: "network", table: "review_logs" });
   });
 });
 

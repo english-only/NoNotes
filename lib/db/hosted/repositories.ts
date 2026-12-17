@@ -14,10 +14,11 @@
  * refuses to write it unless explicitly constructed with
  * `{ allowServiceRoleWrites: true }` (server-only callers).
  *
- * Multi-row writes use one `.insert(array)` / `.upsert(array)` call. Supabase
- * over HTTP has no client-side transaction, so multi-step flows (note revision
- * snapshot + prune, course delete fan-out) are sequential calls; the gaps are
- * documented at each method and in DATA_MODEL.md.
+ * Multi-row writes use one `.insert(array)` / `.upsert(array)` call. Flows that
+ * span several writes (note revision snapshot + prune, source + chunks,
+ * course delete fan-out, answer override + audit rows, review undo + card
+ * restore) go through the atomic security definer RPCs in
+ * `supabase/migrations/0004_atomic_writes.sql` so no partial write is visible.
  */
 
 import { systemClock, type Clock } from "@/lib/clock";
@@ -745,6 +746,7 @@ export function createHostedRepositories(
     fn: string,
     args: Record<string, unknown>,
     table = "review_logs",
+    optionsIn: { allowNull?: boolean } = {},
   ): Promise<unknown> {
     if (typeof client.rpc !== "function") {
       throw new HostedRepositoryError(
@@ -764,10 +766,13 @@ export function createHostedRepositories(
     if (result?.error) {
       throw toHostedRepositoryError(table, "rpc", result.error);
     }
-    if (result?.data === null || result?.data === undefined) {
+    if (
+      (result?.data === null || result?.data === undefined) &&
+      !optionsIn.allowNull
+    ) {
       throw malformedRow(table, "RPC returned no data.");
     }
-    return result.data;
+    return result?.data ?? null;
   }
 
   function rowId(row: unknown, table: string): string {
@@ -1054,86 +1059,18 @@ export function createHostedRepositories(
     now: Clock = systemClock,
   ): Promise<void> {
     const at = now();
-    const timestamp = msToIso(at);
-    await run(
-      client
-        .from("user_course_context")
-        .delete()
-        .eq("user_id", uid)
-        .eq("course_id", courseId),
+    // Remove the course context and (unless keepLibrary) soft-delete every
+    // learner-owned course row in one atomic, user-scoped RPC.
+    await runRpc(
+      "delete_course_atomic",
+      {
+        p_user_id: uid,
+        p_course_id: courseId,
+        p_keep_library: Boolean(optionsIn.keepLibrary),
+        p_now: msToIso(at),
+      },
       "user_course_context",
-      "delete",
     );
-    if (optionsIn.keepLibrary) return;
-
-    // Soft-delete the learner's rows tied to the course. There is no client
-    // transaction over HTTP: each statement is user-scoped, and a partial
-    // failure is visible to the caller (retry is safe because deleted_at is
-    // set with `.is("deleted_at", null)`).
-    for (const table of ["notes", "sources", "papers"] as const) {
-      await run(
-        client
-          .from(table)
-          .update({ deleted_at: timestamp, updated_at: timestamp })
-          .eq("user_id", uid)
-          .eq("course_id", courseId)
-          .is("deleted_at", null),
-        table,
-        "update",
-      );
-    }
-
-    // questions have no course_id column; reach them through papers.
-    const papers = await runArray<PaperRow>(
-      client
-        .from("papers")
-        .select("id")
-        .eq("user_id", uid)
-        .eq("course_id", courseId),
-      "papers",
-      "select",
-    );
-    const paperIds = papers.map((row) => rowId(row, "papers"));
-    if (paperIds.length) {
-      await run(
-        client
-          .from("questions")
-          .update({ deleted_at: timestamp, updated_at: timestamp })
-          .eq("user_id", uid)
-          .in("paper_id", paperIds)
-          .is("deleted_at", null),
-        "questions",
-        "update",
-      );
-    }
-
-    // cards store courseId in content JSONB, so filter then update by id.
-    const cardRows = await runArray<Record<string, unknown>>(
-      client
-        .from("cards")
-        .select("id, content")
-        .eq("user_id", uid)
-        .is("deleted_at", null),
-      "cards",
-      "select",
-    );
-    const cardIds = cardRows
-      .filter((row) => {
-        const content = asRecord(row.content, "cards", "content");
-        return content.courseId === courseId;
-      })
-      .map((row) => rowId(row, "cards"));
-    if (cardIds.length) {
-      await run(
-        client
-          .from("cards")
-          .update({ deleted_at: timestamp, updated_at: timestamp })
-          .eq("user_id", uid)
-          .in("id", cardIds),
-        "cards",
-        "update",
-      );
-    }
   }
 
   async function linkedVersionIds(courseId: string): Promise<string[]> {
@@ -1867,24 +1804,8 @@ export function createHostedRepositories(
       return existing;
     }
 
-    await run(
-      client
-        .from("notes")
-        .update({
-          title,
-          blocks: toJsonValue(blocks, "blocks"),
-          updated_at: msToIso(at),
-        })
-        .eq("user_id", uid)
-        .eq("id", existing.id),
-      "notes",
-      "update",
-    );
-
-    // Snapshot the prior content, then prune to the 20 newest revisions. These
-    // are separate HTTP calls (no client transaction); pruning is user-scoped
-    // and idempotent, and a failed prune keeps extra revisions rather than
-    // losing data.
+    // Update the note, snapshot the prior content and prune to the 20 newest
+    // revisions in one atomic RPC (0004_atomic_writes.sql).
     const revision: NoteRevisionRow = {
       id: newId(() => at),
       note_id: existing.id,
@@ -1893,34 +1814,22 @@ export function createHostedRepositories(
       blocks: toJsonValue(existing.blocks, "blocks"),
       created_at: msToIso(existing.updatedAt),
     };
-    await run(
-      client.from("note_revisions").insert(revision),
-      "note_revisions",
-      "insert",
+    const result = await runRpc(
+      "save_note_atomic",
+      {
+        p_user_id: uid,
+        p_note_id: existing.id,
+        p_title: title,
+        p_blocks: toJsonValue(blocks, "blocks"),
+        p_revision: revision,
+        p_now: msToIso(at),
+        p_limit: 20,
+      },
+      "notes",
+      { allowNull: true },
     );
-    const revisions = await runArray<Record<string, unknown>>(
-      client
-        .from("note_revisions")
-        .select("id, created_at")
-        .eq("user_id", uid)
-        .eq("note_id", existing.id)
-        .order("created_at", { ascending: false }),
-      "note_revisions",
-      "select",
-    );
-    const stale = revisions.slice(20).map((row) => rowId(row, "note_revisions"));
-    if (stale.length) {
-      await run(
-        client
-          .from("note_revisions")
-          .delete()
-          .eq("user_id", uid)
-          .in("id", stale),
-        "note_revisions",
-        "delete",
-      );
-    }
-    return updated;
+    if (result === null) return null;
+    return mapNoteRow(asRecord(result, "notes", "rpc result"));
   }
 
   async function deleteNote(noteId: string, now: Clock = systemClock): Promise<void> {
@@ -2041,14 +1950,35 @@ export function createHostedRepositories(
       updated_at: msToIso(at),
     }));
 
-    await run(client.from("sources").insert(sourceRow), "sources", "insert");
-    // Chunks are inserted in one bulk call. Without a server RPC the source
-    // insert and chunk insert are two HTTP requests; a chunk failure is
-    // surfaced to the caller rather than silently swallowed.
-    if (chunkRows.length) {
-      await run(client.from("chunks").insert(chunkRows), "chunks", "insert");
+    // Duplicate check, source insert and chunk bulk-insert happen in one
+    // atomic RPC so a bad chunk never leaves an orphan source row.
+    const resultData = await runRpc(
+      "add_source_atomic",
+      {
+        p_user_id: uid,
+        p_source: sourceRow,
+        p_chunks: chunkRows,
+      },
+      "sources",
+    );
+    const result = asRecord(resultData, "sources", "rpc result");
+    if (typeof result.duplicate !== "boolean") {
+      throw malformedRow(
+        "sources",
+        "RPC result must include boolean duplicate.",
+      );
     }
-    return { source: mapSourceRow(sourceRow), chunks, duplicate: false };
+    const source = mapSourceRow(
+      asRecord(result.source, "sources", "rpc result source"),
+    );
+    if (!Array.isArray(result.chunks)) {
+      throw malformedRow(
+        "chunks",
+        "RPC result chunks must be an array.",
+      );
+    }
+    const mappedChunks = result.chunks.map((row) => mapChunkRow(row));
+    return { source, chunks: mappedChunks, duplicate: result.duplicate };
   }
 
   async function listChunks(sourceId: string): Promise<Chunk[]> {
@@ -2573,15 +2503,6 @@ export function createHostedRepositories(
       updated_at: msToIso(at),
     };
     if (updated.markedBy === "ai") update.ai_mark = updated.markAwarded;
-    await run(
-      client
-        .from("answers")
-        .update(update)
-        .eq("user_id", uid)
-        .eq("id", answerId),
-      "answers",
-      "update",
-    );
 
     const overrideRows: ErrorOverrideRow[] = [];
     if (patch.addErrorKind) {
@@ -2606,13 +2527,19 @@ export function createHostedRepositories(
         updated_at: msToIso(at),
       });
     }
-    if (overrideRows.length) {
-      await run(
-        client.from("error_overrides").insert(overrideRows),
-        "error_overrides",
-        "insert",
-      );
-    }
+    // Answer patch + override audit rows are one atomic function call; a bad
+    // override row rolls back the answer update too. A void RPC returns null.
+    await runRpc(
+      "override_answer_atomic",
+      {
+        p_user_id: uid,
+        p_answer_id: answerId,
+        p_patch: update,
+        p_override: overrideRows,
+      },
+      "answers",
+      { allowNull: true },
+    );
   }
 
   async function saveAiRawResponse(
@@ -3278,95 +3205,49 @@ export function createHostedRepositories(
   }): Promise<"restored" | "log-only" | "refused" | "missing"> {
     if (!input.cardId) throw invalidInput("A card id is required.");
     if (!input.logId) throw invalidInput("A review log id is required.");
-    const logRow = await runMaybe<ReviewLogRow>(
-      client
-        .from("review_logs")
-        .select("*")
-        .eq("user_id", uid)
-        .eq("id", input.logId)
-        .maybeSingle(),
-      "review_logs",
-      "select",
-    );
-    if (!logRow) return "missing";
-    const logRecord = asRecord(logRow, "review_logs", "row");
-    if (logRecord.card_id !== input.cardId) return "refused";
-
-    const cardLogs = await runArray<Record<string, unknown>>(
-      client
-        .from("review_logs")
-        .select("id, created_at")
-        .eq("user_id", uid)
-        .eq("card_id", input.cardId)
-        .order("created_at", { ascending: false }),
-      "review_logs",
-      "select",
-    );
-    let latest: { id: string; reviewedAt: number } | null = null;
-    for (const row of cardLogs) {
-      const id = rowId(row, "review_logs");
-      const reviewedAt = isoToMs(row.created_at, "review_logs", "created_at");
-      if (
-        latest === null ||
-        reviewedAt > latest.reviewedAt ||
-        (reviewedAt === latest.reviewedAt && id > latest.id)
-      ) {
-        latest = { id, reviewedAt };
-      }
-    }
-    if (!latest || latest.id !== input.logId) return "refused";
-
-    await run(
-      client
-        .from("review_logs")
-        .delete()
-        .eq("user_id", uid)
-        .eq("id", input.logId),
-      "review_logs",
-      "delete",
-    );
-
-    const cardRow = await runMaybe<CardRow>(
-      client
-        .from("cards")
-        .select("*")
-        .eq("user_id", uid)
-        .eq("id", input.cardId)
-        .maybeSingle(),
-      "cards",
-      "select",
-    );
-    if (!cardRow) return "log-only";
-    const cardRecord = asRecord(cardRow, "cards", "row");
-    if (cardRecord.deleted_at !== null && cardRecord.deleted_at !== undefined) {
-      return "log-only";
-    }
-
-    const existingContent = asRecord(cardRecord.content ?? {}, "cards", "content");
-    const content = {
-      ...existingContent,
-      courseId: input.priorCard.courseId,
-      front: input.priorCard.front,
-      back: input.priorCard.back,
-      sourceChunkIds: input.priorCard.sourceChunkIds,
-      suspendedAt: input.priorCard.suspendedAt,
-    };
     const at = input.now ?? systemClock();
-    await run(
-      client
-        .from("cards")
-        .update({
-          content: toJsonValue(content, "content"),
-          fsrs: toJsonValue(input.priorCard.fsrs, "fsrs"),
-          due: msToIso(input.priorCard.dueAt),
-          updated_at: msToIso(at),
-        })
-        .eq("user_id", uid)
-        .eq("id", input.cardId),
-      "cards",
-      "update",
+    const priorContent = toJsonValue(
+      {
+        courseId: input.priorCard.courseId,
+        front: input.priorCard.front,
+        back: input.priorCard.back,
+        sourceChunkIds: input.priorCard.sourceChunkIds,
+        suspendedAt: input.priorCard.suspendedAt,
+      },
+      "content",
     );
-    return "restored";
+    // Ownership check, latest-log guard, log delete and card restore happen in
+    // one atomic RPC so a concurrent review cannot be silently overwritten.
+    const resultData = await runRpc(
+      "undo_review_log_atomic",
+      {
+        p_user_id: uid,
+        p_card_id: input.cardId,
+        p_log_id: input.logId,
+        p_prior_content: priorContent,
+        p_prior_fsrs: toJsonValue(input.priorCard.fsrs, "fsrs"),
+        p_prior_due: msToIso(input.priorCard.dueAt),
+        p_now: msToIso(at),
+      },
+      "review_logs",
+    );
+    const result = asRecord(resultData, "review_logs", "rpc result");
+    const status = result.status;
+    if (
+      status !== "restored" &&
+      status !== "log-only" &&
+      status !== "refused" &&
+      status !== "missing"
+    ) {
+      throw malformedRow(
+        "review_logs",
+        "RPC result must include a known undo status.",
+      );
+    }
+    if (status === "restored") {
+      mapCardRow(asRecord(result.card, "cards", "rpc result card"));
+    }
+    return status;
   }
 
   // ── Study / tutor / plan ──────────────────────────────────────────────
