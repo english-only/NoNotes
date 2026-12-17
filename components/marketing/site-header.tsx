@@ -3,17 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
-import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import { MARKETING_NAV } from "@/components/marketing/site";
 import {
   LiquidCta,
@@ -61,14 +53,28 @@ function getFocusable(root: HTMLElement): HTMLElement[] {
 export function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+
+  const closeMenu = useCallback(() => {
+    setOpen(false);
+    requestAnimationFrame(() => triggerRef.current?.focus());
+  }, []);
 
   useEffect(() => {
     if (!open) return;
+    const root = sheetRef.current;
+    if (!root) return;
+    const closeButton = root.querySelector<HTMLElement>("[data-menu-close]");
+    closeButton?.focus();
+
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeMenu();
+        return;
+      }
       if (event.key !== "Tab") return;
-      const root = sheetRef.current;
-      if (!root) return;
       const focusable = getFocusable(root);
       if (focusable.length === 0) return;
       const first = focusable[0];
@@ -88,7 +94,7 @@ export function SiteHeader() {
     };
     document.addEventListener("keydown", handleKeyDown, true);
     return () => document.removeEventListener("keydown", handleKeyDown, true);
-  }, [open]);
+  }, [open, closeMenu]);
 
   return (
     <header className="glass-veiled glass-veiled-edge sticky top-0 z-40">
@@ -145,58 +151,70 @@ export function SiteHeader() {
           </LiquidCta>
         </div>
 
-        <Sheet onOpenChange={setOpen} open={open}>
-          <SheetTrigger
-            aria-label="Open navigation menu"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border bg-card text-ink md:hidden"
-          >
-            <Menu aria-hidden="true" className="size-5" />
-          </SheetTrigger>
-          <SheetContent
-            className="flex flex-col"
-            showCloseButton={false}
-            side="right"
-          >
-            <div className="flex min-h-0 flex-1 flex-col" ref={sheetRef}>
-              <SheetHeader className="flex flex-row items-center justify-between gap-3 border-b border-border">
-                <SheetTitle className="font-heading text-lg font-semibold">
+        <button
+          aria-controls="mobile-marketing-menu"
+          aria-expanded={open}
+          aria-label="Open navigation menu"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border bg-card text-ink md:hidden"
+          onClick={() => setOpen(true)}
+          ref={triggerRef}
+          type="button"
+        >
+          <Menu aria-hidden="true" className="size-5" />
+        </button>
+
+        {open
+          ? createPortal(
+          <>
+            <div
+              aria-hidden="true"
+              className="fixed inset-0 z-40 bg-black/35 md:hidden"
+              onClick={closeMenu}
+            />
+            <div
+              aria-label="Menu"
+              aria-modal="true"
+              className="glass-overlay fixed inset-y-0 right-0 z-50 flex w-[min(20rem,calc(100vw-2rem))] flex-col border-l border-border md:hidden"
+              id="mobile-marketing-menu"
+              ref={sheetRef}
+              role="dialog"
+            >
+              <div className="flex flex-row items-center justify-between gap-3 border-b border-border px-4 py-4">
+                <p className="font-heading text-lg font-semibold text-foreground">
                   Menu
-                </SheetTitle>
-                <SheetClose
-                  render={
-                    <Button
-                      aria-label="Close navigation menu"
-                      className="size-11"
-                      size="icon-lg"
-                      variant="ghost"
-                    />
-                  }
+                </p>
+                <button
+                  aria-label="Close navigation menu"
+                  className="inline-flex size-11 items-center justify-center rounded-lg text-foreground hover:bg-secondary"
+                  data-menu-close=""
+                  onClick={closeMenu}
+                  type="button"
                 >
                   <X aria-hidden="true" className="size-5" />
-                </SheetClose>
-              </SheetHeader>
+                </button>
+              </div>
 
               <nav
                 aria-label="Mobile"
                 className="flex flex-1 flex-col gap-1 px-4 py-2"
               >
-              {MARKETING_NAV.map((item) => (
-                <Link
-                  aria-current={
-                    isActive(pathname, item.href) ? "page" : undefined
-                  }
-                  className={
-                    isActive(pathname, item.href)
-                      ? "flex min-h-11 items-center rounded-lg bg-accent px-3 text-lg font-medium text-primary"
-                      : "flex min-h-11 items-center rounded-lg px-3 text-lg font-medium text-ink hover:bg-secondary"
-                  }
-                  href={item.href}
-                  key={item.href}
-                  onClick={() => setOpen(false)}
-                >
-                  {item.label}
-                </Link>
-              ))}
+                {MARKETING_NAV.map((item) => (
+                  <Link
+                    aria-current={
+                      isActive(pathname, item.href) ? "page" : undefined
+                    }
+                    className={
+                      isActive(pathname, item.href)
+                        ? "flex min-h-11 items-center rounded-lg bg-accent px-3 text-lg font-medium text-primary"
+                        : "flex min-h-11 items-center rounded-lg px-3 text-lg font-medium text-ink hover:bg-secondary"
+                    }
+                    href={item.href}
+                    key={item.href}
+                    onClick={() => setOpen(false)}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
                 <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
                   <Link
                     className="flex min-h-11 items-center justify-center rounded-lg border border-border bg-card px-4 text-base font-semibold text-ink"
@@ -215,8 +233,10 @@ export function SiteHeader() {
                 </div>
               </nav>
             </div>
-          </SheetContent>
-        </Sheet>
+          </>,
+          document.body,
+        )
+          : null}
       </div>
     </header>
   );
