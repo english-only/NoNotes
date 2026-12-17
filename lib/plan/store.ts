@@ -10,6 +10,8 @@
  * decides (A-13).
  */
 
+import { resolveRepositoryAccess } from "@/lib/db/backend-access";
+import { notifyMananDataChanged } from "@/lib/db/events";
 import { getMananDatabase } from "@/lib/db/manan/database";
 import type {
   PlanBlock,
@@ -42,9 +44,35 @@ export async function replacePlannedBlocks(
   range: { from: string; to: string },
   now = Date.now(),
 ): Promise<ReplaceResult> {
-  const db = getMananDatabase();
   const minutes = (value: number) =>
     Math.max(5, Math.min(180, Math.round(value)));
+  const access = await resolveRepositoryAccess();
+  if (access.kind === "hosted") {
+    const repository = access.repository;
+    const existing = (await repository.listPlanBlocks(range.from, range.to)).filter(
+      (block) =>
+        block.date >= range.from &&
+        block.date <= range.to &&
+        block.state === "planned",
+    );
+    for (const block of existing) {
+      await repository.deletePlanBlock(block.id, () => now);
+    }
+    const nextInputs = inputs.map((input) => ({
+      date: input.date,
+      kind: input.kind,
+      courseId: input.courseId,
+      topicId: input.topicId,
+      minutes: minutes(input.minutes),
+      order: input.order,
+    }));
+    if (nextInputs.length) {
+      await repository.addPlanBlocks(nextInputs, () => now);
+    }
+    notifyMananDataChanged();
+    return { removed: existing.length, added: nextInputs.length };
+  }
+  const db = getMananDatabase();
   const rows: PlanBlock[] = inputs.map((input) => ({
     id: newId(() => now),
     date: input.date,
@@ -96,8 +124,32 @@ export async function movePlanBlock(
   toDate: string,
   options: { spread: number; now?: number },
 ): Promise<MoveResult> {
-  const db = getMananDatabase();
   const now = options.now ?? Date.now();
+  const access = await resolveRepositoryAccess();
+  if (access.kind === "hosted") {
+    const repository = access.repository;
+    const blocks = await repository.listPlanBlocks();
+    const block = blocks.find((entry) => entry.id === blockId);
+    if (!block) return { ok: false, reason: "That block no longer exists." };
+    if (!canMoveBlock(block, toDate, options.spread)) {
+      return {
+        ok: false,
+        reason: `Spread is ${options.spread} ${options.spread === 1 ? "day" : "days"}. Raise it to move this block further.`,
+      };
+    }
+    const movedFrom = block.movedFrom ?? block.date;
+    await repository.updatePlanBlock(
+      blockId,
+      { date: toDate, movedFrom },
+      () => now,
+    );
+    notifyMananDataChanged();
+    return {
+      ok: true,
+      block: { ...block, date: toDate, movedFrom, updatedAt: now },
+    };
+  }
+  const db = getMananDatabase();
   return db.transaction("rw", db.planBlocks, async () => {
     const block = await db.planBlocks.get(blockId);
     if (!block) return { ok: false, reason: "That block no longer exists." };
@@ -123,6 +175,12 @@ export async function setPlanBlockState(
   state: PlanBlockState,
   now = Date.now(),
 ): Promise<void> {
+  const access = await resolveRepositoryAccess();
+  if (access.kind === "hosted") {
+    await access.repository.updatePlanBlock(blockId, { state }, () => now);
+    notifyMananDataChanged();
+    return;
+  }
   await getMananDatabase().planBlocks.update(blockId, { state, updatedAt: now });
 }
 
@@ -140,6 +198,24 @@ export async function restorePlanBlock(
   date: string,
   now = Date.now(),
 ): Promise<void> {
+  const access = await resolveRepositoryAccess();
+  if (access.kind === "hosted") {
+    const repository = access.repository;
+    const blocks = await repository.listPlanBlocks();
+    const block = blocks.find((entry) => entry.id === blockId);
+    if (!block) return;
+    await repository.updatePlanBlock(
+      blockId,
+      {
+        date,
+        state: "planned",
+        movedFrom: block.movedFrom ?? block.date,
+      },
+      () => now,
+    );
+    notifyMananDataChanged();
+    return;
+  }
   const db = getMananDatabase();
   const block = await db.planBlocks.get(blockId);
   if (!block) return;
@@ -153,5 +229,11 @@ export async function restorePlanBlock(
 }
 
 export async function deletePlanBlock(blockId: string): Promise<void> {
+  const access = await resolveRepositoryAccess();
+  if (access.kind === "hosted") {
+    await access.repository.deletePlanBlock(blockId);
+    notifyMananDataChanged();
+    return;
+  }
   await getMananDatabase().planBlocks.delete(blockId);
 }

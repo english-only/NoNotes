@@ -10,7 +10,6 @@ import { PageFrame } from "@/app/(workspace)/_components/page-frame";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/manan/toast";
-import { getMananDatabase } from "@/lib/db/manan/client";
 import { dateKey, formatTime } from "@/lib/dates";
 import {
   checkMetricIntegrity,
@@ -210,7 +209,6 @@ export function MetricDetail({ metricId }: { metricId: string }) {
   };
 
   const refresh = () => {
-    getMananDatabase();
     setAnchor(Date.now());
     setReloadKey((value) => value + 1);
   };

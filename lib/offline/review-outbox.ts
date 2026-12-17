@@ -17,16 +17,15 @@
 "use client";
 
 import { isSupabaseConfigured } from "@/lib/auth/config";
-import { createSupabaseBrowserClient } from "@/lib/db/hosted/client";
+import { getActiveHostedRepository } from "@/lib/db/active-backend";
+import { HostedAuthRequiredError } from "@/lib/db/errors";
 import {
   HostedRepositoryError,
-  createHostedRepositories,
   scheduleHostedReview,
   toHostedReviewSnapshot,
   type HostedRepositories,
   type HostedReviewSnapshot,
   type ReviewResult,
-  type SupabaseLike,
 } from "@/lib/db/hosted/repositories";
 import { reviewCard as reviewCardLocal } from "@/lib/db/manan/repositories";
 import { systemClock } from "@/lib/clock";
@@ -36,6 +35,8 @@ import { newId } from "@/lib/ids";
 import {
   enqueueOutboxEntry,
   flushOutbox,
+  listOutboxEntries,
+  removeOutboxEntry,
   type TimeInput,
 } from "./outbox";
 
@@ -95,6 +96,30 @@ export async function enqueueReviewGrade(
 }
 
 /**
+ * Remove a queued review grade by its client-generated logId. Used when the
+ * learner undoes a grade that was only queued offline and never reached the
+ * idempotent RPC. Returns true when at least one entry was removed.
+ */
+export async function cancelQueuedReviewGrade(logId: string): Promise<boolean> {
+  if (!logId) return false;
+  const entries = await listOutboxEntries(REVIEW_OUTBOX_KIND);
+  let removed = false;
+  for (const entry of entries) {
+    const payload = entry.payload;
+    if (
+      payload &&
+      typeof payload === "object" &&
+      !Array.isArray(payload) &&
+      (payload as { logId?: unknown }).logId === logId
+    ) {
+      await removeOutboxEntry(entry.id);
+      removed = true;
+    }
+  }
+  return removed;
+}
+
+/**
  * Replay queued review grades through the idempotent RPC. Success and
  * duplicates both remove the entry; network errors leave it for the next
  * flush. Returns the number of entries processed this run.
@@ -141,27 +166,7 @@ function isTransientHostedError(cause: unknown): boolean {
  * caller can fall back to the local/demo Dexie path.
  */
 export async function resolveHostedRepository(): Promise<HostedRepositories | null> {
-  if (!isSupabaseConfigured()) return null;
-  const client = createSupabaseBrowserClient();
-  if (!client) return null;
-  try {
-    const auth = (
-      client as unknown as {
-        auth?: { getUser?: () => Promise<{ data?: { user?: { id?: string } | null } | null; error?: unknown }> };
-      }
-    ).auth;
-    if (!auth || typeof auth.getUser !== "function") return null;
-    const { data, error } = await auth.getUser();
-    if (error) return null;
-    const userId = data?.user?.id;
-    if (typeof userId !== "string" || !userId) return null;
-    return createHostedRepositories(
-      client as unknown as SupabaseLike,
-      userId,
-    );
-  } catch {
-    return null;
-  }
+  return getActiveHostedRepository();
 }
 
 export type GradeCardWithOutboxInput = {
@@ -189,12 +194,19 @@ function browserOnline(): boolean {
 export async function gradeCardWithOutbox(
   input: GradeCardWithOutboxInput,
 ): Promise<ReviewResult | null> {
-  const repo = input.repo ?? (await resolveHostedRepository());
+  let repo = input.repo;
   if (!repo) {
-    return reviewCardLocal(input.cardId, input.rating, {
-      elapsedMs: input.elapsedMs,
-      now: input.now,
-    });
+    const hosted = await resolveHostedRepository();
+    if (!hosted) {
+      if (isSupabaseConfigured()) {
+        throw new HostedAuthRequiredError();
+      }
+      return reviewCardLocal(input.cardId, input.rating, {
+        elapsedMs: input.elapsedMs,
+        now: input.now,
+      });
+    }
+    repo = hosted;
   }
 
   const at = input.now ?? systemClock();

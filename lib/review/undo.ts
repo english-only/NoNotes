@@ -6,9 +6,18 @@
  * card's latest — a second grade from another tab means the older one is not
  * safe to reverse. No card is resurrected: if it was deleted, only the log is
  * removed.
+ *
+ * Hosted mode delegates to the hosted repository. A grade queued offline in
+ * the outbox never reached the idempotent RPC, so undo cancels that entry and
+ * checks the hosted card instead of looking for a review log.
  */
 
+import { isSupabaseConfigured } from "@/lib/auth/config";
+import { getActiveHostedRepository } from "@/lib/db/active-backend";
+import { HostedAuthRequiredError } from "@/lib/db/errors";
+import { notifyMananDataChanged } from "@/lib/db/events";
 import { getMananDatabase } from "@/lib/db/manan/client";
+import type { HostedRepositories } from "@/lib/db/hosted/repositories";
 import type { Card } from "@/lib/db/manan/schema";
 
 export type UndoInput = {
@@ -20,7 +29,7 @@ export type UndoInput = {
 
 export type UndoResult = "restored" | "log-only" | "refused" | "missing";
 
-export async function undoReviewGrade(input: UndoInput): Promise<UndoResult> {
+async function undoLocalReviewGrade(input: UndoInput): Promise<UndoResult> {
   const db = getMananDatabase();
   const at = input.now ?? Date.now();
 
@@ -59,4 +68,49 @@ export async function undoReviewGrade(input: UndoInput): Promise<UndoResult> {
   );
 
   return result;
+}
+
+async function undoHostedReviewGrade(
+  repository: HostedRepositories,
+  input: UndoInput,
+): Promise<UndoResult> {
+  const at = input.now ?? Date.now();
+  const { cancelQueuedReviewGrade } = await import(
+    "@/lib/offline/review-outbox"
+  );
+  const cancelled = await cancelQueuedReviewGrade(input.logId);
+  if (cancelled) {
+    // The grade never reached the hosted RPC, so the hosted card was not
+    // updated by it. Cancel the replay and mirror the local deleted-card rule:
+    // a missing/deleted card only loses its queued review.
+    const card = await repository.getCard(input.cardId);
+    if (!card || card.deletedAt !== null) {
+      notifyMananDataChanged();
+      return "log-only";
+    }
+    notifyMananDataChanged();
+    return "restored";
+  }
+
+  const result = await repository.undoReviewGrade({
+    cardId: input.cardId,
+    logId: input.logId,
+    priorCard: input.priorCard,
+    now: at,
+  });
+  if (result === "restored" || result === "log-only") {
+    notifyMananDataChanged();
+  }
+  return result;
+}
+
+export async function undoReviewGrade(input: UndoInput): Promise<UndoResult> {
+  const repository = await getActiveHostedRepository();
+  if (repository) {
+    return undoHostedReviewGrade(repository, input);
+  }
+  if (isSupabaseConfigured()) {
+    throw new HostedAuthRequiredError();
+  }
+  return undoLocalReviewGrade(input);
 }

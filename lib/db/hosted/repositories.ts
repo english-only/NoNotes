@@ -29,6 +29,7 @@ import { newId } from "@/lib/ids";
 import { MINUTES_PER_SESSION_CAP } from "@/lib/study/time-rules";
 import type {
   Answer,
+  AnswerFeedback,
   Card,
   CardFsrsState,
   Chunk,
@@ -358,6 +359,25 @@ export type HostedRecordAnswerInput = {
   rawResponseId?: string | null;
 };
 
+export type HostedAttemptAnswerInput = {
+  questionId: string;
+  courseId: string;
+  text: string;
+  seconds: number;
+  markTotal: number;
+  attemptId: string;
+};
+
+export type HostedMarkingPatch = {
+  markAwarded: number;
+  criterionMarks: CriterionMark[];
+  feedback: AnswerFeedback | null;
+  errorKinds: ErrorKind[];
+  markedBy: MarkedBy;
+  isEstimate: boolean;
+  rawResponseId: string | null;
+};
+
 export type HostedSubmitAttemptResult = {
   submitted: boolean;
   attempt: ExamAttempt | null;
@@ -374,6 +394,7 @@ export interface HostedRepositories {
   // Courses / syllabus
   listCourses(): Promise<Course[]>;
   getCourse(courseId: string): Promise<Course | null>;
+  findCourseByCode(code: string): Promise<Course | null>;
   addCourse(
     input: HostedAddCourseInput,
     options?: HostedAddCourseOptions,
@@ -397,6 +418,25 @@ export interface HostedRepositories {
     courseId: string,
     options?: { includeArchived?: boolean },
   ): Promise<Topic[]>;
+  getTopic(topicId: string): Promise<Topic | null>;
+  createTopic(
+    input: {
+      courseId: string;
+      title: string;
+      summary?: string;
+      moduleId?: string | null;
+    },
+    now?: Clock,
+  ): Promise<Topic>;
+  updateTopic(
+    topicId: string,
+    patch: Partial<
+      Pick<Topic, "title" | "summary" | "order" | "state" | "archivedAt">
+    >,
+    now?: Clock,
+  ): Promise<void>;
+  archiveTopic(topicId: string, now?: Clock): Promise<void>;
+  restoreTopic(topicId: string, now?: Clock): Promise<void>;
   setTopicState(topicId: string, state: TopicState, now?: Clock): Promise<void>;
   markContentPointCovered(
     courseId: string,
@@ -423,6 +463,7 @@ export interface HostedRepositories {
   // Sources / chunks
   listSources(courseId?: string): Promise<Source[]>;
   getSource(sourceId: string): Promise<Source | null>;
+  getChunk(chunkId: string): Promise<Chunk | null>;
   addSource(
     input: HostedAddSourceInput,
     now?: Clock,
@@ -468,6 +509,15 @@ export interface HostedRepositories {
   ): Promise<void>;
   deleteQuestion(questionId: string, now?: Clock): Promise<void>;
   recordAnswer(input: HostedRecordAnswerInput, now?: Clock): Promise<Answer>;
+  createAttemptAnswers(
+    inputs: HostedAttemptAnswerInput[],
+    now?: Clock,
+  ): Promise<Answer[]>;
+  writeAnswerMarking(
+    answerId: string,
+    patch: HostedMarkingPatch,
+    now?: Clock,
+  ): Promise<void>;
   getAnswer(answerId: string): Promise<Answer | null>;
   listAnswers(
     filter?: {
@@ -519,6 +569,11 @@ export interface HostedRepositories {
     input: { markAwarded: number | null; markedBy: MarkedBy },
     now?: Clock,
   ): Promise<HostedSubmitAttemptResult>;
+  finishAttemptOnce(
+    attemptId: string,
+    input: { markAwarded: number | null; markedBy: MarkedBy },
+    now?: Clock,
+  ): Promise<boolean>;
   listExamDates(): Promise<HostedExamDate[]>;
   addExamDate(
     input: { courseId?: string | null; title: string; examAt: number },
@@ -554,6 +609,12 @@ export interface HostedRepositories {
   suspendCard(cardId: string, suspended: boolean, now?: Clock): Promise<void>;
   deleteCard(cardId: string, now?: Clock): Promise<void>;
   listReviewLogs(options?: { since?: number; courseId?: string }): Promise<ReviewLog[]>;
+  undoReviewGrade(input: {
+    cardId: string;
+    logId: string;
+    priorCard: Card;
+    now?: number;
+  }): Promise<"restored" | "log-only" | "refused" | "missing">;
 
   // Study / tutor / plan
   recordStudySession(
@@ -883,6 +944,12 @@ export function createHostedRepositories(
     return row ? mapCourseRow(row) : null;
   }
 
+  async function findCourseByCode(code: string): Promise<Course | null> {
+    if (!code) return null;
+    const courses = await listCourses();
+    return courses.find((course) => course.code === code) ?? null;
+  }
+
   async function addCourse(
     input: HostedAddCourseInput,
     optionsIn: HostedAddCourseOptions = {},
@@ -1196,37 +1263,162 @@ export function createHostedRepositories(
     return { modules, points, progress };
   }
 
-  async function listTopics(courseId: string): Promise<Topic[]> {
+  function isTopicStateValue(value: unknown): value is TopicState {
+    return (
+      value === "untouched" || value === "studied" || value === "revised"
+    );
+  }
+
+  function asSettingsObject(value: Json | undefined): Record<string, Json> {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    return value as Record<string, Json>;
+  }
+
+  function parseStoredTopic(
+    value: unknown,
+    fallbackCourseId?: string,
+  ): Topic | null {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const record = value as Record<string, unknown>;
+    if (typeof record.id !== "string" || !record.id) return null;
+    if (typeof record.title !== "string") return null;
+    const courseId =
+      typeof record.courseId === "string" && record.courseId
+        ? record.courseId
+        : fallbackCourseId;
+    if (!courseId) return null;
+    const createdAt =
+      typeof record.createdAt === "number" && Number.isFinite(record.createdAt)
+        ? record.createdAt
+        : 0;
+    const updatedAt =
+      typeof record.updatedAt === "number" && Number.isFinite(record.updatedAt)
+        ? record.updatedAt
+        : createdAt;
+    return {
+      id: record.id,
+      courseId,
+      moduleId: typeof record.moduleId === "string" ? record.moduleId : null,
+      title: record.title,
+      summary: typeof record.summary === "string" ? record.summary : "",
+      order:
+        typeof record.order === "number" && Number.isFinite(record.order)
+          ? record.order
+          : 0,
+      state: isTopicStateValue(record.state) ? record.state : "untouched",
+      archivedAt:
+        typeof record.archivedAt === "number" &&
+        Number.isFinite(record.archivedAt)
+          ? record.archivedAt
+          : null,
+      createdAt,
+      updatedAt,
+      deletedAt:
+        typeof record.deletedAt === "number" &&
+        Number.isFinite(record.deletedAt)
+          ? record.deletedAt
+          : null,
+    };
+  }
+
+  function parseCustomTopics(
+    settings: Record<string, Json>,
+  ): Record<string, Topic[]> {
+    const raw = asSettingsObject(settings.customTopicsByCourse);
+    const out: Record<string, Topic[]> = {};
+    for (const [courseId, value] of Object.entries(raw)) {
+      if (!Array.isArray(value)) continue;
+      const topics: Topic[] = [];
+      for (const entry of value) {
+        const topic = parseStoredTopic(entry, courseId);
+        if (topic) topics.push(topic);
+      }
+      out[courseId] = topics;
+    }
+    return out;
+  }
+
+  type TopicOverride = {
+    title?: string;
+    summary?: string;
+    order?: number;
+    state?: TopicState;
+    archivedAt?: number | null;
+  };
+
+  function parseTopicOverride(value: unknown): TopicOverride | null {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const record = value as Record<string, unknown>;
+    const out: TopicOverride = {};
+    if (typeof record.title === "string") out.title = record.title;
+    if (typeof record.summary === "string") out.summary = record.summary;
+    if (typeof record.order === "number" && Number.isFinite(record.order)) {
+      out.order = record.order;
+    }
+    if (isTopicStateValue(record.state)) out.state = record.state;
+    if (record.archivedAt === null) {
+      out.archivedAt = null;
+    } else if (
+      typeof record.archivedAt === "number" &&
+      Number.isFinite(record.archivedAt)
+    ) {
+      out.archivedAt = record.archivedAt;
+    }
+    return out;
+  }
+
+  function parseTopicOverrides(
+    settings: Record<string, Json>,
+  ): Record<string, TopicOverride> {
+    const raw = asSettingsObject(settings.topicOverrides);
+    const out: Record<string, TopicOverride> = {};
+    for (const [topicId, value] of Object.entries(raw)) {
+      const override = parseTopicOverride(value);
+      if (override) out[topicId] = override;
+    }
+    return out;
+  }
+
+  async function listTopics(
+    courseId: string,
+    optionsIn: { includeArchived?: boolean } = {},
+  ): Promise<Topic[]> {
     const versionIds = await linkedVersionIds(courseId);
-    if (!versionIds.length) return [];
-    const moduleRows = await runArray<Record<string, unknown>>(
-      client
-        .from("syllabus_modules")
-        .select("id")
-        .in("syllabus_version_id", versionIds),
-      "syllabus_modules",
-      "select",
-    );
+    const moduleRows = versionIds.length
+      ? await runArray<Record<string, unknown>>(
+          client
+            .from("syllabus_modules")
+            .select("id")
+            .in("syllabus_version_id", versionIds),
+          "syllabus_modules",
+          "select",
+        )
+      : [];
     const moduleIds = moduleRows.map((row) => rowId(row, "syllabus_modules"));
-    if (!moduleIds.length) return [];
-    const catalogTopics = await runArray<Record<string, unknown>>(
-      client
-        .from("topics")
-        .select("*")
-        .in("syllabus_module_id", moduleIds)
-        .order("sort_order", { ascending: true }),
-      "topics",
-      "select",
-    );
-    if (!catalogTopics.length) return [];
+    const catalogTopics = moduleIds.length
+      ? await runArray<Record<string, unknown>>(
+          client
+            .from("topics")
+            .select("*")
+            .in("syllabus_module_id", moduleIds)
+            .order("sort_order", { ascending: true }),
+          "topics",
+          "select",
+        )
+      : [];
     const topicIds = catalogTopics.map((row) => rowId(row, "topics"));
 
     const [pointRows, progressRows, settingsRow] = await Promise.all([
-      runArray<Record<string, unknown>>(
-        client.from("content_points").select("id, topic_id").in("topic_id", topicIds),
-        "content_points",
-        "select",
-      ),
+      topicIds.length
+        ? runArray<Record<string, unknown>>(
+            client
+              .from("content_points")
+              .select("id, topic_id")
+              .in("topic_id", topicIds),
+            "content_points",
+            "select",
+          )
+        : Promise.resolve([] as Record<string, unknown>[]),
       runArray<ProgressRow>(
         client
           .from("progress")
@@ -1254,25 +1446,218 @@ export function createHostedRepositories(
       pointsByTopic.set(topicId, list);
     }
     const settings = parseSettingsRecord(settingsRow);
-    const topicStates =
-      settings.topicStates && typeof settings.topicStates === "object" && !Array.isArray(settings.topicStates)
-        ? (settings.topicStates as Record<string, unknown>)
-        : {};
+    const topicStates = asSettingsObject(settings.topicStates);
+    const topicOverrides = parseTopicOverrides(settings);
+    const customTopics = (parseCustomTopics(settings)[courseId] ?? []).filter(
+      (topic) => topic.deletedAt === null,
+    );
 
-    const topics = catalogTopics.map((row) => {
+    const catalogMapped = catalogTopics.map((row) => {
       const id = rowId(row, "topics");
       const points = pointsByTopic.get(id) ?? [];
       const covered = points.some((pointId) => coveredPoints.has(pointId));
-      const override = topicStates[id];
-      const state: TopicState =
-        override === "untouched" || override === "studied" || override === "revised"
-          ? override
-          : covered
-            ? "studied"
-            : "untouched";
-      return mapTopicCatalogRow(row, courseId, state);
+      const override = topicOverrides[id];
+      const overrideState = topicStates[id] ?? override?.state;
+      const state: TopicState = isTopicStateValue(overrideState)
+        ? overrideState
+        : covered
+          ? "studied"
+          : "untouched";
+      const base = mapTopicCatalogRow(row, courseId, state);
+      if (!override) return base;
+      return {
+        ...base,
+        title: override.title !== undefined ? override.title : base.title,
+        summary:
+          override.summary !== undefined ? override.summary : base.summary,
+        order: override.order !== undefined ? override.order : base.order,
+        archivedAt:
+          override.archivedAt !== undefined
+            ? override.archivedAt
+            : base.archivedAt,
+      };
     });
-    return topics.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+
+    return [...catalogMapped, ...customTopics]
+      .filter(
+        (topic) => optionsIn.includeArchived || topic.archivedAt === null,
+      )
+      .sort(
+        (a, b) => a.order - b.order || a.title.localeCompare(b.title),
+      );
+  }
+
+  async function getTopic(topicId: string): Promise<Topic | null> {
+    if (!topicId) return null;
+    const settingsRow = await readSettingsRow();
+    const settings = parseSettingsRecord(settingsRow);
+    const custom = parseCustomTopics(settings);
+    for (const topics of Object.values(custom)) {
+      const match = topics.find((topic) => topic.id === topicId);
+      if (match) return match.deletedAt === null ? match : null;
+    }
+
+    const topicRow = await runMaybe<Record<string, unknown>>(
+      client.from("topics").select("*").eq("id", topicId).maybeSingle(),
+      "topics",
+      "select",
+    );
+    if (!topicRow) return null;
+    const record = asRecord(topicRow, "topics", "row");
+    const moduleId = record.syllabus_module_id;
+    if (typeof moduleId !== "string" || !moduleId) return null;
+    const moduleRow = await runMaybe<Record<string, unknown>>(
+      client
+        .from("syllabus_modules")
+        .select("*")
+        .eq("id", moduleId)
+        .maybeSingle(),
+      "syllabus_modules",
+      "select",
+    );
+    if (!moduleRow) return null;
+    const moduleRecord = asRecord(moduleRow, "syllabus_modules", "row");
+    const versionId = moduleRecord.syllabus_version_id;
+    if (typeof versionId !== "string" || !versionId) return null;
+    const links = await runArray<CourseSyllabusRow>(
+      client
+        .from("course_syllabus")
+        .select("course_id")
+        .eq("syllabus_version_id", versionId)
+        .limit(1),
+      "course_syllabus",
+      "select",
+    );
+    const firstLink = links[0] as unknown as Record<string, unknown> | undefined;
+    const courseId = firstLink?.course_id;
+    if (typeof courseId !== "string" || !courseId) return null;
+    const topics = await listTopics(courseId, { includeArchived: true });
+    return topics.find((topic) => topic.id === topicId) ?? null;
+  }
+
+  async function createTopic(
+    input: {
+      courseId: string;
+      title: string;
+      summary?: string;
+      moduleId?: string | null;
+    },
+    now: Clock = systemClock,
+  ): Promise<Topic> {
+    if (!input.courseId) throw invalidInput("A course is required for a topic.");
+    const at = now();
+    const siblings = await listTopics(input.courseId, { includeArchived: true });
+    const topic: Topic = {
+      id: newId(() => at),
+      courseId: input.courseId,
+      moduleId: input.moduleId ?? null,
+      title: input.title,
+      summary: input.summary ?? "",
+      order: siblings.length,
+      state: "untouched",
+      archivedAt: null,
+      createdAt: at,
+      updatedAt: at,
+      deletedAt: null,
+    };
+    const existing = await readSettingsRow();
+    const settings = parseSettingsRecord(existing);
+    const custom = parseCustomTopics(settings);
+    const next = {
+      ...custom,
+      [input.courseId]: [...(custom[input.courseId] ?? []), topic],
+    };
+    await writeSettings(
+      {
+        ...settings,
+        customTopicsByCourse: toJsonValue(next, "customTopicsByCourse"),
+      },
+      existing,
+      at,
+    );
+    return topic;
+  }
+
+  async function updateTopic(
+    topicId: string,
+    patch: Partial<
+      Pick<Topic, "title" | "summary" | "order" | "state" | "archivedAt">
+    >,
+    now: Clock = systemClock,
+  ): Promise<void> {
+    if (!topicId) throw invalidInput("Topic id is required.");
+    if (patch.state !== undefined && !isTopicStateValue(patch.state)) {
+      throw invalidInput("Unknown topic state.");
+    }
+    const at = now();
+    const existing = await readSettingsRow();
+    const settings = parseSettingsRecord(existing);
+    const custom = parseCustomTopics(settings);
+    for (const [courseId, topics] of Object.entries(custom)) {
+      const index = topics.findIndex((topic) => topic.id === topicId);
+      if (index < 0) continue;
+      const current = topics[index]!;
+      const updated: Topic = {
+        ...current,
+        ...(patch.title !== undefined ? { title: patch.title } : {}),
+        ...(patch.summary !== undefined ? { summary: patch.summary } : {}),
+        ...(patch.order !== undefined ? { order: patch.order } : {}),
+        ...(patch.state !== undefined ? { state: patch.state } : {}),
+        ...(patch.archivedAt !== undefined
+          ? { archivedAt: patch.archivedAt }
+          : {}),
+        updatedAt: at,
+      };
+      const nextTopics = [...topics];
+      nextTopics[index] = updated;
+      const nextCustom = { ...custom, [courseId]: nextTopics };
+      await writeSettings(
+        {
+          ...settings,
+          customTopicsByCourse: toJsonValue(nextCustom, "customTopicsByCourse"),
+        },
+        existing,
+        at,
+      );
+      return;
+    }
+
+    const overrides = parseTopicOverrides(settings);
+    const currentOverride = overrides[topicId] ?? {};
+    const nextOverride: TopicOverride = { ...currentOverride };
+    if (patch.title !== undefined) nextOverride.title = patch.title;
+    if (patch.summary !== undefined) nextOverride.summary = patch.summary;
+    if (patch.order !== undefined) nextOverride.order = patch.order;
+    if (patch.archivedAt !== undefined) {
+      nextOverride.archivedAt = patch.archivedAt;
+    }
+    overrides[topicId] = nextOverride;
+
+    const topicStates = asSettingsObject(settings.topicStates);
+    if (patch.state !== undefined) topicStates[topicId] = patch.state;
+
+    const nextSettings: Record<string, Json> = {
+      ...settings,
+      topicOverrides: toJsonValue(overrides, "topicOverrides"),
+    };
+    if (patch.state !== undefined) {
+      nextSettings.topicStates = toJsonValue(topicStates, "topicStates");
+    }
+    await writeSettings(nextSettings, existing, at);
+  }
+
+  async function archiveTopic(
+    topicId: string,
+    now: Clock = systemClock,
+  ): Promise<void> {
+    await updateTopic(topicId, { archivedAt: now() }, now);
+  }
+
+  async function restoreTopic(
+    topicId: string,
+    now: Clock = systemClock,
+  ): Promise<void> {
+    await updateTopic(topicId, { archivedAt: null }, now);
   }
 
   async function setTopicState(
@@ -1281,22 +1666,37 @@ export function createHostedRepositories(
     now: Clock = systemClock,
   ): Promise<void> {
     if (!topicId) throw invalidInput("Topic id is required.");
-    if (state !== "untouched" && state !== "studied" && state !== "revised") {
+    if (!isTopicStateValue(state)) {
       throw invalidInput("Unknown topic state.");
     }
     const existing = await readSettingsRow();
     const settings = parseSettingsRecord(existing);
-    const current =
-      settings.topicStates &&
-      typeof settings.topicStates === "object" &&
-      !Array.isArray(settings.topicStates)
-        ? (settings.topicStates as Record<string, Json>)
-        : {};
+    const custom = parseCustomTopics(settings);
+    const at = now();
+    for (const [courseId, topics] of Object.entries(custom)) {
+      const index = topics.findIndex((topic) => topic.id === topicId);
+      if (index < 0) continue;
+      const nextTopics = [...topics];
+      nextTopics[index] = { ...topics[index]!, state, updatedAt: at };
+      await writeSettings(
+        {
+          ...settings,
+          customTopicsByCourse: toJsonValue(
+            { ...custom, [courseId]: nextTopics },
+            "customTopicsByCourse",
+          ),
+        },
+        existing,
+        at,
+      );
+      return;
+    }
+    const current = asSettingsObject(settings.topicStates);
     const next = {
       ...settings,
       topicStates: { ...current, [topicId]: state },
     };
-    await writeSettings(next, existing, now());
+    await writeSettings(next, existing, at);
   }
 
   async function markContentPointCovered(
@@ -1568,6 +1968,21 @@ export function createHostedRepositories(
       "select",
     );
     return row ? mapSourceRow(row) : null;
+  }
+
+  async function getChunk(chunkId: string): Promise<Chunk | null> {
+    if (!chunkId) return null;
+    const row = await runMaybe<ChunkRow>(
+      client
+        .from("chunks")
+        .select("*")
+        .eq("user_id", uid)
+        .eq("id", chunkId)
+        .maybeSingle(),
+      "chunks",
+      "select",
+    );
+    return row ? mapChunkRow(row) : null;
   }
 
   async function addSource(
@@ -1983,6 +2398,100 @@ export function createHostedRepositories(
     return mapAnswerRow(row);
   }
 
+  async function createAttemptAnswers(
+    inputs: HostedAttemptAnswerInput[],
+    now: Clock = systemClock,
+  ): Promise<Answer[]> {
+    if (!inputs.length) return [];
+    for (const input of inputs) {
+      if (!input.questionId) throw invalidInput("A question is required.");
+    }
+    const at = now();
+    const answers: Answer[] = inputs.map((input) => ({
+      id: newId(() => at),
+      questionId: input.questionId,
+      courseId: input.courseId,
+      sessionId: null,
+      attemptId: input.attemptId,
+      text: input.text,
+      wordCount: countWords(input.text),
+      seconds: Math.max(0, Math.round(input.seconds)),
+      markedBy: "none",
+      markAwarded: null,
+      markTotal: input.markTotal,
+      criterionMarks: [],
+      feedback: null,
+      errorKinds: [],
+      isEstimate: false,
+      rawResponseId: null,
+      createdAt: at,
+      updatedAt: at,
+    }));
+    const rows: AnswerRow[] = answers.map((answer) => ({
+      id: answer.id,
+      user_id: uid,
+      question_id: answer.questionId,
+      response: answer.text,
+      marks_awarded: answer.markAwarded,
+      mark_total: answer.markTotal,
+      ai_mark: null,
+      is_estimate: answer.isEstimate,
+      criteria_scores: serializeAnswerExtras(answer),
+      error_kinds: answer.errorKinds,
+      quoted_answer: null,
+      next_step: null,
+      feedback: null,
+      ai_raw_response_id: null,
+      created_at: msToIso(at),
+      updated_at: msToIso(at),
+      deleted_at: null,
+    }));
+    await run(client.from("answers").insert(rows), "answers", "insert");
+    return rows.map((row) => mapAnswerRow(row));
+  }
+
+  async function writeAnswerMarking(
+    answerId: string,
+    patch: HostedMarkingPatch,
+    now: Clock = systemClock,
+  ): Promise<void> {
+    const existing = await getAnswer(answerId);
+    if (!existing) return;
+    const at = now();
+    const updated: Answer = {
+      ...existing,
+      markAwarded: patch.markAwarded,
+      criterionMarks: patch.criterionMarks,
+      feedback: patch.feedback,
+      errorKinds: patch.errorKinds,
+      markedBy: patch.markedBy,
+      isEstimate: patch.isEstimate,
+      rawResponseId: patch.rawResponseId,
+      updatedAt: at,
+    };
+    const update: Record<string, unknown> = {
+      marks_awarded: updated.markAwarded,
+      ai_mark: updated.markedBy === "ai" ? updated.markAwarded : null,
+      is_estimate: updated.isEstimate,
+      criteria_scores: serializeAnswerExtras(updated),
+      error_kinds: updated.errorKinds,
+      quoted_answer: updated.feedback?.quoted ?? null,
+      next_step: updated.feedback?.nextStep ?? null,
+      feedback: updated.feedback?.summary ?? null,
+      ai_raw_response_id: updated.rawResponseId,
+      updated_at: msToIso(at),
+    };
+    await run(
+      client
+        .from("answers")
+        .update(update)
+        .eq("user_id", uid)
+        .eq("id", answerId),
+      "answers",
+      "update",
+    );
+  }
+
   async function getAnswer(answerId: string): Promise<Answer | null> {
     const row = await runMaybe<AnswerRow>(
       client
@@ -2350,6 +2859,15 @@ export function createHostedRepositories(
       submitted: false,
       attempt: current ? mapExamAttemptRow(current) : null,
     };
+  }
+
+  async function finishAttemptOnce(
+    attemptId: string,
+    input: { markAwarded: number | null; markedBy: MarkedBy },
+    now: Clock = systemClock,
+  ): Promise<boolean> {
+    const result = await submitExamAttempt(attemptId, input, now);
+    return result.submitted;
   }
 
   async function listExamDates(): Promise<HostedExamDate[]> {
@@ -2752,6 +3270,105 @@ export function createHostedRepositories(
     return rows.map((row) => mapReviewLogRow(row));
   }
 
+  async function undoReviewGrade(input: {
+    cardId: string;
+    logId: string;
+    priorCard: Card;
+    now?: number;
+  }): Promise<"restored" | "log-only" | "refused" | "missing"> {
+    if (!input.cardId) throw invalidInput("A card id is required.");
+    if (!input.logId) throw invalidInput("A review log id is required.");
+    const logRow = await runMaybe<ReviewLogRow>(
+      client
+        .from("review_logs")
+        .select("*")
+        .eq("user_id", uid)
+        .eq("id", input.logId)
+        .maybeSingle(),
+      "review_logs",
+      "select",
+    );
+    if (!logRow) return "missing";
+    const logRecord = asRecord(logRow, "review_logs", "row");
+    if (logRecord.card_id !== input.cardId) return "refused";
+
+    const cardLogs = await runArray<Record<string, unknown>>(
+      client
+        .from("review_logs")
+        .select("id, created_at")
+        .eq("user_id", uid)
+        .eq("card_id", input.cardId)
+        .order("created_at", { ascending: false }),
+      "review_logs",
+      "select",
+    );
+    let latest: { id: string; reviewedAt: number } | null = null;
+    for (const row of cardLogs) {
+      const id = rowId(row, "review_logs");
+      const reviewedAt = isoToMs(row.created_at, "review_logs", "created_at");
+      if (
+        latest === null ||
+        reviewedAt > latest.reviewedAt ||
+        (reviewedAt === latest.reviewedAt && id > latest.id)
+      ) {
+        latest = { id, reviewedAt };
+      }
+    }
+    if (!latest || latest.id !== input.logId) return "refused";
+
+    await run(
+      client
+        .from("review_logs")
+        .delete()
+        .eq("user_id", uid)
+        .eq("id", input.logId),
+      "review_logs",
+      "delete",
+    );
+
+    const cardRow = await runMaybe<CardRow>(
+      client
+        .from("cards")
+        .select("*")
+        .eq("user_id", uid)
+        .eq("id", input.cardId)
+        .maybeSingle(),
+      "cards",
+      "select",
+    );
+    if (!cardRow) return "log-only";
+    const cardRecord = asRecord(cardRow, "cards", "row");
+    if (cardRecord.deleted_at !== null && cardRecord.deleted_at !== undefined) {
+      return "log-only";
+    }
+
+    const existingContent = asRecord(cardRecord.content ?? {}, "cards", "content");
+    const content = {
+      ...existingContent,
+      courseId: input.priorCard.courseId,
+      front: input.priorCard.front,
+      back: input.priorCard.back,
+      sourceChunkIds: input.priorCard.sourceChunkIds,
+      suspendedAt: input.priorCard.suspendedAt,
+    };
+    const at = input.now ?? systemClock();
+    await run(
+      client
+        .from("cards")
+        .update({
+          content: toJsonValue(content, "content"),
+          fsrs: toJsonValue(input.priorCard.fsrs, "fsrs"),
+          due: msToIso(input.priorCard.dueAt),
+          updated_at: msToIso(at),
+        })
+        .eq("user_id", uid)
+        .eq("id", input.cardId),
+      "cards",
+      "update",
+    );
+    return "restored";
+  }
+
   // ── Study / tutor / plan ──────────────────────────────────────────────
 
   async function recordStudySession(
@@ -3099,8 +3716,14 @@ export function createHostedRepositories(
     addCourse,
     updateCourse,
     deleteCourse,
+    findCourseByCode,
     listSyllabusForCourse,
     listTopics,
+    getTopic,
+    createTopic,
+    updateTopic,
+    archiveTopic,
+    restoreTopic,
     setTopicState,
     markContentPointCovered,
     listSyllabusVersions,
@@ -3112,6 +3735,7 @@ export function createHostedRepositories(
     deleteNote,
     listSources,
     getSource,
+    getChunk,
     addSource,
     listChunks,
     deleteSource,
@@ -3125,6 +3749,8 @@ export function createHostedRepositories(
     updateQuestion,
     deleteQuestion,
     recordAnswer,
+    createAttemptAnswers,
+    writeAnswerMarking,
     getAnswer,
     listAnswers,
     overrideAnswer,
@@ -3137,6 +3763,7 @@ export function createHostedRepositories(
     getExamAttempt,
     listExamAttempts,
     submitExamAttempt,
+    finishAttemptOnce,
     listExamDates,
     addExamDate,
     deleteExamDate,
@@ -3150,6 +3777,7 @@ export function createHostedRepositories(
     suspendCard,
     deleteCard,
     listReviewLogs,
+    undoReviewGrade,
     recordStudySession,
     listStudySessions,
     listTutorThreads,

@@ -5,14 +5,15 @@
  * the parsed paper structure (meta), the attempt drafts (meta), one bulk write
  * for the answers at submit, and the marking patch for an existing answer.
  *
- * Every multi-row write is one transaction. The parent agent should fold
- * `createAttemptAnswers` and `writeAnswerMarking` into
- * `lib/db/manan/repositories.ts` in the next data round; they are here because
- * the Exams screen must not edit the shared repository while other areas use it.
+ * Local mode uses one Dexie transaction per multi-row write. Hosted mode
+ * dispatches through the active hosted repository (batch answer insert,
+ * owner-scoped marking update, one-submission attempt update).
  */
 
 import { systemClock, type Clock } from "@/lib/clock";
 import { newId } from "@/lib/ids";
+import { resolveRepositoryAccess } from "@/lib/db/backend-access";
+import { notifyMananDataChanged } from "@/lib/db/events";
 import { getMananDatabase } from "@/lib/db/manan/database";
 import { countWords, getMeta, setMeta, deleteMeta } from "@/lib/db/manan/repositories";
 import type {
@@ -87,6 +88,36 @@ export async function createAttemptAnswers(
   now: Clock = systemClock,
 ): Promise<Answer[]> {
   if (!rows.length) return [];
+  const access = await resolveRepositoryAccess();
+  if (access.kind === "hosted") {
+    const repository = access.repository;
+    const answers =
+      typeof repository.createAttemptAnswers === "function"
+        ? await repository.createAttemptAnswers(rows, now)
+        : await (async () => {
+            const out: Answer[] = [];
+            for (const row of rows) {
+              out.push(
+                await repository.recordAnswer(
+                  {
+                    questionId: row.questionId,
+                    courseId: row.courseId,
+                    text: row.text,
+                    seconds: row.seconds,
+                    markTotal: row.markTotal,
+                    attemptId: row.attemptId,
+                    markedBy: "none",
+                    markAwarded: null,
+                  },
+                  now,
+                ),
+              );
+            }
+            return out;
+          })();
+    notifyMananDataChanged();
+    return answers;
+  }
   const at = now();
   const database = getMananDatabase();
   const answers: Answer[] = rows.map((row) => ({
@@ -131,6 +162,12 @@ export async function writeAnswerMarking(
   patch: MarkingPatch,
   now: Clock = systemClock,
 ): Promise<void> {
+  const access = await resolveRepositoryAccess();
+  if (access.kind === "hosted") {
+    await access.repository.writeAnswerMarking(answerId, patch, now);
+    notifyMananDataChanged();
+    return;
+  }
   const database = getMananDatabase();
   await database.transaction("rw", [database.answers], async () => {
     await database.answers.update(answerId, {
@@ -152,6 +189,16 @@ export async function finishAttemptOnce(
   input: { markAwarded: number | null; markedBy: MarkedBy },
   now: Clock = systemClock,
 ): Promise<boolean> {
+  const access = await resolveRepositoryAccess();
+  if (access.kind === "hosted") {
+    const repository = access.repository;
+    const submitted =
+      typeof repository.finishAttemptOnce === "function"
+        ? await repository.finishAttemptOnce(attemptId, input, now)
+        : (await repository.submitExamAttempt(attemptId, input, now)).submitted;
+    if (submitted) notifyMananDataChanged();
+    return submitted;
+  }
   const database = getMananDatabase();
   return database.transaction("rw", [database.examAttempts], async () => {
     const attempt = await database.examAttempts.get(attemptId);

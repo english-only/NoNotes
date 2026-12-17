@@ -70,6 +70,16 @@ export function useMananQuery<T>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, nonce]);
 
+  // Hosted writes go through Supabase, not Dexie, so `liveQuery` cannot see
+  // them. The repository facade announces committed hosted writes; bumping
+  // the nonce re-runs the querier while keeping Dexie liveQuery for local mode.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onDataChanged = () => setNonce((value) => value + 1);
+    window.addEventListener("manan:data-changed", onDataChanged);
+    return () => window.removeEventListener("manan:data-changed", onDataChanged);
+  }, []);
+
   return {
     data,
     loading,

@@ -3,6 +3,7 @@
  * learner can jump to the paragraph the card came from (SPEC [12.5]).
  */
 
+import { resolveRepositoryAccess } from "@/lib/db/backend-access";
 import { getMananDatabase } from "@/lib/db/manan/client";
 
 export type CardSource = {
@@ -12,20 +13,35 @@ export type CardSource = {
   href: string;
 };
 
-export async function resolveCardSource(
-  chunkIds: string[],
-): Promise<CardSource | null> {
-  if (chunkIds.length === 0) return null;
-  const db = getMananDatabase();
-  const chunk = await db.chunks.get(chunkIds[0]);
-  if (!chunk) return null;
-  const source = await db.sources.get(chunk.sourceId);
-  if (!source || source.deletedAt !== null) return null;
-  const page = chunk.page;
+function toCardSource(
+  source: { id: string; title: string },
+  page: number | null,
+): CardSource {
   return {
     sourceId: source.id,
     title: source.title,
     page,
     href: `/library/${source.id}${page ? `?page=${page}` : ""}`,
   };
+}
+
+export async function resolveCardSource(
+  chunkIds: string[],
+): Promise<CardSource | null> {
+  if (chunkIds.length === 0) return null;
+  const access = await resolveRepositoryAccess();
+  if (access.kind === "hosted") {
+    const repository = access.repository;
+    const chunk = await repository.getChunk(chunkIds[0]!);
+    if (!chunk) return null;
+    const source = await repository.getSource(chunk.sourceId);
+    if (!source || source.deletedAt !== null) return null;
+    return toCardSource(source, chunk.page);
+  }
+  const db = getMananDatabase();
+  const chunk = await db.chunks.get(chunkIds[0]);
+  if (!chunk) return null;
+  const source = await db.sources.get(chunk.sourceId);
+  if (!source || source.deletedAt !== null) return null;
+  return toCardSource(source, chunk.page);
 }

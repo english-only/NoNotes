@@ -39,6 +39,22 @@ describe("useMananQuery", () => {
     expect(result.current.error).toBeNull();
   });
 
+  it("re-runs the querier when a hosted write announces manan:data-changed", async () => {
+    let value = 0;
+    const { result } = renderHook(() =>
+      useMananQuery(async () => [value], [], [] as number[]),
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.data).toEqual([0]);
+
+    value = 1;
+    act(() => {
+      window.dispatchEvent(new CustomEvent("manan:data-changed"));
+    });
+    await waitFor(() => expect(result.current.data).toEqual([1]));
+    expect(result.current.error).toBeNull();
+  });
+
   it("surfaces a query error and recovers on reload", async () => {
     let fail = true;
     const { result } = renderHook(() =>

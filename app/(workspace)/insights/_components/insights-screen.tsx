@@ -16,7 +16,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageFrame } from "@/app/(workspace)/_components/page-frame";
-import { getMananDatabase } from "@/lib/db/manan/client";
 import {
   buildMetrics,
   buildSummary,
@@ -153,7 +152,6 @@ export function InsightsScreen() {
   };
 
   const refresh = () => {
-    getMananDatabase();
     setAnchor(Date.now());
     setReloadKey((value) => value + 1);
   };

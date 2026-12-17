@@ -1613,3 +1613,579 @@ describe("hosted repositories — study, tutor and plan", () => {
     expect((await repo.listPlanBlocks())[0].id).toBe(blocks[1].id);
   });
 });
+
+describe("hosted repositories — course code and topic overrides", () => {
+  it("finds an enrolled course by its Manan code", async () => {
+    const { fake, repo } = makeRepo();
+    fake.seed("courses", [COURSE_ROW]);
+    fake.seed("user_course_context", [
+      {
+        id: "ctx-1",
+        user_id: "user-1",
+        course_id: "course-1",
+        syllabus_version_id: null,
+        cohort: null,
+        settings: {},
+        created_at: ISO0,
+        updated_at: ISO0,
+      },
+    ]);
+    expect(await repo.findCourseByCode("biology")).toMatchObject({
+      id: "course-1",
+      code: "biology",
+    });
+    expect(await repo.findCourseByCode("missing")).toBeNull();
+    expect(await repo.findCourseByCode("")).toBeNull();
+  });
+
+  it("persists custom topics and catalog overrides in user_settings", async () => {
+    const { fake, repo } = makeRepo();
+    fake.seed("course_syllabus", [
+      { id: "cs1", course_id: "course-1", syllabus_version_id: "sv-1", is_primary: true, created_at: ISO0 },
+    ]);
+    fake.seed("syllabus_modules", [
+      { id: "m1", syllabus_version_id: "sv-1", code: "M1", title: "Cells", sort_order: 1, created_at: ISO0, updated_at: ISO0 },
+    ]);
+    fake.seed("topics", [
+      { id: "t1", syllabus_module_id: "m1", code: "T1", title: "Cell theory", sort_order: 1, created_at: ISO0, updated_at: ISO0 },
+    ]);
+
+    const created = await repo.createTopic(
+      { courseId: "course-1", title: "My topic", summary: "Own notes" },
+      fixedClock(T0),
+    );
+    expect(created).toMatchObject({
+      courseId: "course-1",
+      moduleId: null,
+      title: "My topic",
+      summary: "Own notes",
+      order: 1,
+      state: "untouched",
+      archivedAt: null,
+      createdAt: T0,
+      updatedAt: T0,
+      deletedAt: null,
+    });
+    expect(fake.rows("user_settings")[0]).toMatchObject({ user_id: "user-1" });
+    expect(
+      (fake.rows("user_settings")[0].settings as Row).customTopicsByCourse,
+    ).toMatchObject({
+      "course-1": [{ id: created.id, title: "My topic" }],
+    });
+
+    let listed = await repo.listTopics("course-1");
+    expect(listed.map((topic) => topic.id).sort()).toEqual(["t1", created.id].sort());
+    expect(await repo.getTopic(created.id)).toEqual(created);
+    expect(await repo.getTopic("t1")).toMatchObject({
+      id: "t1",
+      courseId: "course-1",
+      title: "Cell theory",
+      state: "untouched",
+    });
+    expect(await repo.getTopic("missing")).toBeNull();
+
+    await repo.updateTopic(
+      created.id,
+      { title: "Renamed", summary: "Updated", order: 0, state: "revised" },
+      fixedClock(T0 + 1000),
+    );
+    listed = await repo.listTopics("course-1");
+    expect(listed.find((topic) => topic.id === created.id)).toMatchObject({
+      title: "Renamed",
+      summary: "Updated",
+      order: 0,
+      state: "revised",
+      updatedAt: T0 + 1000,
+    });
+
+    await repo.setTopicState(created.id, "studied", fixedClock(T0 + 2000));
+    expect(
+      (await repo.listTopics("course-1")).find((topic) => topic.id === created.id)?.state,
+    ).toBe("studied");
+
+    await repo.archiveTopic(created.id, fixedClock(T0 + 3000));
+    expect((await repo.listTopics("course-1")).some((topic) => topic.id === created.id)).toBe(false);
+    const archivedList = await repo.listTopics("course-1", { includeArchived: true });
+    expect(archivedList.find((topic) => topic.id === created.id)?.archivedAt).toBe(T0 + 3000);
+
+    await repo.restoreTopic(created.id, fixedClock(T0 + 4000));
+    expect(
+      (await repo.listTopics("course-1")).find((topic) => topic.id === created.id)?.archivedAt,
+    ).toBeNull();
+
+    // Catalog topic overrides preserve existing state/progress behavior.
+    await repo.updateTopic(
+      "t1",
+      { title: "Cell theory v2", summary: "Catalog summary", order: 5, state: "revised" },
+      fixedClock(T0 + 5000),
+    );
+    const catalog = await repo.listTopics("course-1");
+    expect(catalog.find((topic) => topic.id === "t1")).toMatchObject({
+      title: "Cell theory v2",
+      summary: "Catalog summary",
+      order: 5,
+      state: "revised",
+    });
+    await repo.setTopicState("t1", "studied", fixedClock(T0 + 6000));
+    expect((await repo.listTopics("course-1")).find((topic) => topic.id === "t1")?.state).toBe(
+      "studied",
+    );
+    await repo.archiveTopic("t1", fixedClock(T0 + 7000));
+    expect(await repo.listTopics("course-1")).toHaveLength(1);
+    expect(
+      (await repo.listTopics("course-1", { includeArchived: true })).find(
+        (topic) => topic.id === "t1",
+      )?.archivedAt,
+    ).toBe(T0 + 7000);
+  });
+
+  it("returns custom topics even when the course has no catalog versions", async () => {
+    const { repo } = makeRepo();
+    const created = await repo.createTopic(
+      { courseId: "course-custom", title: "Custom only", summary: "No catalog" },
+      fixedClock(T0),
+    );
+    expect(created.order).toBe(0);
+    expect(await repo.listTopics("course-custom")).toEqual([created]);
+  });
+});
+
+describe("hosted repositories — undo review grade", () => {
+  const reviewSnapshot = {
+    state: 0,
+    stability: 0,
+    difficulty: 0,
+    due: T0,
+    scheduled_days: 0,
+    elapsed_days: 0,
+    last_elapsed_days: 0,
+    learning_steps: 0,
+  };
+
+  function logRow(
+    id: string,
+    options: { cardId?: string; userId?: string; createdAt?: string } = {},
+  ) {
+    return {
+      id,
+      user_id: options.userId ?? "user-1",
+      card_id: options.cardId ?? "card-1",
+      rating: 3,
+      duration_ms: 500,
+      review: reviewSnapshot,
+      created_at: options.createdAt ?? ISO0,
+    };
+  }
+
+  function priorCard(): Card {
+    return {
+      id: "card-1",
+      courseId: "course-1",
+      topicId: null,
+      front: "What is a cell?",
+      back: "The basic unit of life.",
+      sourceChunkIds: [],
+      fsrs: { ...(CARD_ROW.fsrs as CardFsrsState), reps: 0, state: 0, stability: 0, difficulty: 0, due: T0 },
+      dueAt: T0 + 60_000,
+      suspendedAt: T0 + 250,
+      createdAt: T0,
+      updatedAt: T0,
+      deletedAt: null,
+    };
+  }
+
+  it("restores prior fsrs/due/content and deletes only the owner's latest log", async () => {
+    const { fake, repo } = makeRepo();
+    fake.seed("cards", [CARD_ROW]);
+    fake.seed("review_logs", [logRow("log-1")]);
+    const prior = priorCard();
+
+    const result = await repo.undoReviewGrade({
+      cardId: "card-1",
+      logId: "log-1",
+      priorCard: prior,
+      now: T0 + 1000,
+    });
+    expect(result).toBe("restored");
+    expect(fake.rows("review_logs")).toHaveLength(0);
+    const card = fake.rows("cards")[0];
+    expect(card.fsrs).toEqual(prior.fsrs);
+    expect(card.due).toBe(new Date(prior.dueAt).toISOString());
+    expect(card.updated_at).toBe(new Date(T0 + 1000).toISOString());
+    expect(card.content).toMatchObject({
+      courseId: "course-1",
+      front: prior.front,
+      back: prior.back,
+      sourceChunkIds: [],
+      suspendedAt: prior.suspendedAt,
+    });
+    const logSelect = fake.callsFor("review_logs", "select")[0];
+    expect(logSelect.filters).toContainEqual({ type: "eq", column: "user_id", value: "user-1" });
+    const deleteCall = fake.callsFor("review_logs", "delete")[0];
+    expect(deleteCall.filters).toEqual(
+      expect.arrayContaining([
+        { type: "eq", column: "user_id", value: "user-1" },
+        { type: "eq", column: "id", value: "log-1" },
+      ]),
+    );
+    const updateCall = fake.callsFor("cards", "update")[0];
+    expect(updateCall.filters).toEqual(
+      expect.arrayContaining([
+        { type: "eq", column: "user_id", value: "user-1" },
+        { type: "eq", column: "id", value: "card-1" },
+      ]),
+    );
+  });
+
+  it("removes only the log when the card is soft-deleted or missing", async () => {
+    const { fake, repo } = makeRepo();
+    fake.seed("cards", [{ ...CARD_ROW, deleted_at: ISO1 }]);
+    fake.seed("review_logs", [logRow("log-1")]);
+    expect(
+      await repo.undoReviewGrade({
+        cardId: "card-1",
+        logId: "log-1",
+        priorCard: priorCard(),
+        now: T0 + 1000,
+      }),
+    ).toBe("log-only");
+    expect(fake.rows("review_logs")).toHaveLength(0);
+    expect(fake.callsFor("cards", "update")).toHaveLength(0);
+
+    fake.setRows("cards", []);
+    fake.seed("review_logs", [logRow("log-2")]);
+    expect(
+      await repo.undoReviewGrade({
+        cardId: "card-1",
+        logId: "log-2",
+        priorCard: priorCard(),
+        now: T0 + 2000,
+      }),
+    ).toBe("log-only");
+    expect(fake.rows("review_logs")).toHaveLength(0);
+    expect(fake.callsFor("cards", "update")).toHaveLength(0);
+  });
+
+  it("refuses an older log and uses id tie-breakers for equal timestamps", async () => {
+    const { fake, repo } = makeRepo();
+    fake.seed("cards", [CARD_ROW]);
+    fake.seed("review_logs", [
+      logRow("log-old", { createdAt: ISO0 }),
+      logRow("log-new", { createdAt: ISO1 }),
+    ]);
+    expect(
+      await repo.undoReviewGrade({
+        cardId: "card-1",
+        logId: "log-old",
+        priorCard: priorCard(),
+        now: T0 + 1000,
+      }),
+    ).toBe("refused");
+    expect(fake.callsFor("review_logs", "delete")).toHaveLength(0);
+    expect(fake.rows("review_logs")).toHaveLength(2);
+
+    fake.setRows("review_logs", [
+      logRow("log-a", { createdAt: ISO0 }),
+      logRow("log-b", { createdAt: ISO0 }),
+    ]);
+    expect(
+      await repo.undoReviewGrade({
+        cardId: "card-1",
+        logId: "log-a",
+        priorCard: priorCard(),
+        now: T0 + 2000,
+      }),
+    ).toBe("refused");
+    expect(
+      await repo.undoReviewGrade({
+        cardId: "card-1",
+        logId: "log-b",
+        priorCard: priorCard(),
+        now: T0 + 2000,
+      }),
+    ).toBe("restored");
+  });
+
+  it("reports a missing log and never touches another user's log", async () => {
+    const { fake, repo } = makeRepo();
+    fake.seed("cards", [CARD_ROW]);
+    expect(
+      await repo.undoReviewGrade({
+        cardId: "card-1",
+        logId: "missing",
+        priorCard: priorCard(),
+        now: T0,
+      }),
+    ).toBe("missing");
+
+    fake.seed("review_logs", [logRow("log-other", { userId: "user-2" })]);
+    expect(
+      await repo.undoReviewGrade({
+        cardId: "card-1",
+        logId: "log-other",
+        priorCard: priorCard(),
+        now: T0,
+      }),
+    ).toBe("missing");
+    expect(fake.rows("review_logs")).toHaveLength(1);
+    expect(fake.callsFor("review_logs", "select")[0].filters).toContainEqual({
+      type: "eq",
+      column: "user_id",
+      value: "user-1",
+    });
+    expect(fake.callsFor("review_logs", "delete")).toHaveLength(0);
+  });
+});
+
+describe("hosted repositories — chunk lookup and exam store writes", () => {
+  it("gets one chunk by id, scoped to the signed-in user", async () => {
+    const { fake, repo } = makeRepo();
+    fake.seed("chunks", [
+      {
+        id: "chunk-1",
+        user_id: "user-1",
+        source_id: "source-1",
+        content: "Cell paragraph",
+        chunk_index: 2,
+        token_count: 2,
+        metadata: { page: 4 },
+        created_at: ISO0,
+        updated_at: ISO0,
+      },
+      {
+        id: "chunk-other",
+        user_id: "user-2",
+        source_id: "source-1",
+        content: "Someone else's paragraph",
+        chunk_index: 0,
+        token_count: 2,
+        metadata: {},
+        created_at: ISO0,
+        updated_at: ISO0,
+      },
+    ]);
+    expect(await repo.getChunk("chunk-1")).toEqual({
+      id: "chunk-1",
+      sourceId: "source-1",
+      ordinal: 2,
+      text: "Cell paragraph",
+      page: 4,
+      createdAt: T0,
+    });
+    expect(await repo.getChunk("chunk-other")).toBeNull();
+    expect(await repo.getChunk("missing")).toBeNull();
+    expect(await repo.getChunk("")).toBeNull();
+    expect(fake.callsFor("chunks", "select")[0].filters).toContainEqual({
+      type: "eq",
+      column: "user_id",
+      value: "user-1",
+    });
+  });
+
+  it("batch-inserts attempt answers in one owner-scoped insert", async () => {
+    const { fake, repo } = makeRepo();
+    const answers = await repo.createAttemptAnswers(
+      [
+        {
+          questionId: "q1",
+          courseId: "course-1",
+          text: "one two",
+          seconds: 12.6,
+          markTotal: 5,
+          attemptId: "attempt-1",
+        },
+        {
+          questionId: "q2",
+          courseId: "course-1",
+          text: "",
+          seconds: -3,
+          markTotal: 3,
+          attemptId: "attempt-1",
+        },
+      ],
+      fixedClock(T0),
+    );
+    expect(answers).toHaveLength(2);
+    expect(answers[0]).toMatchObject({
+      questionId: "q1",
+      courseId: "course-1",
+      sessionId: null,
+      attemptId: "attempt-1",
+      text: "one two",
+      wordCount: 2,
+      seconds: 13,
+      markedBy: "none",
+      markAwarded: null,
+      markTotal: 5,
+      criterionMarks: [],
+      feedback: null,
+      errorKinds: [],
+      isEstimate: false,
+      rawResponseId: null,
+      createdAt: T0,
+      updatedAt: T0,
+    });
+    expect(answers[1].seconds).toBe(0);
+
+    const insertCall = fake.callsFor("answers", "insert")[0];
+    expect(Array.isArray(insertCall.values)).toBe(true);
+    const rows = insertCall.values as Row[];
+    expect(rows).toHaveLength(2);
+    expect(rows.every((row) => row.user_id === "user-1")).toBe(true);
+    expect(rows[0]).toMatchObject({
+      question_id: "q1",
+      response: "one two",
+      marks_awarded: null,
+      mark_total: 5,
+      ai_mark: null,
+      is_estimate: false,
+      error_kinds: [],
+      quoted_answer: null,
+      next_step: null,
+      feedback: null,
+      ai_raw_response_id: null,
+      created_at: ISO0,
+      updated_at: ISO0,
+    });
+    expect(rows[0].criteria_scores).toMatchObject({
+      courseId: "course-1",
+      attemptId: "attempt-1",
+      seconds: 13,
+      markedBy: "none",
+    });
+
+    expect(await repo.createAttemptAnswers([], fixedClock(T0))).toEqual([]);
+    expect(fake.callsFor("answers", "insert")).toHaveLength(1);
+  });
+
+  it("writes answer marking fields on the owner's existing answer", async () => {
+    const { fake, repo } = makeRepo();
+    const recorded = await repo.recordAnswer(
+      {
+        questionId: "q1",
+        courseId: "course-1",
+        text: "Water moves.",
+        seconds: 40,
+        markTotal: 5,
+        attemptId: "attempt-1",
+        markedBy: "none",
+        markAwarded: null,
+      },
+      fixedClock(T0),
+    );
+    await repo.writeAnswerMarking(
+      recorded.id,
+      {
+        markAwarded: 4,
+        criterionMarks: [{ criterionId: "c1", awarded: 4 }],
+        feedback: {
+          summary: "Good",
+          quoted: "Water moves",
+          nextStep: "Add evidence",
+        },
+        errorKinds: ["no-evidence"],
+        markedBy: "ai",
+        isEstimate: true,
+        rawResponseId: "raw-1",
+      },
+      fixedClock(T0 + 1000),
+    );
+    const row = fake.rows("answers")[0];
+    expect(row).toMatchObject({
+      marks_awarded: 4,
+      ai_mark: 4,
+      is_estimate: true,
+      error_kinds: ["no-evidence"],
+      quoted_answer: "Water moves",
+      next_step: "Add evidence",
+      feedback: "Good",
+      ai_raw_response_id: "raw-1",
+      updated_at: new Date(T0 + 1000).toISOString(),
+    });
+    expect(row.criteria_scores).toMatchObject({
+      criterionMarks: [{ criterionId: "c1", awarded: 4 }],
+      courseId: "course-1",
+      attemptId: "attempt-1",
+      seconds: 40,
+      markedBy: "ai",
+    });
+    const update = fake.callsFor("answers", "update").at(-1);
+    expect(update?.filters).toEqual(
+      expect.arrayContaining([
+        { type: "eq", column: "user_id", value: "user-1" },
+        { type: "eq", column: "id", value: recorded.id },
+      ]),
+    );
+
+    await repo.writeAnswerMarking(
+      "missing",
+      {
+        markAwarded: 1,
+        criterionMarks: [],
+        feedback: null,
+        errorKinds: [],
+        markedBy: "self",
+        isEstimate: false,
+        rawResponseId: null,
+      },
+      fixedClock(T0 + 2000),
+    );
+    expect(fake.callsFor("answers", "update")).toHaveLength(1);
+  });
+
+  it("finishes an exam attempt once with marking state preserved", async () => {
+    const { fake, repo } = makeRepo();
+    const attempt = await repo.startExamAttempt(
+      {
+        paperId: "paper-1",
+        courseId: "course-1",
+        durationMinutes: 90,
+        markTotal: 40,
+      },
+      fixedClock(T0),
+    );
+    expect(
+      await repo.finishAttemptOnce(
+        attempt.id,
+        { markAwarded: 31, markedBy: "self" },
+        fixedClock(T0 + 60_000),
+      ),
+    ).toBe(true);
+    const row = fake.rows("exam_attempts")[0];
+    expect(row.submitted_at).toBe(new Date(T0 + 60_000).toISOString());
+    expect(row.updated_at).toBe(new Date(T0 + 60_000).toISOString());
+    expect(row.state).toMatchObject({
+      courseId: "course-1",
+      durationMinutes: 90,
+      markTotal: 40,
+      markAwarded: 31,
+      markedBy: "self",
+    });
+
+    expect(
+      await repo.finishAttemptOnce(
+        attempt.id,
+        { markAwarded: 40, markedBy: "ai" },
+        fixedClock(T0 + 120_000),
+      ),
+    ).toBe(false);
+    expect(fake.rows("exam_attempts")[0].state).toMatchObject({
+      markAwarded: 31,
+      markedBy: "self",
+    });
+    const update = fake.callsFor("exam_attempts", "update")[0];
+    expect(update.filters).toEqual(
+      expect.arrayContaining([
+        { type: "eq", column: "user_id", value: "user-1" },
+        { type: "is", column: "submitted_at", value: null },
+      ]),
+    );
+    expect(
+      await repo.finishAttemptOnce(
+        "missing",
+        { markAwarded: 1, markedBy: "self" },
+        fixedClock(T0),
+      ),
+    ).toBe(false);
+  });
+});

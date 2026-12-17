@@ -3,6 +3,7 @@ import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInitialState } from "@/lib/fsrs/manan-scheduler";
+import { HostedAuthRequiredError } from "@/lib/db/errors";
 import {
   HostedRepositoryError,
   scheduleHostedReview,
@@ -23,11 +24,13 @@ import {
   __resetOutboxForTests,
   clearOutbox,
   createMemoryOutboxStorage,
+  enqueueOutboxEntry,
   listOutboxEntries,
   setOutboxStorage,
 } from "./outbox";
 import {
   REVIEW_OUTBOX_KIND,
+  cancelQueuedReviewGrade,
   enqueueReviewGrade,
   flushReviewOutbox,
   gradeCardWithOutbox,
@@ -204,6 +207,24 @@ describe("review outbox", () => {
     expect(getCard).not.toHaveBeenCalled();
   });
 
+  it("cancels a queued grade by logId without touching other kinds or grades", async () => {
+    const first = await enqueueReviewGrade(reviewInput("card-1"), 100);
+    const second = await enqueueReviewGrade(reviewInput("card-2"), 200);
+    await enqueueOutboxEntry("other.kind", { logId: first.logId }, 300);
+
+    expect(await cancelQueuedReviewGrade(first.logId)).toBe(true);
+    expect(await cancelQueuedReviewGrade(first.logId)).toBe(false);
+    expect(await cancelQueuedReviewGrade("")).toBe(false);
+
+    const reviews = await listOutboxEntries(REVIEW_OUTBOX_KIND);
+    expect(reviews.map((entry) => (entry.payload as { logId: string }).logId)).toEqual([
+      second.logId,
+    ]);
+    const other = await listOutboxEntries("other.kind");
+    expect(other).toHaveLength(1);
+    expect(other[0].payload).toEqual({ logId: first.logId });
+  });
+
   it("keeps the entry when the RPC refuses to apply without reporting a duplicate", async () => {
     await enqueueReviewGrade(reviewInput(), 100);
     const repo = {
@@ -358,6 +379,14 @@ describe("gradeCardWithOutbox", () => {
     expect(result).toBeNull();
     expect(getCard).toHaveBeenCalledWith("missing");
     expect(await listOutboxEntries()).toHaveLength(0);
+  });
+
+  it("throws instead of falling back to Dexie when hosted is configured but signed out", async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "public-anon-key";
+    await expect(
+      gradeCardWithOutbox({ cardId: "card-1", rating: 3, now: T0 }),
+    ).rejects.toBeInstanceOf(HostedAuthRequiredError);
   });
 
   it("keeps the local/demo Dexie path when Supabase is not configured", async () => {
