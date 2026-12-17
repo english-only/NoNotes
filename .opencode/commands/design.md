@@ -10,9 +10,9 @@ Use the first applicable layer and say which one you used. If it has no answer, 
 next; never blend two contradictory directions silently.
 
 1. `app/globals.css` — tokens, radii, motion layers. Never overridden by a kit or MCP.
-2. `docs/generational-makeover/STYLE-TILE.md` + design sections of `PRD-V3.md`.
-3. `docs/generational-makeover/ADR-REGISTER.md`.
-4. `docs/generational-makeover/STATES-MATRIX.md` — required states for this surface.
+2. `docs/archive/generational-makeover/STYLE-TILE.md` + design sections of `PRD-V3.md`.
+3. `docs/archive/generational-makeover/ADR-REGISTER.md`.
+4. `docs/archive/generational-makeover/STATES-MATRIX.md` — required states for this surface.
 5. Better Design MCP `get-ui-principle` / `get-ux-principle` — gap-filler only.
 6. Better Design `get-review-rules`, `check-comprehension`, `inspect-spacing` — after the
    build, as verification.

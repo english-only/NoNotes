@@ -31,7 +31,7 @@ Scope: the authenticated shell, routes and route-local `_components`.
 
 ## States — every surface ships all of them
 
-`docs/generational-makeover/STATES-MATRIX.md` is the contract. For each surface:
+`docs/archive/generational-makeover/STATES-MATRIX.md` is the contract. For each surface:
 
 - **loading** — skeleton/`role="status"`, no layout shift
 - **empty** — says what is empty and offers the one next action

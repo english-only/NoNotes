@@ -17,7 +17,7 @@ so instead of silently following the other.
 ## Current state — read this before planning
 
 - Branch `gen-makeover-phase-5`; last commit `cff4cc4`.
-- **The resume point is `docs/generational-makeover/EXECUTION-STATE.md`.** Read it first
+- **The resume point is `docs/archive/generational-makeover/EXECUTION-STATE.md`.** Read it first
   and continue from there. Do not re-run completed work.
 - The working tree is intentionally dirty: ~79 modified files, **1,163 deletions** (the
   stripped ECC harness directories), and untracked `docs/`, `scripts/`, `app/style-tile/`.
@@ -52,7 +52,7 @@ npm run test           # vitest run
 npm run test:coverage  # vitest + coverage ratchet (never lower thresholds)
 npm run test:e2e       # Playwright
 npm run build          # production build — must pass before "done"
-npm run check:contrast # token contrast validation (scripts/check-contrast.mjs)
+npm run check:contrast # token contrast validation (scripts/checks/check-contrast.mjs)
 ```
 
 **Package manager: npm only.** `yarn.lock` and `.yarnrc.yml` are legacy leftovers from the
@@ -125,11 +125,11 @@ first has no answer, fall to the next; never blend two contradictory directions 
 
 1. **`app/globals.css`** — shipped semantic tokens, radii, motion layers. Non-negotiable
    and never overridden by a design tool or kit.
-2. **`docs/generational-makeover/STYLE-TILE.md`** and the design sections of
-   `docs/generational-makeover/PRD-V3.md` — direction, accent, light/dark, glass material.
-3. **`docs/generational-makeover/ADR-REGISTER.md`** — structural/UX decisions
+2. **`docs/archive/generational-makeover/STYLE-TILE.md`** and the design sections of
+   `docs/archive/generational-makeover/PRD-V3.md` — direction, accent, light/dark, glass material.
+3. **`docs/archive/generational-makeover/ADR-REGISTER.md`** — structural/UX decisions
    (ADR-07 service worker, ADR-08 route shells, ADR-12 search).
-4. **`docs/generational-makeover/STATES-MATRIX.md`** — required states per surface.
+4. **`docs/archive/generational-makeover/STATES-MATRIX.md`** — required states per surface.
 5. **Better Design MCP** (`get-ui-principle`, `get-ux-principle`) — only to fill gaps the
    repo docs do not cover. Never let it replace layers 1–4 or import a generic kit.
 6. **Better Design review tools** (`get-review-rules`, `check-comprehension`,
@@ -182,15 +182,15 @@ Never claim a check passed without running it. "Should work" is not evidence.
 
 | Question | File |
 |---|---|
-| What are we building, and why? | `docs/generational-makeover/PRD-V3.md` (v1/v2 are history) |
-| Where are we right now? | `docs/generational-makeover/EXECUTION-STATE.md` |
-| What did we decide, and why? | `docs/generational-makeover/ADR-REGISTER.md` |
-| What states must exist? | `docs/generational-makeover/STATES-MATRIX.md` |
-| Which findings are open? | `docs/generational-makeover/AUDIT-REGISTER.md` |
-| What is proven? | `docs/generational-makeover/M1-EVIDENCE.md`, `COVERAGE-LEDGER.md` |
-| What does it look like? | `docs/generational-makeover/STYLE-TILE.md`, `app/globals.css` |
-| How is the look judged? | `scripts/check-contrast.mjs`, `npm run check:contrast` |
-| AI provider design | `docs/ai-provider-browser-direct.md`, `docs/superpowers/specs/` |
+| What are we building, and why? | `docs/archive/generational-makeover/PRD-V3.md` (v1/v2 are history) |
+| Where are we right now? | `docs/archive/generational-makeover/EXECUTION-STATE.md` |
+| What did we decide, and why? | `docs/archive/generational-makeover/ADR-REGISTER.md` |
+| What states must exist? | `docs/archive/generational-makeover/STATES-MATRIX.md` |
+| Which findings are open? | `docs/archive/generational-makeover/AUDIT-REGISTER.md` |
+| What is proven? | `docs/archive/generational-makeover/M1-EVIDENCE.md`, `COVERAGE-LEDGER.md` |
+| What does it look like? | `docs/archive/generational-makeover/STYLE-TILE.md`, `app/globals.css` |
+| How is the look judged? | `scripts/checks/check-contrast.mjs`, `npm run check:contrast` |
+| AI provider design | `docs/research/ai-provider-browser-direct.md`, `docs/research/` |
 
 ## Scope discipline
 

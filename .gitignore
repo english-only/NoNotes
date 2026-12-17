@@ -99,7 +99,7 @@ private/
 examples/sessions/*.tmp
 
 # Local drafts
-marketing/
+/marketing/
 .dmux/
 .dmux-hooks/
 .claude/settings.local.json
@@ -133,13 +133,17 @@ assets/images/security/badrudi-exploit.mp4
 .aider*
 
 # ── Redesign review artifacts (not shipped) ──────────────────────────────
-.taste-skill/
+docs/archive/taste-skill/
 .playwright-mcp/
 test-results/
 playwright-report/
 .commandcode/
-.backup-prd/
-# Overnight capture screenshots (~48 MB, reproducible via scripts/overnight/capture.mjs).
-# The Markdown reports in docs/overnight/ stay tracked.
-docs/overnight/before/
-docs/overnight/after/
+docs/archive/backup-prd/
+# Overnight capture screenshots (~48 MB, reproducible via scripts/archive/overnight/capture.mjs).
+# The Markdown reports in docs/archive/overnight/ stay tracked.
+docs/archive/overnight/before/
+docs/archive/overnight/after/
+
+# Remotion scaffold harness skills are local tooling, not part of the app repo.
+my-video/.agents/
+my-video/.claude/

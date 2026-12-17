@@ -8,9 +8,9 @@ Work in this order. Do not skip step 1 or 2.
 
 ## 1. Ground yourself
 
-- Read `docs/generational-makeover/EXECUTION-STATE.md` — continue from the resume point,
+- Read `docs/archive/generational-makeover/EXECUTION-STATE.md` — continue from the resume point,
   do not redo completed work.
-- Read the part of `docs/generational-makeover/PRD-V3.md` that covers this feature, and any
+- Read the part of `docs/archive/generational-makeover/PRD-V3.md` that covers this feature, and any
   relevant decision in `ADR-REGISTER.md`.
 - Read the files you will change and the tests that already cover them. Identify the
   closest existing pattern and reuse it.
