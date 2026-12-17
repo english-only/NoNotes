@@ -18,10 +18,10 @@ export default function OfflinePage() {
         This page is not cached.
       </h1>
       <p className="max-w-md text-sm leading-6 text-muted-foreground">
-        Your notes and cards are stored on this device and are safe. Go back to
-        Today to keep working with what is already downloaded.
+        The cached Manan shell is available. Reconnect to open your hosted
+        workspace, notes and review queue.
       </p>
-      <Link className={buttonVariants({ variant: "outline" })} href="/">
+      <Link className={buttonVariants({ variant: "outline" })} href="/today">
         Back to Today
       </Link>
     </main>

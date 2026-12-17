@@ -1,13 +1,26 @@
 "use client";
 
 /**
- * Side-effect component that ensures the Dexie instance is exposed on
- * the test global for Playwright helpers. Mount once in the workspace shell so
- * every page has it available. The global keeps its old name until R-2, when the
- * database itself is renamed.
+ * Opens the `manan` database once, installs versionchange handling, asks for
+ * persistent storage, and seeds the syllabus metadata. Mounted once in the
+ * workspace shell.
  */
-import "@/lib/db/client";
+import { useEffect } from "react";
+
+import { getMananDatabase, installDatabaseHandlers } from "@/lib/db/manan/client";
+import { requestPersistentStorage } from "@/lib/db/manan/repositories";
+import { seedSyllabusVersions } from "@/lib/db/manan/seed";
 
 export function DbInitializer() {
+  useEffect(() => {
+    installDatabaseHandlers();
+    const db = getMananDatabase();
+    db.open()
+      .then(() => seedSyllabusVersions())
+      .catch(() => {
+        // A blocked upgrade is surfaced by the versionchange event.
+      });
+    void requestPersistentStorage();
+  }, []);
   return null;
 }

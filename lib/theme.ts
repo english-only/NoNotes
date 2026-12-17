@@ -1,16 +1,9 @@
 /**
  * Theme selection.
  *
- * Manan is light first (SPEC [4.1]). Light is the manuscript page and the
- * default; dark is a full second theme, not an inversion.
- *
- * Three choices are offered: Light, Dark and Follow system. The stored choice
- * wins. "Follow system" is stored as the absence of a key, so a learner who
- * never touched the control follows the OS and the page can be prerendered
- * without knowing the answer.
- *
- * The key is `manan-theme`. The old `nonotes-theme` key is deliberately not
- * read: a NoNotes choice must not leak into Manan.
+ * Manan v2 is Deep Indigo, light-only (SPEC §18.1). Dark is retained only as
+ * an internal type for backwards compatibility with v1 components; it never
+ * applies and is not offered in the UI.
  */
 
 export type Theme = "light" | "dark";
@@ -31,75 +24,56 @@ export const THEME_OPTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-  { value: "system", label: "Follow system" },
 ];
 
 export function isTheme(value: unknown): value is Theme {
-  return value === "dark" || value === "light";
+  return value === "light";
 }
 
 export function isThemePreference(value: unknown): value is ThemePreference {
-  return value === "system" || isTheme(value);
+  return isTheme(value);
 }
 
-/** The stored choice, or null when the learner follows the system. */
+/** The stored choice; light-only v2 has no other valid theme. */
 export function getStoredPreference(): Theme | null {
-  try {
-    const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return isTheme(raw) ? raw : null;
-  } catch {
-    // Storage can throw in private mode or when disabled; treat as unset.
-    return null;
-  }
+  return "light";
 }
 
-/** The system theme, or the default when there is no `matchMedia`. */
+/** Manan v2 is light-only (SPEC §18.1). */
 export function systemTheme(): Theme {
-  try {
-    if (typeof window === "undefined" || !window.matchMedia) {
-      return DEFAULT_THEME;
-    }
-    return window.matchMedia("(prefers-color-scheme: light)").matches
-      ? "light"
-      : "dark";
-  } catch {
-    return DEFAULT_THEME;
-  }
+  return DEFAULT_THEME;
 }
 
 /** The theme that should be showing right now. */
 export function resolveTheme(): Theme {
-  return getStoredPreference() ?? systemTheme();
+  return DEFAULT_THEME;
 }
 
-export function applyTheme(theme: Theme): void {
+export function applyTheme(theme?: Theme): void {
+  void theme;
   const root = document.documentElement;
-  root.classList.toggle("dark", theme === "dark");
-  root.dataset.theme = theme;
-  root.style.colorScheme = theme;
+  root.classList.remove("dark");
+  root.dataset.theme = "light";
+  root.style.colorScheme = "light";
 }
 
 /**
- * Persist a choice and apply it. "system" clears the stored key, so the OS
- * decides again; the resolved theme is applied straight away either way.
+ * Persist the light default and apply it. Dark/system inputs are coerced to
+ * light because v2 ships one theme.
  */
 export function setTheme(preference: ThemePreference): void {
+  void preference;
   try {
-    if (preference === "system") {
-      window.localStorage.removeItem(THEME_STORAGE_KEY);
-    } else {
-      window.localStorage.setItem(THEME_STORAGE_KEY, preference);
-    }
+    window.localStorage.setItem(THEME_STORAGE_KEY, "light");
   } catch {
-    // Non-fatal: the choice simply will not survive a reload.
+    // Non-fatal: the light default still applies.
   }
-  applyTheme(preference === "system" ? systemTheme() : preference);
+  applyTheme("light");
 }
 
 /** The stored choice, or "system" when there is none. For the control. */
 export function readPreference(): ThemePreference {
-  return getStoredPreference() ?? "system";
+  return "light";
 }
 
 /**
@@ -108,6 +82,8 @@ export function readPreference(): ThemePreference {
  * those live in a module that would load after paint, and the whole point is
  * to run before it. Keep the two in sync.
  */
-export const THEME_BOOTSTRAP_SCRIPT = `(function(){try{var k=${JSON.stringify(
-  THEME_STORAGE_KEY,
-)};var s=null;try{s=window.localStorage.getItem(k)}catch(e){}var m=window.matchMedia?window.matchMedia("(prefers-color-scheme: light)"):null;var t=s==="dark"||s==="light"?s:(m&&m.matches?"light":"${DEFAULT_THEME}");var r=document.documentElement;r.classList.toggle("dark",t==="dark");r.dataset.theme=t;r.style.colorScheme=t}catch(e){}})();`;
+/**
+ * The stored choice wins; with none, the OS decides (D-01). The server renders
+ * light (DEFAULT_THEME), so a no-JS first paint is still the manuscript page.
+ */
+export const THEME_BOOTSTRAP_SCRIPT = `(function(){try{var r=document.documentElement;r.classList.remove("dark");r.dataset.theme="light";r.style.colorScheme="light"}catch(e){}})();`;

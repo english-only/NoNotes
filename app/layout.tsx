@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import localFont from "next/font/local";
 import "./globals.css";
 import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
+import { ThemeSync } from "@/components/theme-sync";
 import { THEME_BOOTSTRAP_SCRIPT } from "@/lib/theme";
 
 /**
@@ -42,26 +43,24 @@ const tiroDevanagari = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://manan.app"),
   applicationName: "Manan",
   title: {
     default: "Manan — Learn. Reflect. Master.",
     template: "%s — Manan",
   },
   description:
-    "A local-first HSC study workspace: courses, notes, practice papers and spaced review, on your own device.",
+    "A hosted, AI-first HSC study workspace: courses, notes, practice papers, marking feedback and an always-available tutor.",
 };
 
 export const viewport: Viewport = {
-  // Light is the primary theme (A-05); dark is a full second theme (D-01).
-  // Telling the browser both keeps native UI (scrollbars, form controls) in
-  // step with whichever one the pre-paint script selects.
-  colorScheme: "light dark",
-  // Both match the page canvas: --background in app/globals.css, which is
-  // var(--paper) #faf4e8 in light and #15171b in dark. Keep in step.
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf4e8" },
-    { media: "(prefers-color-scheme: dark)", color: "#15171b" },
-  ],
+  // Deep Indigo is light-only in v2 (SPEC §18.1).
+  colorScheme: "light",
+  // The bottom bar uses env(safe-area-inset-bottom); it only resolves with
+  // viewport-fit=cover on a notched phone.
+  viewportFit: "cover",
+  // Matches --background in app/globals.css: Deep Indigo canvas #FAF7F0.
+  themeColor: "#FAF7F0",
 };
 
 export default async function RootLayout({
@@ -87,12 +86,17 @@ export default async function RootLayout({
       <head>
         <link rel="manifest" href="/manifest.json" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180" />
+        <meta name="apple-mobile-web-app-title" content="Manan" />
+        <meta name="application-name" content="Manan" />
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }}
         />
       </head>
       <body className="min-h-dvh">
+        <ThemeSync />
         {children}
         <ServiceWorkerRegistration />
       </body>

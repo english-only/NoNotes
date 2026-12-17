@@ -1,11 +1,11 @@
 import type { Variants, Transition } from "framer-motion";
 
 // ── Timing ──────────────────────────────────────────────────────────────
-// Coherent NoNotes motion language: fast microinteractions, deliberate
-// UI transitions, respectful of prefers-reduced-motion.
+// Manan's motion language: fast microinteractions, deliberate UI transitions,
+// and nothing that ignores prefers-reduced-motion.
 
 /** Instant feedback — button press, hover. */
-export const INSTANT: Transition = { duration: 0.1, ease: "easeOut" };
+export const INSTANT: Transition = { duration: 0.15, ease: "easeOut" };
 /** Short microinteraction — tooltip, icon toggle. */
 export const MICRO: Transition = { duration: 0.15, ease: "easeOut" };
 /** Standard UI transition — dialog, sheet, card entrance. */
@@ -35,9 +35,9 @@ export const fade: Variants = {
 
 /** Scale + fade. Dialogs, modals, popovers. */
 export const scaleFade: Variants = {
-  hidden: { opacity: 0, scale: 0.96 },
+  hidden: { opacity: 0, scale: 0.97 },
   visible: { opacity: 1, scale: 1 },
-  exit: { opacity: 0, scale: 0.96 },
+  exit: { opacity: 0, scale: 0.97 },
 };
 
 /** Slide from right. Side sheets, drawers. */
@@ -54,12 +54,25 @@ export const slideUp: Variants = {
   exit: { opacity: 0, y: 40 },
 };
 
-/** Page transition — fade + slight scale. */
+/** Page transition — fade + slight scale from 0.97 (SPEC §18.10). */
 export const pageTransition: Variants = {
-  hidden: { opacity: 0, scale: 0.99 },
+  hidden: { opacity: 0, scale: 0.97 },
   visible: { opacity: 1, scale: 1, transition: MEDIUM },
-  exit: { opacity: 0, scale: 0.99, transition: EXIT },
+  exit: { opacity: 0, scale: 0.97, transition: EXIT },
 };
+
+/** Error shake for form fields — pair with text + red border. */
+export const errorShake = {
+  x: [0, -10, 10, -6, 6, -3, 0],
+  transition: { duration: 0.36, ease: "easeOut" as const },
+};
+
+/** Directional slide for steppers/wizards (SPEC §18.10). */
+export const stepSlide = (direction: "forward" | "back"): Variants => ({
+  hidden: { opacity: 0, x: direction === "forward" ? 28 : -28 },
+  visible: { opacity: 1, x: 0, transition: SHORT },
+  exit: { opacity: 0, x: direction === "forward" ? -24 : 24, transition: EXIT },
+});
 
 /** Staggered list children. Each child fades + slides up. */
 export const staggerList = (delay = 0.05): Variants => ({

@@ -23,6 +23,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // Do not advertise the framework/version in responses.
   poweredByHeader: false,
+  // The dev overlay covers the lower-left rail; the shell owns that corner.
+  devIndicators: false,
   async headers() {
     return [
       {

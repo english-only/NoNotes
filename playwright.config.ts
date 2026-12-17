@@ -23,6 +23,14 @@ export default defineConfig({
       name: "chromium",
       use: { browserName: "chromium" },
     },
+    {
+      name: "firefox",
+      use: { browserName: "firefox" },
+    },
+    {
+      name: "webkit",
+      use: { browserName: "webkit" },
+    },
   ],
   webServer: {
     command: "npx next dev -p 3800 -H 127.0.0.1",

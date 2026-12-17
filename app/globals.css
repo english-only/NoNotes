@@ -62,12 +62,12 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
   --radius-2xl: calc(var(--radius) * 1.8);
-  --text-micro: 0.68rem;
+  --text-micro: 0.75rem;
   --text-micro--line-height: 1.45;
-  --text-3xs: 0.7rem;
+  --text-3xs: 0.75rem;
   --text-3xs--line-height: 1.4;
-  --text-2xs: 0.625rem;
-  --text-2xs--line-height: 1.4;
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1.45;
   --tracking-caps: 0.16em;
   --tracking-eyebrow: 0.18em;
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
@@ -81,42 +81,39 @@
   --duration-page: 300ms;
 }
 
-/* Light theme — the manuscript page (A-05). `:root` holds light; `.dark` holds
- * only the overrides (D-02). The contrast gate reads exactly these two
- * selectors, so the split is part of the contract, not a style preference.
- * Palette values are the SPEC table: paper, cream, ink, indigo, saffron.
+/* Deep Indigo — the approved light-only palette (SPEC §18.1).
+ * Warm cream-white canvas, deep ink-indigo anchor, lavender wash and muted
+ * copper attention. No dark theme ships in v2. The contrast gate reads :root.
  */
 :root {
-  /* Manuscript palette */
-  --paper: #faf4e8;
-  --cream: #f3e9d6;
-  --ink: #1e1b16;
-  --ink-soft: #4a4238;
-  --indigo: #2f4a78;
-  --indigo-deep: #22375c;
-  --saffron: #b45309;
-  --saffron-soft: #f6d9a8;
-  /* Text-safe saffron: 7.16:1 on cream, still reads as the accent. */
-  --saffron-ink: #7a3a05;
-  --rule: #d9cbb2;
+  /* Deep Indigo palette */
+  --paper: #faf7f0;
+  --cream: #f4efe5;
+  --ink: #191827;
+  --ink-soft: #3b394d;
+  --indigo: #1f1d52;
+  --indigo-deep: #141238;
+  --saffron: #96572c;
+  --saffron-soft: #f2e3d5;
+  --saffron-ink: #7a431f;
+  --rule: #e4dbcb;
 
   /* Semantic tokens. Names are unchanged from NoNotes so every
-   * components/ui primitive keeps compiling; the values are Manan's. */
+   * components/ui primitive keeps compiling; the values are Manan v2. */
   --background: var(--paper);
   --foreground: var(--ink);
-  --card: #fffcf5;
+  --card: #fffdf8;
   --card-foreground: var(--ink);
-  --popover: #fffcf5;
+  --popover: #fffdf8;
   --popover-foreground: var(--ink);
   --primary: var(--indigo);
-  /* The accent when it IS the text colour (links, values, active labels). */
   --primary-ink: var(--indigo);
-  --primary-foreground: var(--paper);
+  --primary-foreground: #fbf9ff;
   --secondary: var(--cream);
   --secondary-foreground: var(--indigo-deep);
   --muted: var(--cream);
-  --muted-foreground: var(--ink-soft);
-  --accent: var(--saffron-soft);
+  --muted-foreground: #666273;
+  --accent: #e7e4f5;
   --accent-foreground: var(--ink);
   --destructive: #9b2c1f;
   --success: #2f6b3c;
@@ -125,78 +122,31 @@
   --border: var(--rule);
   --input: var(--rule);
   --ring: var(--indigo);
-  --surface-2: var(--cream);
-  --surface-3: #eadfc8;
+  --surface-2: #f4efe5;
+  --surface-3: #e9e1d3;
   --chart-1: var(--indigo);
-  --chart-2: #5a7a4e;
-  --chart-3: var(--saffron);
-  --chart-4: #8c5a78;
-  --chart-5: #a8763e;
+  --chart-2: #5e5ad4;
+  --chart-3: #96572c;
+  --chart-4: #5f6b3a;
+  --chart-5: #7c6b99;
   --radius: 0.5rem;
-  --sidebar: #f6eedc;
+  --sidebar: #f4efe5;
   --sidebar-foreground: var(--ink);
   --sidebar-primary: var(--indigo);
-  --sidebar-primary-foreground: var(--paper);
-  --sidebar-accent: var(--saffron-soft);
+  --sidebar-primary-foreground: #fbf9ff;
+  --sidebar-accent: #e7e4f5;
   --sidebar-accent-foreground: var(--ink);
   --sidebar-border: var(--rule);
   --sidebar-ring: var(--indigo);
-  --glow-primary: #2f4a7824;
-  --glow-secondary: #b4530914;
-  --glass-surface: #fffcf5;
-}
-
-/* Dark theme — the manuscript at night. Not a copy of the light palette and
- * not the old NoNotes dark: the canvas shifts to a warm-cool ink, and the
- * accents lighten to hold their contrast on it. */
-.dark {
-  --background: #15171b;
-  --foreground: #f2ebdd;
-  --card: #1c1f25;
-  --card-foreground: #f2ebdd;
-  --popover: #1c1f25;
-  --popover-foreground: #f2ebdd;
-  --primary: #93aed9;
-  --primary-ink: #b3c6e8;
-  --primary-foreground: #15171b;
-  --secondary: #262a31;
-  --secondary-foreground: #ede6d8;
-  --muted: #262a31;
-  --muted-foreground: #cdc3b2;
-  --accent: #3a2d18;
-  --accent-foreground: #f3d8a6;
-  --destructive: #e7907f;
-  --success: #8fc99b;
-  --warning: #e0b46c;
-  --info: #97b8e2;
-  --border: #2e323a;
-  --input: #3b404a;
-  --ring: #93aed9;
-  --surface-2: #191c21;
-  --surface-3: #22262d;
-  --chart-1: #93aed9;
-  --chart-2: #8fc99b;
-  --chart-3: #e0b46c;
-  --chart-4: #c3a2d6;
-  --chart-5: #e3a1b0;
-  --sidebar: #17191e;
-  --sidebar-foreground: #e7e0d4;
-  --sidebar-primary: #93aed9;
-  --sidebar-primary-foreground: #15171b;
-  --sidebar-accent: #3a2d18;
-  --sidebar-accent-foreground: #f3d8a6;
-  --sidebar-border: #2e323a;
-  --sidebar-ring: #93aed9;
-  --glow-primary: #93aed924;
-  --glow-secondary: #b4530914;
-  --glass-surface: #191c21;
+  --glow-primary: #1f1d5224;
+  --glass-surface: #fffdf8;
 }
 
 /* ── Glass material contract ──────────────────────────────────────────────
  * Three tiers, and the tier decides what may sit on them. The numbers are not
  * stylistic: translucent text surfaces fail WCAG the moment a bright page or
  * photo sits behind them, so frosting is carried by BLUR and the tint stays
- * near-opaque wherever copy lives. Verified by scripts/check-contrast.mjs.
+ * near-opaque wherever copy lives. Verified by scripts/checks/check-contrast.mjs.
  *
  *   frosted  decorative depth only — never carries text
  *   veiled   cards and panels that carry copy
@@ -248,23 +198,22 @@
   }
 }
 
-/* Touch targets: WCAG 2.5.5 on coarse pointers. Visual density stays the
- * same on mouse/trackpad; controls grow to a safe 44px on touch. */
-  /* CSS scroll-linked settle for the landing preview. No JS; browsers without
-   * scroll-driven animations keep the static composition. */
-  @supports (animation-timeline: view()) {
-    .scroll-preview {
-      animation: preview-settle linear both;
-      animation-timeline: view();
-      animation-range: entry 8% cover 36%;
-      transform-origin: top center;
-    }
-  }
+/* ── Reading preferences (SPEC [17.1]) ───────────────────────────────────
+ * Base size scales the whole UI because every Tailwind size is rem-based;
+ * 16 px is the design size and the default. Density only tightens running
+ * text, so controls keep their measured touch targets.
+ */
+html[data-text-size="15"] { font-size: 93.75%; }
+html[data-text-size="17"] { font-size: 106.25%; }
+html[data-text-size="18"] { font-size: 112.5%; }
 
-  @keyframes preview-settle {
-    from { opacity: 0.92; transform: translate3d(0, 28px, 0) scale(0.98); }
-    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  }
+html[data-density="compact"] main :is(p, li, dd, blockquote) {
+  line-height: 1.45;
+}
+
+html[data-density="compact"] main article {
+  scroll-margin-top: 4rem;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -276,17 +225,6 @@
     transition-duration: 0.01ms !important;
   }
 
-  .landing-ambient,
-  .hero-spotlight {
-    animation: none !important;
-    opacity: 0 !important;
-  }
-
-  .scroll-preview {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-  }
 }
 
 @layer utilities {
@@ -300,36 +238,6 @@
     );
   }
 
-  /* Landing-only atmosphere. Kept behind the product surface and paused for
-   * reduced motion; the hero spotlight is driven by one rAF pointer listener. */
-  .landing-ambient {
-    background-image:
-      radial-gradient(52% 64% at 18% 18%, var(--glow-primary), transparent 72%),
-      radial-gradient(44% 58% at 82% 30%, var(--glow-secondary), transparent 74%);
-    animation: ambient-drift 22s var(--motion-ease-in-out) infinite alternate;
-    opacity: calc(var(--ambient-intensity) * 0.7);
-  }
-
-  .hero-spotlight {
-    background-image: radial-gradient(
-      520px circle at var(--spot-x, 50%) var(--spot-y, 36%),
-      color-mix(in oklab, var(--primary) 12%, transparent),
-      transparent 70%
-    );
-    opacity: 0;
-    transition: opacity var(--motion-short) var(--motion-ease-out);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .hero-spotlight {
-      opacity: 1;
-    }
-  }
-
-  @keyframes ambient-drift {
-    from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
-    to { transform: translate3d(1.5%, 1%, 0) scale(1.03); }
-  }
 }
 
 /* ── Glass tiers ─────────────────────────────────────────────────────────
@@ -413,7 +321,7 @@
   .border-info    { border-color: var(--info); }
 }
 
-/* ── Touch targets (coarse pointers only) ──────────────────────────────
+/* ── Touch targets (WCAG 2.5.5, coarse pointers only) ──────────────────
  * On touch devices, expand interactive hit areas to at least 44×44px.
  * Desktop / fine pointers (including Playwright's default device) are
  * unaffected, so desktop density and E2E layout stays stable.
@@ -430,6 +338,17 @@
     min-width: 2.75rem;
     min-height: 2.75rem;
   }
+}
+
+/* WebKit ignores box-shadow on native form controls, so the ring would vanish
+ * on selects and checkboxes there. An outline renders on the control in every
+ * engine; this unlayered rule deliberately overrides the utility layer's
+ * `outline-none` only while the control has keyboard focus. */
+select:focus-visible,
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 /* ── Motion tokens ─────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 /**
  * The Manan database, version 1.
  *
- * Source of truth: docs/manan/DATA_MODEL.md §3. Every table, index and stored
+ * Source of truth: docs/plans/manan-v1/DATA_MODEL.md §3. Every table, index and stored
  * shape here must match that document; the schema test in ./schema.test.ts
  * compares the two.
  *
@@ -136,15 +136,22 @@ export interface NoteRevision {
   savedAt: Timestamp;
 }
 
-export interface BlobRow {
+/**
+ * Binary rows store bytes, not a Blob. WebKit's IndexedDB refuses Blob/File
+ * values in a private or ephemeral context (the error is "Error preparing
+ * Blob/File data to be stored in object store"), which includes Playwright's
+ * WebKit. An ArrayBuffer stores in every engine; `blobFromRow` rebuilds the
+ * Blob for display and export. Rows written before this fix carry `blob`
+ * instead, and readers accept both shapes.
+ */
+export type BlobRow = {
   id: string;
-  blob: Blob;
   mime: string;
   byteSize: number;
   width: number | null;
   height: number | null;
   createdAt: Timestamp;
-}
+} & ({ data: ArrayBuffer; blob?: never } | { blob: Blob; data?: never });
 
 export type SourceKind = "text" | "markdown" | "pdf" | "url";
 

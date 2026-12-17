@@ -29,7 +29,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "npm run build && npx next start -p 3801 -H 127.0.0.1",
-    url: "http://127.0.0.1:3801/dashboard",
+    url: "http://127.0.0.1:3801/",
     reuseExistingServer: false,
     timeout: 180_000,
     env: {

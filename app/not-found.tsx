@@ -17,12 +17,12 @@ export default function NotFound() {
           This page is missing.
         </h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
-          The link may be old, or the page may have moved. Your study data is
-          still safe on this device.
+          The link may be old, or the page may have moved. Head back to Manan or
+          open your workspace.
         </p>
         <Link className={buttonVariants({ className: "mt-6" })} href="/">
           <ArrowLeft aria-hidden="true" />
-          Back to Today
+          Back to home
         </Link>
       </div>
     </main>
