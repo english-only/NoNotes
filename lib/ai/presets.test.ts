@@ -36,5 +36,7 @@ describe("provider preset catalogue", () => {
   it("resolves known ids only", () => {
     expect(getPreset("openrouter")?.name).toBe("OpenRouter");
     expect(getPreset("nope")).toBeNull();
+    expect(getPreset(null)).toBeNull();
+    expect(getPreset(undefined)).toBeNull();
   });
 });

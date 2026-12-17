@@ -6,7 +6,7 @@
  * - partial: chat works, model discovery needs manual model IDs
  * - connector: browser chat is blocked by CORS; discovery may still work
  *
- * Re-probe with scripts/provider-cors-probe.mjs before changing a status.
+ * Re-probe with scripts/research/provider-cors-probe.mjs before changing a status.
  */
 export type ProviderCompatibility = "direct" | "partial" | "connector";
 
