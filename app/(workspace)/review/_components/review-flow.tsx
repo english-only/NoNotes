@@ -33,7 +33,6 @@ import {
   setMeta,
   suspendCard,
 } from "@/lib/db/manan/repositories";
-import { gradeCardWithOutbox } from "@/lib/offline/review-outbox";
 import { dateKey, formatMinutes, formatShortDate, formatTime } from "@/lib/dates";
 import { SHORT, motionForPreference } from "@/lib/motion";
 import { buildReviewQueue, nextDueAt } from "@/lib/review/queue";
@@ -345,6 +344,9 @@ export function ReviewFlow() {
 
       const elapsedMs = Math.max(0, Date.now() - shownAtRef.current);
       try {
+        const { gradeCardWithOutbox } = await import(
+          "@/lib/offline/review-outbox"
+        );
         const result = await gradeCardWithOutbox({
           cardId: card.id,
           rating,

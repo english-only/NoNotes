@@ -2,10 +2,7 @@
 
 import { useEffect } from "react";
 
-import {
-  flushReviewOutbox,
-  resolveHostedRepository,
-} from "@/lib/offline/review-outbox";
+import { isSupabaseConfigured } from "@/lib/auth/config";
 
 /**
  * Mounts one browser online listener (and an initial flush) that replays the
@@ -20,7 +17,13 @@ let activeFlush: Promise<void> | null = null;
 function runFlush(): Promise<void> {
   if (activeFlush) return activeFlush;
   const task = (async () => {
+    if (!isSupabaseConfigured()) return;
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    // Loaded on demand so the hosted repository layer stays out of the initial
+    // workspace shell bundle (local/demo routes do not need it).
+    const { flushReviewOutbox, resolveHostedRepository } = await import(
+      "@/lib/offline/review-outbox"
+    );
     const repo = await resolveHostedRepository();
     if (!repo) return;
     await flushReviewOutbox(repo);
