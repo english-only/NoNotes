@@ -11,7 +11,7 @@
  * throw `HostedAuthRequiredError` instead of silently falling back to Dexie.
  *
  * Local-only exports (documented gaps until hosted equivalents exist):
- * - blobs: `addBlob`, `getBlob`, `blobFromRow`
+ * - blobs: `blobFromRow` (addBlob/getBlob dispatch to hosted storage)
  * - export/import/lifecycle: `exportDatabase`, `importDatabase`, `deleteAllData`
  * - storage/diagnostics: `requestPersistentStorage`, `getStorageEstimate`,
  *   `countRows`, `getMetaRows`
@@ -31,6 +31,7 @@ import type { HostedRepositories } from "@/lib/db/hosted/repositories";
 import type {
   Answer,
   AnswerFeedback,
+  BlobRow,
   Card,
   Chunk,
   ContentPoint,
@@ -576,12 +577,48 @@ export async function saveAiRawResponse(
   input: { kind: "marking" | "generation" | "tutor"; model: string; text: string },
   now: Clock = systemClock,
 ): Promise<string> {
-  // Hosted browser writes are intentionally refused by the hosted repository
-  // (ai_raw_responses is service-role write only); the error surfaces as-is.
+  // Hosted writes go through the service-role route (`/api/ai/raw`); the
+  // hosted repository refuses direct browser writes to ai_raw_responses.
   return dispatch(
-    (repository) => repository.saveAiRawResponse(input, now),
+    async () => {
+      const { saveHostedAiRawResponse } = await import(
+        "@/lib/db/hosted/ai-raw"
+      );
+      return saveHostedAiRawResponse(input);
+    },
     () => local.saveAiRawResponse(input, now),
     true,
+  );
+}
+
+// ── Image blobs (hosted storage or local Dexie) ──────────────────────────
+
+export async function addBlob(
+  input: {
+    blob: Blob;
+    mime: string;
+    width?: number | null;
+    height?: number | null;
+  },
+  now: Clock = systemClock,
+): Promise<BlobRow> {
+  return dispatch(
+    async () => {
+      const { addHostedBlob } = await import("@/lib/db/hosted/blobs");
+      return addHostedBlob(input, now);
+    },
+    () => local.addBlob(input, now),
+    true,
+  );
+}
+
+export async function getBlob(blobId: string): Promise<BlobRow | null> {
+  return dispatch(
+    async () => {
+      const { getHostedBlob } = await import("@/lib/db/hosted/blobs");
+      return getHostedBlob(blobId);
+    },
+    () => local.getBlob(blobId),
   );
 }
 

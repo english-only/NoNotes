@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { clearAiKey } from "@/lib/ai/manan-ai";
+import { deleteHostedAccountData } from "@/lib/db/hosted/account-data";
 import { deleteAllData } from "@/lib/db/manan/repositories";
 
 /**
@@ -12,10 +13,12 @@ import { deleteAllData } from "@/lib/db/manan/repositories";
  * route does not ship it until the learner actually asks to delete data.
  */
 export function DataDeleteConfirm({
+  hosted = false,
   onCancel,
   onDeleted,
   onError,
 }: {
+  hosted?: boolean;
   onCancel: () => void;
   onDeleted: () => Promise<void> | void;
   onError: (message: string | null) => void;
@@ -28,11 +31,21 @@ export function DataDeleteConfirm({
     setDeleting(true);
     onError(null);
     try {
-      await deleteAllData();
+      if (hosted) {
+        await deleteHostedAccountData();
+      } else {
+        await deleteAllData();
+      }
       clearAiKey();
       await onDeleted();
-    } catch {
-      onError("Could not delete every table. Nothing was left half-deleted.");
+    } catch (cause) {
+      onError(
+        hosted
+          ? cause instanceof Error && typeof cause.message === "string"
+            ? cause.message
+            : "Could not delete your hosted data. Try again."
+          : "Could not delete every table. Nothing was left half-deleted.",
+      );
     } finally {
       setDeleting(false);
     }

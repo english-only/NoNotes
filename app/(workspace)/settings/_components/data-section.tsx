@@ -3,6 +3,8 @@
 /**
  * Data controls (SPEC [17.3], R-2): one export file, one import that changes
  * nothing when it fails, storage health, and a typed-confirmation delete.
+ * Hosted accounts use the server export/import/delete routes and never present
+ * local Dexie counts as hosted data.
  */
 
 import { AlertTriangle, Database, Download, FileUp, HardDrive, UserRound } from "lucide-react";
@@ -16,15 +18,19 @@ import {
   StatusPill,
   formatBytes,
 } from "@/app/(workspace)/settings/_components/section";
+import type {
+  ImportPreviewData,
+  ImportedPreviewResult,
+} from "@/app/(workspace)/settings/_components/data-import-preview";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/manan/toast";
+import { isSupabaseConfigured } from "@/lib/auth/config";
 import {
   MANAN_APP_VERSION,
   countRows,
   exportDatabase,
   getStorageEstimate,
   requestPersistentStorage,
-  type MananExport,
 } from "@/lib/db/manan/repositories";
 import { dateKey } from "@/lib/dates";
 
@@ -43,23 +49,14 @@ const TABLE_LABELS: Record<string, string> = {
   courses: "Courses",
   topics: "Topics",
   notes: "Notes",
-  noteRevisions: "Note revisions",
   sources: "Sources",
   chunks: "Passages",
-  papers: "Papers",
-  questions: "Questions",
-  answers: "Answers",
   cards: "Cards",
   reviewLogs: "Reviews",
-  studySessions: "Study sessions",
+  questions: "Questions",
+  answers: "Answers",
   planBlocks: "Plan blocks",
-  tutorThreads: "Tutor threads",
-  tutorMessages: "Tutor messages",
-  practiceSessions: "Practice sessions",
-  examAttempts: "Exam attempts",
-  progress: "Syllabus progress",
-  syllabusVersions: "Syllabus documents",
-  meta: "Settings and exams",
+  studySessions: "Study sessions",
 };
 
 const COUNT_KEYS = [
@@ -76,27 +73,6 @@ const COUNT_KEYS = [
   "studySessions",
 ] as const;
 
-function parseExport(text: string): MananExport {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    throw new Error("That file is not valid JSON.");
-  }
-  const candidate = parsed as Partial<MananExport> | null;
-  if (!candidate || candidate.format !== "manan-export") {
-    throw new Error("That file is not a Manan export.");
-  }
-  if (
-    typeof candidate.schemaVersion !== "number" ||
-    !candidate.tables ||
-    typeof candidate.tables !== "object"
-  ) {
-    throw new Error("That export is missing its table data.");
-  }
-  return candidate as MananExport;
-}
-
 function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -111,6 +87,7 @@ function download(blob: Blob, filename: string) {
 
 export function DataSection() {
   const toast = useToast();
+  const hosted = isSupabaseConfigured();
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [storage, setStorage] = useState<{
     usage: number;
@@ -119,14 +96,16 @@ export function DataSection() {
   } | null>(null);
   const [busy, setBusy] = useState<"export" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{
-    data: MananExport;
-    summary: Array<[string, number]>;
-    fileName: string;
-  } | null>(null);
+  const [preview, setPreview] = useState<ImportPreviewData | null>(null);
   const [showDelete, setShowDelete] = useState(false);
 
   const refresh = useCallback(async () => {
+    if (isSupabaseConfigured()) {
+      // Local Dexie counts are not hosted counts; do not show them as such.
+      setCounts(null);
+      setStorage(null);
+      return;
+    }
     try {
       const [rows, estimate] = await Promise.all([countRows(), getStorageEstimate()]);
       setCounts(rows as Record<string, number>);
@@ -137,6 +116,7 @@ export function DataSection() {
   }, []);
 
   useEffect(() => {
+    if (isSupabaseConfigured()) return;
     // Ask once for persistent storage, then report what the browser allows.
     void requestPersistentStorage().finally(() => void refresh());
   }, [refresh]);
@@ -145,6 +125,23 @@ export function DataSection() {
     setBusy("export");
     setError(null);
     try {
+      if (hosted) {
+        const { fetchHostedAccountExport } = await import(
+          "@/lib/db/hosted/account-data"
+        );
+        const payload = await fetchHostedAccountExport();
+        const blob = new Blob([JSON.stringify(payload, null, 2)], {
+          type: "application/json",
+        });
+        download(blob, `manan-export-${dateKey()}.json`);
+        toast.push({
+          title: "Export downloaded",
+          description:
+            "Export downloaded from your hosted account, including your media files.",
+          tone: "success",
+        });
+        return;
+      }
       const data = await exportDatabase();
       const blob = new Blob([JSON.stringify(data, null, 2)], {
         type: "application/json",
@@ -169,22 +166,32 @@ export function DataSection() {
     setError(null);
     setPreview(null);
     try {
-      const data = parseExport(await file.text());
-      const summary = Object.entries(data.tables)
-        .map(
-          ([name, rows]) =>
-            [TABLE_LABELS[name] ?? name, Array.isArray(rows) ? rows.length : 0] as [
-              string,
-              number,
-            ],
-        )
-        .filter(([, count]) => count > 0);
-      setPreview({ data, summary, fileName: file.name });
+      const { parseExport } = await import("./data-parse");
+      const data = parseExport(await file.text(), file.name);
+      setPreview(data);
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Could not read that export.",
       );
     }
+  }
+
+  async function handleImported(result: ImportedPreviewResult) {
+    setPreview(null);
+    await refresh();
+    window.dispatchEvent(new Event("manan:settings-changed"));
+    const mediaNote =
+      result.mediaImported && result.mediaImported > 0
+        ? ` ${result.mediaImported.toLocaleString()} media ${result.mediaImported === 1 ? "file" : "files"} restored.`
+        : "";
+    toast.push({
+      title: `Imported ${result.imported.toLocaleString()} records`,
+      description:
+        result.skipped > 0
+          ? `${result.skipped.toLocaleString()} existing or invalid records were skipped.${mediaNote}`
+          : `Your library and study record are back.${mediaNote}`,
+      tone: "success",
+    });
   }
 
   return (
@@ -204,6 +211,9 @@ export function DataSection() {
             <p className="mt-1 max-w-md text-xs leading-5 text-muted-foreground">
               One JSON file: courses, topics, notes, sources, cards, reviews,
               questions, papers, plan blocks, tutor threads, settings and exams.
+              {hosted
+                ? " Your hosted export also embeds note images and uploaded media."
+                : null}{" "}
               Provider keys are never included.
             </p>
             <p className="mt-2 flex items-center gap-1.5 text-xs">
@@ -227,18 +237,25 @@ export function DataSection() {
           </Button>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/50 pt-4 sm:grid-cols-3">
-          {COUNT_KEYS.map((key) => (
-            <div className="flex items-baseline justify-between gap-2" key={key}>
-              <span className="text-xs text-muted-foreground">
-                {TABLE_LABELS[key] ?? key}
-              </span>
-              <span className="font-mono text-xs tabular-nums text-foreground">
-                {counts ? (counts[key] ?? 0).toLocaleString() : "—"}
-              </span>
-            </div>
-          ))}
-        </div>
+        {hosted ? (
+          <p className="mt-4 border-t border-border/50 pt-4 text-xs leading-5 text-muted-foreground">
+            Hosted account counts are included in the downloaded export. This
+            panel does not read local demo data as hosted data.
+          </p>
+        ) : (
+          <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/50 pt-4 sm:grid-cols-3">
+            {COUNT_KEYS.map((key) => (
+              <div className="flex items-baseline justify-between gap-2" key={key}>
+                <span className="text-xs text-muted-foreground">
+                  {TABLE_LABELS[key] ?? key}
+                </span>
+                <span className="font-mono text-xs tabular-nums text-foreground">
+                  {counts ? (counts[key] ?? 0).toLocaleString() : "—"}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </Panel>
 
       <Panel>
@@ -273,21 +290,10 @@ export function DataSection() {
         {preview ? (
           <Suspense fallback={null}>
             <DataImportPreview
+              hosted={hosted}
               onCancel={() => setPreview(null)}
               onError={setError}
-              onImported={async (result) => {
-                setPreview(null);
-                await refresh();
-                window.dispatchEvent(new Event("manan:settings-changed"));
-                toast.push({
-                  title: `Imported ${result.imported.toLocaleString()} records`,
-                  description:
-                    result.skipped > 0
-                      ? `${result.skipped.toLocaleString()} existing or invalid records were skipped.`
-                      : "Your library and study record are back.",
-                  tone: "success",
-                });
-              }}
+              onImported={handleImported}
               preview={preview}
             />
           </Suspense>
@@ -299,41 +305,44 @@ export function DataSection() {
           <div>
             <p className="flex items-center gap-2 text-sm font-medium">
               <HardDrive aria-hidden="true" className="size-4 text-primary" />
-              Storage on this device
+              {hosted ? "Hosted storage" : "Storage on this device"}
             </p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              In this local demo, study data lives in IndexedDB in this browser.
-              No hosted account sync is connected in this build.
+              {hosted
+                ? "Study data and note images live in your hosted account. This browser does not keep a second copy."
+                : "In this local demo, study data lives in IndexedDB in this browser. No hosted account sync is connected in this build."}
             </p>
           </div>
-          <StatusPill tone={storage?.persisted ? "ready" : "neutral"}>
-            {storage?.persisted ? "Persistent storage" : "Best effort"}
+          <StatusPill tone={hosted ? "ready" : storage?.persisted ? "ready" : "neutral"}>
+            {hosted ? "Hosted account" : storage?.persisted ? "Persistent storage" : "Best effort"}
           </StatusPill>
         </div>
-        <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border/50 pt-3 sm:grid-cols-3">
-          <div>
-            <dt className="text-2xs text-muted-foreground">Used</dt>
-            <dd className="mt-0.5 font-mono text-sm tabular-nums">
-              {storage ? formatBytes(storage.usage) : "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-2xs text-muted-foreground">Available</dt>
-            <dd className="mt-0.5 font-mono text-sm tabular-nums">
-              {storage ? formatBytes(storage.quota) : "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-2xs text-muted-foreground">Records</dt>
-            <dd className="mt-0.5 font-mono text-sm tabular-nums">
-              {counts
-                ? Object.values(counts)
-                    .reduce((sum, count) => sum + count, 0)
-                    .toLocaleString()
-                : "—"}
-            </dd>
-          </div>
-        </dl>
+        {hosted ? null : (
+          <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border/50 pt-3 sm:grid-cols-3">
+            <div>
+              <dt className="text-2xs text-muted-foreground">Used</dt>
+              <dd className="mt-0.5 font-mono text-sm tabular-nums">
+                {storage ? formatBytes(storage.usage) : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-2xs text-muted-foreground">Available</dt>
+              <dd className="mt-0.5 font-mono text-sm tabular-nums">
+                {storage ? formatBytes(storage.quota) : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-2xs text-muted-foreground">Records</dt>
+              <dd className="mt-0.5 font-mono text-sm tabular-nums">
+                {counts
+                  ? Object.values(counts)
+                      .reduce((sum, count) => sum + count, 0)
+                      .toLocaleString()
+                  : "—"}
+              </dd>
+            </div>
+          </dl>
+        )}
       </Panel>
 
       <Panel className="border-destructive/30 bg-destructive/5">
@@ -344,8 +353,9 @@ export function DataSection() {
               Delete all data
             </p>
             <p className="mt-1 max-w-md text-xs leading-5 text-muted-foreground">
-              This clears every table, including your courses, notes and reviews.
-              It also forgets the key. It cannot be undone without an export.
+              {hosted
+                ? "This clears your hosted courses, notes, reviews and media files. Your account, profile, subscription and billing history stay. It also forgets the provider key on this device. It cannot be undone without an export."
+                : "This clears every table, including your courses, notes and reviews. It also forgets the key. It cannot be undone without an export."}
             </p>
           </div>
           {!showDelete ? (
@@ -358,6 +368,7 @@ export function DataSection() {
         {showDelete ? (
           <Suspense fallback={null}>
             <DataDeleteConfirm
+              hosted={hosted}
               onCancel={() => setShowDelete(false)}
               onDeleted={async () => {
                 await refresh();
@@ -365,7 +376,9 @@ export function DataSection() {
                 setShowDelete(false);
                 toast.push({
                   title: "All study data deleted",
-                  description: "The provider key was forgotten too. Export first next time.",
+                  description: hosted
+                    ? "Hosted study content and media were deleted. Your account stays active."
+                    : "The provider key was forgotten too. Export first next time.",
                   tone: "warning",
                 });
               }}

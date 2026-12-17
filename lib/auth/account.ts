@@ -1,6 +1,13 @@
+import { createHash } from "node:crypto";
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Json } from "@/lib/db/hosted/types";
+import {
+  PAID_MAX_UPLOAD_BYTES,
+  UPLOAD_BUCKET,
+  verifyUploadPathOwnership,
+} from "@/lib/storage/uploads";
 
 /** User-scoped tables exported for a data portability request. */
 export const ACCOUNT_EXPORT_TABLES = [
@@ -37,20 +44,67 @@ export const ACCOUNT_EXPORT_TABLES = [
   "analytics_events",
 ] as const;
 
+export type AccountExportMedia = {
+  assetId: string;
+  storagePath: string;
+  mimeType: string;
+  sizeBytes: number;
+  width: number | null;
+  height: number | null;
+  sha256: string;
+  base64: string;
+};
+
 export type AccountExportPayload = {
   format: "manan-export/v2";
   exportedAt: string;
   user: { id: string; email: string | null; name: string | null };
   data: Record<string, Json[]>;
+  media: AccountExportMedia[];
 };
+
+export type ExportAccountOptions = {
+  /**
+   * Service-role client used to read private `user-media` bytes. Required
+   * whenever the account has media rows; an export is never silently partial.
+   */
+  admin?: SupabaseClient | null;
+  now?: () => Date;
+};
+
+async function readDownloadedBytes(data: unknown): Promise<Uint8Array | null> {
+  if (data instanceof Uint8Array) return data;
+  if (data instanceof ArrayBuffer) return new Uint8Array(data);
+  if (ArrayBuffer.isView(data)) {
+    return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  }
+  const blobLike = data as { arrayBuffer?: () => Promise<ArrayBuffer> } | null;
+  if (blobLike && typeof blobLike.arrayBuffer === "function") {
+    return new Uint8Array(await blobLike.arrayBuffer());
+  }
+  return null;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function numericOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
 
 /**
  * Read all user-scoped rows through the authenticated (RLS-enforced) client.
  * Fails loudly if any table query errors so an export is never silently partial.
+ * Media bytes are downloaded through the service-role admin client and
+ * embedded as base64 when the account has `media_assets` rows.
  */
 export async function exportAccountData(
   supabase: SupabaseClient,
   user: { id: string; email: string | null; name: string | null },
+  options: ExportAccountOptions = {},
 ): Promise<AccountExportPayload> {
   const data: Record<string, Json[]> = {};
   for (const table of ACCOUNT_EXPORT_TABLES) {
@@ -63,15 +117,84 @@ export async function exportAccountData(
     }
     data[table] = (rows ?? []) as Json[];
   }
+
+  const mediaRows = Array.isArray(data.media_assets) ? data.media_assets : [];
+  const media: AccountExportMedia[] = [];
+  if (mediaRows.length > 0) {
+    const admin = options.admin ?? null;
+    if (!admin || typeof admin.storage?.from !== "function") {
+      throw new Error(
+        "Account export failed: this account has media files, but server storage credentials are not configured. No partial export was produced.",
+      );
+    }
+    const storage = admin.storage.from(UPLOAD_BUCKET);
+    if (!storage || typeof storage.download !== "function") {
+      throw new Error(
+        "Account export failed: media storage is not available. No partial export was produced.",
+      );
+    }
+    for (const rawRow of mediaRows) {
+      const row = asRecord(rawRow);
+      const assetId = typeof row?.id === "string" ? row.id : null;
+      const storagePath =
+        typeof row?.storage_path === "string" ? row.storage_path : null;
+      const mimeType =
+        typeof row?.mime_type === "string" ? row.mime_type : null;
+      if (!assetId || !storagePath || !mimeType) {
+        throw new Error("Account export found an invalid media row.");
+      }
+      if (!verifyUploadPathOwnership(user.id, storagePath, assetId)) {
+        throw new Error(
+          "Account export found a media path outside your storage folder.",
+        );
+      }
+      let downloaded: unknown;
+      try {
+        const { data: object, error } = await storage.download(storagePath);
+        if (error || !object) {
+          throw new Error("download failed");
+        }
+        downloaded = object;
+      } catch {
+        throw new Error(
+          `Account export failed while reading media asset ${assetId}.`,
+        );
+      }
+      const bytes = await readDownloadedBytes(downloaded);
+      if (!bytes) {
+        throw new Error(
+          `Account export failed while reading media asset ${assetId}.`,
+        );
+      }
+      if (bytes.byteLength > PAID_MAX_UPLOAD_BYTES) {
+        throw new Error(
+          `Account export failed: media asset ${assetId} exceeds the upload limit.`,
+        );
+      }
+      const sha256 = createHash("sha256").update(bytes).digest("hex");
+      media.push({
+        assetId,
+        storagePath,
+        mimeType,
+        sizeBytes: bytes.byteLength,
+        width: numericOrNull(row?.width),
+        height: numericOrNull(row?.height),
+        sha256,
+        base64: Buffer.from(bytes).toString("base64"),
+      });
+    }
+  }
+
   return {
     format: "manan-export/v2",
-    exportedAt: new Date().toISOString(),
+    exportedAt: (options.now?.() ?? new Date()).toISOString(),
     user,
     data,
+    media,
   };
 }
 
-const STORAGE_BUCKET = "user-media";
+const STORAGE_BUCKET = UPLOAD_BUCKET;
 const MAX_STORAGE_DEPTH = 4;
 
 async function listStoragePaths(

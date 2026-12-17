@@ -4,7 +4,10 @@ import { exportAccountData } from "@/lib/auth/account";
 import { isSupabaseConfigured } from "@/lib/auth/config";
 import { getCurrentUser } from "@/lib/auth/session";
 import { jsonError } from "@/lib/auth/http";
-import { createSupabaseServerClient } from "@/lib/db/hosted/server";
+import {
+  createSupabaseServerClient,
+  createSupabaseServiceRoleClient,
+} from "@/lib/db/hosted/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,12 +42,26 @@ export async function GET() {
     );
   }
 
+  let admin: ReturnType<typeof createSupabaseServiceRoleClient> = null;
   try {
-    const payload = await exportAccountData(supabase, {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-    });
+    admin =
+      typeof createSupabaseServiceRoleClient === "function"
+        ? createSupabaseServiceRoleClient()
+        : null;
+  } catch {
+    admin = null;
+  }
+
+  try {
+    const payload = await exportAccountData(
+      supabase,
+      {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+      },
+      { admin },
+    );
     const date = payload.exportedAt.slice(0, 10);
     return NextResponse.json(payload, {
       status: 200,
