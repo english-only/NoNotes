@@ -7,7 +7,7 @@
 
 import { AlertTriangle, Database, Download, FileUp, HardDrive, UserRound } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 
 import {
   InlineNote,
@@ -17,20 +17,27 @@ import {
   formatBytes,
 } from "@/app/(workspace)/settings/_components/section";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/manan/toast";
 import {
   MANAN_APP_VERSION,
   countRows,
-  deleteAllData,
   exportDatabase,
   getStorageEstimate,
-  importDatabase,
   requestPersistentStorage,
   type MananExport,
 } from "@/lib/db/manan/repositories";
-import { clearAiKey } from "@/lib/ai/manan-ai";
 import { dateKey } from "@/lib/dates";
+
+const DataDeleteConfirm = lazy(() =>
+  import("./data-delete-confirm").then((module) => ({
+    default: module.DataDeleteConfirm,
+  })),
+);
+const DataImportPreview = lazy(() =>
+  import("./data-import-preview").then((module) => ({
+    default: module.DataImportPreview,
+  })),
+);
 
 const TABLE_LABELS: Record<string, string> = {
   courses: "Courses",
@@ -110,17 +117,14 @@ export function DataSection() {
     quota: number;
     persisted: boolean;
   } | null>(null);
-  const [busy, setBusy] = useState<"export" | "import" | null>(null);
+  const [busy, setBusy] = useState<"export" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{
     data: MananExport;
     summary: Array<[string, number]>;
     fileName: string;
   } | null>(null);
-  const [mode, setMode] = useState<"replace" | "merge">("replace");
   const [showDelete, setShowDelete] = useState(false);
-  const [deleteWord, setDeleteWord] = useState("");
-  const [deleting, setDeleting] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -180,55 +184,6 @@ export function DataSection() {
       setError(
         cause instanceof Error ? cause.message : "Could not read that export.",
       );
-    }
-  }
-
-  async function handleImport() {
-    if (!preview) return;
-    setBusy("import");
-    setError(null);
-    try {
-      const result = await importDatabase(preview.data, { mode });
-      setPreview(null);
-      await refresh();
-      window.dispatchEvent(new Event("manan:settings-changed"));
-      toast.push({
-        title: `Imported ${result.imported.toLocaleString()} records`,
-        description:
-          result.skipped > 0
-            ? `${result.skipped.toLocaleString()} existing or invalid records were skipped.`
-            : "Your library and study record are back.",
-        tone: "success",
-      });
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "The import did not complete.",
-      );
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleDelete() {
-    if (deleteWord !== "DELETE") return;
-    setDeleting(true);
-    setError(null);
-    try {
-      await deleteAllData();
-      clearAiKey();
-      setShowDelete(false);
-      setDeleteWord("");
-      await refresh();
-      window.dispatchEvent(new Event("manan:settings-changed"));
-      toast.push({
-        title: "All study data deleted",
-        description: "The provider key was forgotten too. Export first next time.",
-        tone: "warning",
-      });
-    } catch {
-      setError("Could not delete every table. Nothing was left half-deleted.");
-    } finally {
-      setDeleting(false);
     }
   }
 
@@ -316,60 +271,26 @@ export function DataSection() {
         </div>
 
         {preview ? (
-          <div className="mt-4 rounded-lg border border-border/70 bg-background/60 p-3">
-            <p className="text-xs font-medium">
-              {preview.fileName} · schema v{preview.data.schemaVersion} · app{" "}
-              {preview.data.appVersion}
-            </p>
-            <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
-              {preview.summary.slice(0, 12).map(([label, count]) => (
-                <li
-                  className="flex items-baseline justify-between gap-2 text-2xs text-muted-foreground"
-                  key={label}
-                >
-                  <span>{label}</span>
-                  <span className="font-mono tabular-nums">{count}</span>
-                </li>
-              ))}
-            </ul>
-
-            <fieldset className="mt-3">
-              <legend className="text-xs font-medium">Import mode</legend>
-              <div className="mt-1.5 flex flex-wrap gap-4">
-                <label className="flex items-center gap-1.5 text-xs">
-                  <input
-                    checked={mode === "replace"}
-                    name="import-mode"
-                    onChange={() => setMode("replace")}
-                    type="radio"
-                  />
-                  Replace everything
-                </label>
-                <label className="flex items-center gap-1.5 text-xs">
-                  <input
-                    checked={mode === "merge"}
-                    name="import-mode"
-                    onChange={() => setMode("merge")}
-                    type="radio"
-                  />
-                  Merge, keep existing
-                </label>
-              </div>
-            </fieldset>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button
-                loading={busy === "import"}
-                onClick={handleImport}
-                type="button"
-              >
-                {mode === "replace" ? "Import and replace" : "Import and merge"}
-              </Button>
-              <Button onClick={() => setPreview(null)} type="button" variant="ghost">
-                Cancel
-              </Button>
-            </div>
-          </div>
+          <Suspense fallback={null}>
+            <DataImportPreview
+              onCancel={() => setPreview(null)}
+              onError={setError}
+              onImported={async (result) => {
+                setPreview(null);
+                await refresh();
+                window.dispatchEvent(new Event("manan:settings-changed"));
+                toast.push({
+                  title: `Imported ${result.imported.toLocaleString()} records`,
+                  description:
+                    result.skipped > 0
+                      ? `${result.skipped.toLocaleString()} existing or invalid records were skipped.`
+                      : "Your library and study record are back.",
+                  tone: "success",
+                });
+              }}
+              preview={preview}
+            />
+          </Suspense>
         ) : null}
       </Panel>
 
@@ -435,39 +356,22 @@ export function DataSection() {
         </div>
 
         {showDelete ? (
-          <div className="mt-4 border-t border-destructive/20 pt-3">
-            <label className="text-xs font-medium" htmlFor="delete-confirm">
-              Type DELETE to confirm
-            </label>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <Input
-                autoComplete="off"
-                className="h-8 w-40 font-mono"
-                id="delete-confirm"
-                onChange={(event) => setDeleteWord(event.target.value)}
-                value={deleteWord}
-              />
-              <Button
-                disabled={deleteWord !== "DELETE"}
-                loading={deleting}
-                onClick={handleDelete}
-                type="button"
-                variant="destructive"
-              >
-                Delete everything
-              </Button>
-              <Button
-                onClick={() => {
-                  setShowDelete(false);
-                  setDeleteWord("");
-                }}
-                type="button"
-                variant="ghost"
-              >
-                Cancel
-              </Button>
-            </div>
-          </div>
+          <Suspense fallback={null}>
+            <DataDeleteConfirm
+              onCancel={() => setShowDelete(false)}
+              onDeleted={async () => {
+                await refresh();
+                window.dispatchEvent(new Event("manan:settings-changed"));
+                setShowDelete(false);
+                toast.push({
+                  title: "All study data deleted",
+                  description: "The provider key was forgotten too. Export first next time.",
+                  tone: "warning",
+                });
+              }}
+              onError={setError}
+            />
+          </Suspense>
         ) : null}
       </Panel>
 

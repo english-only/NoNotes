@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { BookOpen, Lightbulb, Plus, RefreshCw } from "lucide-react";
 
 import { PageFrame } from "@/app/(workspace)/_components/page-frame";
@@ -12,8 +12,13 @@ import { useSettings } from "@/lib/db/manan/settings";
 import { cn } from "@/lib/utils";
 import { loadCourseSummaries, type CourseSummary } from "./course-data";
 import { CourseCard } from "./course-card";
-import { AddCoursesDialog } from "./add-courses-dialog";
-import { RemoveCourseDialog } from "./remove-course-dialog";
+
+const AddCoursesDialog = lazy(() =>
+  import("./add-courses-dialog").then((module) => ({ default: module.AddCoursesDialog })),
+);
+const RemoveCourseDialog = lazy(() =>
+  import("./remove-course-dialog").then((module) => ({ default: module.RemoveCourseDialog })),
+);
 
 export function CoursesView() {
   const { settings } = useSettings();
@@ -171,24 +176,28 @@ export function CoursesView() {
       )}
 
       {addOpen ? (
-        <AddCoursesDialog
-          cohortYear={settings.cohortYear}
-          existingCodes={existingCodes}
-          onAdded={reload}
-          onOpenChange={setAddOpen}
-          open
-        />
+        <Suspense fallback={null}>
+          <AddCoursesDialog
+            cohortYear={settings.cohortYear}
+            existingCodes={existingCodes}
+            onAdded={reload}
+            onOpenChange={setAddOpen}
+            open
+          />
+        </Suspense>
       ) : null}
 
       {removeTarget ? (
-        <RemoveCourseDialog
-          courseId={removeTarget.course.id}
-          courseTitle={removeTarget.course.title}
-          onOpenChange={(open) => {
-            if (!open) setRemoveTarget(null);
-          }}
-          open
-        />
+        <Suspense fallback={null}>
+          <RemoveCourseDialog
+            courseId={removeTarget.course.id}
+            courseTitle={removeTarget.course.title}
+            onOpenChange={(open) => {
+              if (!open) setRemoveTarget(null);
+            }}
+            open
+          />
+        </Suspense>
       ) : null}
     </PageFrame>
   );

@@ -4,7 +4,7 @@ import { AlertTriangle, Check, Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
-import { ESTIMATE_LABEL } from "@/lib/practice/marking";
+import { ESTIMATE_LABEL } from "./session-model";
 
 /** Small typographic helpers shared by every Practice screen. */
 

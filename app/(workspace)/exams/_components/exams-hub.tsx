@@ -12,8 +12,7 @@ import {
   Trophy,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
-import { motion } from "framer-motion";
+import { lazy, Suspense, useState } from "react";
 
 import { useToast } from "@/components/manan/toast";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -21,16 +20,26 @@ import { PageFrame, PageHeader } from "@/app/(workspace)/_components/page-frame"
 import { useMananQuery } from "@/lib/db/manan/client";
 import type { ExamAttempt, Paper } from "@/lib/db/manan/schema";
 import { deleteExam, upcomingExams } from "@/lib/domain/exams";
-import { bestAndLatest } from "@/lib/exams/results";
+import { bestAndLatest } from "./exam-results";
 import { formatMinutes, parseDateKey, daysUntil, formatTime } from "@/lib/dates";
-import { SHORT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { AddExamDialog } from "./exam-dialog";
 import { loadExamsHub, paperTotals, type ExamsHubData } from "./exams-data";
 import { EmptyState, Eyebrow, MarkValue, Panel } from "./exam-ui";
-import { PaperImportDialog } from "./paper-import-dialog";
-import { PaperStructureDialog } from "./paper-structure-dialog";
-import { StartPaperDialog } from "./start-paper-dialog";
+
+const AddExamDialog = lazy(() =>
+  import("./exam-dialog").then((module) => ({ default: module.AddExamDialog })),
+);
+const PaperImportDialog = lazy(() =>
+  import("./paper-import-dialog").then((module) => ({ default: module.PaperImportDialog })),
+);
+const PaperStructureDialog = lazy(() =>
+  import("./paper-structure-dialog").then((module) => ({
+    default: module.PaperStructureDialog,
+  })),
+);
+const StartPaperDialog = lazy(() =>
+  import("./start-paper-dialog").then((module) => ({ default: module.StartPaperDialog })),
+);
 
 const EMPTY: ExamsHubData = {
   courses: [],
@@ -136,13 +145,7 @@ export function ExamsHub() {
       ) : null}
 
       {upcoming.length > 0 ? (
-        <motion.section
-          animate={{ opacity: 1, y: 0 }}
-          aria-labelledby="exam-countdown"
-          className="space-y-3"
-          initial={{ opacity: 0, y: 8 }}
-          transition={SHORT}
-        >
+        <section aria-labelledby="exam-countdown" className="mot-fade-in space-y-3">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="font-heading text-lg font-medium" id="exam-countdown">
               The countdown
@@ -207,7 +210,7 @@ export function ExamsHub() {
               {data.exams.length - upcoming.length === 1 ? "" : "s"} hidden from the countdown.
             </p>
           ) : null}
-        </motion.section>
+        </section>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
@@ -434,46 +437,54 @@ export function ExamsHub() {
         </aside>
       </div>
 
-      <AddExamDialog
-        courses={data.courses}
-        onOpenChange={setAddExamOpen}
-        onSaved={query.reload}
-        open={addExamOpen}
-        papers={data.papers}
-      />
-      <PaperImportDialog
-        courses={data.courses}
-        onCreated={query.reload}
-        onOpenChange={setImportOpen}
-        open={importOpen}
-      />
-      <StartPaperDialog
-        onOpenChange={(open) => {
-          if (!open) setStartPaper(null);
-        }}
-        open={Boolean(startPaper)}
-        paper={startPaper}
-        questions={
-          startPaper
-            ? data.questions.filter((question) => question.paperId === startPaper.id)
-            : []
-        }
-        structure={startPaper ? (data.structures[startPaper.id] ?? null) : null}
-      />
-      <PaperStructureDialog
-        onChanged={query.reload}
-        onOpenChange={(open) => {
-          if (!open) setStructurePaper(null);
-        }}
-        open={Boolean(structurePaper)}
-        paper={structurePaper}
-        questions={
-          structurePaper
-            ? orderedQuestions.filter((question) => question.paperId === structurePaper.id)
-            : []
-        }
-        structure={structurePaper ? (data.structures[structurePaper.id] ?? null) : null}
-      />
+      {addExamOpen ? (
+        <Suspense fallback={null}>
+          <AddExamDialog
+            courses={data.courses}
+            onOpenChange={setAddExamOpen}
+            onSaved={query.reload}
+            open
+            papers={data.papers}
+          />
+        </Suspense>
+      ) : null}
+      {importOpen ? (
+        <Suspense fallback={null}>
+          <PaperImportDialog
+            courses={data.courses}
+            onCreated={query.reload}
+            onOpenChange={setImportOpen}
+            open
+          />
+        </Suspense>
+      ) : null}
+      {startPaper ? (
+        <Suspense fallback={null}>
+          <StartPaperDialog
+            onOpenChange={(open) => {
+              if (!open) setStartPaper(null);
+            }}
+            open
+            paper={startPaper}
+            questions={data.questions.filter((question) => question.paperId === startPaper.id)}
+            structure={data.structures[startPaper.id] ?? null}
+          />
+        </Suspense>
+      ) : null}
+      {structurePaper ? (
+        <Suspense fallback={null}>
+          <PaperStructureDialog
+            onChanged={query.reload}
+            onOpenChange={(open) => {
+              if (!open) setStructurePaper(null);
+            }}
+            open
+            paper={structurePaper}
+            questions={orderedQuestions.filter((question) => question.paperId === structurePaper.id)}
+            structure={data.structures[structurePaper.id] ?? null}
+          />
+        </Suspense>
+      ) : null}
 
       {inProgress.length > 0 ? (
         <p className="sr-only" role="status">

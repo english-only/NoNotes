@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,8 +28,13 @@ import {
 } from "@/lib/db/manan/repositories";
 import type { Course, Note, Paper, Source, Topic } from "@/lib/db/manan/schema";
 import { excerptAround, searchLibrary, type LibraryDoc } from "@/lib/library/search";
-import { AddNoteDialog } from "./add-note-dialog";
-import { AddSourceDialog } from "./add-source-dialog";
+
+const AddNoteDialog = lazy(() =>
+  import("./add-note-dialog").then((module) => ({ default: module.AddNoteDialog })),
+);
+const AddSourceDialog = lazy(() =>
+  import("./add-source-dialog").then((module) => ({ default: module.AddSourceDialog })),
+);
 
 type Tab = "all" | "notes" | "sources" | "papers";
 
@@ -506,17 +511,25 @@ export function LibraryScreen() {
         </>
       )}
 
-      <AddSourceDialog
-        defaultCourseId={courseFilter || undefined}
-        onOpenChange={setAddSourceOpen}
-        open={addSourceOpen}
-      />
-      <AddNoteDialog
-        defaultCourseId={courseFilter || undefined}
-        defaultTopicId={topicFilter || undefined}
-        onOpenChange={setAddNoteOpen}
-        open={addNoteOpen}
-      />
+      {addSourceOpen ? (
+        <Suspense fallback={null}>
+          <AddSourceDialog
+            defaultCourseId={courseFilter || undefined}
+            onOpenChange={setAddSourceOpen}
+            open
+          />
+        </Suspense>
+      ) : null}
+      {addNoteOpen ? (
+        <Suspense fallback={null}>
+          <AddNoteDialog
+            defaultCourseId={courseFilter || undefined}
+            defaultTopicId={topicFilter || undefined}
+            onOpenChange={setAddNoteOpen}
+            open
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

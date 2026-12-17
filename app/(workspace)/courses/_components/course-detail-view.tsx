@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import {
   Archive,
   ArrowDown,
@@ -43,8 +43,13 @@ import {
 import { CourseStripe } from "./course-tint";
 import { MeterRow } from "./course-meter";
 import { SyllabusView } from "./syllabus-view";
-import { TopicDialog } from "./topic-dialog";
-import { RemoveCourseDialog } from "./remove-course-dialog";
+
+const TopicDialog = lazy(() =>
+  import("./topic-dialog").then((module) => ({ default: module.TopicDialog })),
+);
+const RemoveCourseDialog = lazy(() =>
+  import("./remove-course-dialog").then((module) => ({ default: module.RemoveCourseDialog })),
+);
 
 type Tab = "topics" | "syllabus";
 
@@ -591,32 +596,38 @@ export function CourseDetailView({ courseId }: { courseId: string }) {
       )}
 
       {addOpen ? (
-        <TopicDialog
-          courseId={course.id}
-          onOpenChange={setAddOpen}
-          onSaved={reload}
-          open
-        />
+        <Suspense fallback={null}>
+          <TopicDialog
+            courseId={course.id}
+            onOpenChange={setAddOpen}
+            onSaved={reload}
+            open
+          />
+        </Suspense>
       ) : null}
       {editTarget ? (
-        <TopicDialog
-          courseId={course.id}
-          key={editTarget.topic.id}
-          onOpenChange={(open) => {
-            if (!open) setEditTarget(null);
-          }}
-          onSaved={reload}
-          open
-          topic={editTarget.topic}
-        />
+        <Suspense fallback={null}>
+          <TopicDialog
+            courseId={course.id}
+            key={editTarget.topic.id}
+            onOpenChange={(open) => {
+              if (!open) setEditTarget(null);
+            }}
+            onSaved={reload}
+            open
+            topic={editTarget.topic}
+          />
+        </Suspense>
       ) : null}
       {removeOpen ? (
-        <RemoveCourseDialog
-          courseId={course.id}
-          courseTitle={course.title}
-          onOpenChange={setRemoveOpen}
-          open
-        />
+        <Suspense fallback={null}>
+          <RemoveCourseDialog
+            courseId={course.id}
+            courseTitle={course.title}
+            onOpenChange={setRemoveOpen}
+            open
+          />
+        </Suspense>
       ) : null}
     </PageFrame>
   );

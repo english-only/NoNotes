@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 
-import { AboutSection } from "@/app/(workspace)/settings/_components/about-section";
 import { AiSection } from "@/app/(workspace)/settings/_components/ai-section";
 import { AppearanceSection } from "@/app/(workspace)/settings/_components/appearance-section";
 import { BillingSection } from "@/app/(workspace)/settings/_components/billing-section";
 import { DataSection } from "@/app/(workspace)/settings/_components/data-section";
 import { ProfileSection } from "@/app/(workspace)/settings/_components/profile-section";
+import { SettingsSection } from "@/app/(workspace)/settings/_components/section";
 import { StudySection } from "@/app/(workspace)/settings/_components/study-section";
 import { useSettings } from "@/lib/db/manan/settings";
 
@@ -21,7 +22,7 @@ const SECTIONS = [
   { id: "about", label: "About" },
 ] as const;
 
-export function SettingsView() {
+export function SettingsView({ about }: { about?: ReactNode } = {}) {
   const { settings } = useSettings();
 
   return (
@@ -109,7 +110,16 @@ export function SettingsView() {
           <AiSection />
           <BillingSection />
           <DataSection />
-          <AboutSection />
+          {about ?? (
+            <SettingsSection
+              description="What this version is, which fonts it ships, and the promises it does not break."
+              id="about"
+              index="07"
+              title="About"
+            >
+              {null}
+            </SettingsSection>
+          )}
           <p className="border-t border-border/60 pt-6 text-2xs leading-5 text-muted-foreground">
             This build is running as a local demo: study tables stay in this
             browser&apos;s IndexedDB and no hosted account sync is connected.

@@ -1,16 +1,21 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Loader2, MessageSquare } from "lucide-react";
 
-import { AgentDrawer } from "@/components/agent/agent-drawer";
 import { useAgent } from "@/components/agent/agent-provider";
 import { DesktopSidebar } from "@/components/layout/desktop-sidebar";
 import { MobileTabBar } from "@/components/layout/mobile-navigation";
 import { navigationTitleFor } from "@/components/layout/navigation";
 import { CommandPalette } from "@/components/search/command-palette";
 import { Button } from "@/components/ui/button";
+
+const AgentDrawer = lazy(() =>
+  import("@/components/agent/agent-drawer").then((module) => ({
+    default: module.AgentDrawer,
+  })),
+);
 
 const EXTRA_TITLES: Array<{ match: (pathname: string) => boolean; label: string }> = [
   {
@@ -36,6 +41,8 @@ export function resolvePageTitle(pathname: string): string {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { openAgent, open, isStreaming } = useAgent();
+  const [agentMounted, setAgentMounted] = useState(open);
+  if (open && !agentMounted) setAgentMounted(true);
   const pageTitle = resolvePageTitle(pathname);
 
   return (
@@ -100,7 +107,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <MobileTabBar />
-      <AgentDrawer />
+      {agentMounted ? (
+        <Suspense fallback={null}>
+          <AgentDrawer />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

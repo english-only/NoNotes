@@ -43,14 +43,15 @@ afterEach(() => {
   cleanup();
 });
 
-function open(): void {
+async function open(): Promise<void> {
   fireEvent.click(screen.getByRole("button", { name: /open search/i }));
+  await screen.findByRole("dialog", { name: /search manan/i });
 }
 
 describe("CommandPalette", () => {
   it("lists the v2 areas before a query and goes to one", async () => {
     render(<CommandPalette />);
-    open();
+    await open();
 
     const list = screen.getByRole("listbox", { name: /results/i });
     for (const label of [
@@ -73,7 +74,7 @@ describe("CommandPalette", () => {
 
   it("finds a note by a word in its body and opens the editor route", async () => {
     render(<CommandPalette />);
-    open();
+    await open();
 
     const input = screen.getByRole("combobox");
     fireEvent.change(input, { target: { value: "calvin" } });
@@ -85,7 +86,7 @@ describe("CommandPalette", () => {
 
   it("finds a topic and a course from the same query", async () => {
     render(<CommandPalette />);
-    open();
+    await open();
 
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "biology" } });
     await waitFor(() => expect(screen.getByText("Biology")).toBeInTheDocument());
@@ -98,7 +99,7 @@ describe("CommandPalette", () => {
 
   it("reads each table once per open, not per keystroke", async () => {
     render(<CommandPalette />);
-    open();
+    await open();
     await waitFor(() => expect(repo.listNotes).toHaveBeenCalled());
 
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "p" } });
@@ -111,7 +112,7 @@ describe("CommandPalette", () => {
 
   it("closes on Escape and returns focus to the trigger", async () => {
     render(<CommandPalette />);
-    fireEvent.click(screen.getByRole("button", { name: /open search/i }));
+    await open();
 
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
 

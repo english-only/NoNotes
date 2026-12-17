@@ -1,6 +1,5 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -55,7 +54,6 @@ import { buildMarkingPrompt } from "@/lib/practice/prompts";
 import { ESTIMATE_LABEL, parseMarking } from "@/lib/practice/marking";
 import { formatMark, summariseSession } from "@/lib/practice/session";
 import { useStudyTimer } from "@/lib/study/use-study-timer";
-import { SHORT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { ErrorMixPanel } from "./error-mix-panel";
 import { MarkResult, SelfMarkForm } from "./mark-panel";
@@ -435,14 +433,7 @@ export function PracticeRunner({ sessionId }: { sessionId: string }) {
         <Meter label="Session progress" total={questions.length} value={answeredCount} />
       </div>
 
-      <AnimatePresence initial={false} mode="wait">
-        <motion.div
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          initial={{ opacity: 0, y: 8 }}
-          key={`${current.id}-${phase}`}
-          transition={SHORT}
-        >
+      <div className="mot-fade-in" key={`${current.id}-${phase}`}>
           <div className="mt-6 flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-2xs font-medium tracking-eyebrow text-primary uppercase">
@@ -640,8 +631,7 @@ export function PracticeRunner({ sessionId }: { sessionId: string }) {
               </div>
             </div>
           ) : null}
-        </motion.div>
-      </AnimatePresence>
+      </div>
 
       {phase === "answer" && !text.trim() ? (
         <div className="mt-5 flex items-start gap-2 text-2xs leading-5 text-muted-foreground">

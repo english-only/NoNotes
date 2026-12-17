@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -34,7 +33,6 @@ import { saveSettings } from "@/lib/db/manan/settings";
 import type { NoteBlock } from "@/lib/db/manan/schema";
 import { formatLongDate, formatMinutes, formatTime } from "@/lib/dates";
 import { nextExam } from "@/lib/domain/exams";
-import { fadeUp, staggerContainer } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { adjustProposal } from "./next-action";
@@ -143,12 +141,7 @@ export function TodayScreen() {
 
   return (
     <PageFrame wide>
-      <motion.header
-        animate="visible"
-        className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
-        initial="hidden"
-        variants={fadeUp}
-      >
+      <header className="mot-fade-in flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-medium tracking-eyebrow text-primary uppercase">Today</p>
           <h1
@@ -189,19 +182,16 @@ export function TodayScreen() {
             </span>
           )}
         </div>
-      </motion.header>
+      </header>
 
       {!data.settings.onboardingDone && !setupDismissed ? (
         <SetupCard onDismiss={dismissSetup} />
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:items-start">
-        <motion.section
-          animate="visible"
+        <section
           aria-labelledby="today-day"
-          className="flex min-w-0 flex-col gap-5"
-          initial="hidden"
-          variants={staggerContainer}
+          className="mot-fade-in flex min-w-0 flex-col gap-5"
         >
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="font-heading text-base font-medium" id="today-day">
@@ -256,10 +246,7 @@ export function TodayScreen() {
             </Link>
           </div>
 
-          <motion.div
-            className="overflow-hidden rounded-xl border border-border/70 bg-card/40"
-            variants={fadeUp}
-          >
+          <div className="overflow-hidden rounded-xl border border-border/70 bg-card/40">
             <div className="flex items-baseline justify-between border-b border-border/60 px-5 py-3">
               <h3 className="text-sm font-medium">Today&rsquo;s blocks</h3>
               <span className="text-2xs text-muted-foreground">
@@ -304,22 +291,19 @@ export function TodayScreen() {
                 );
               })}
             </ul>
-          </motion.div>
+          </div>
 
-          <motion.dl className="grid grid-cols-2 gap-3 sm:grid-cols-4" variants={fadeUp}>
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat label="Minutes" value={data.studiedMinutes} />
             <Stat label="Cards" value={data.todayReviews.length} />
             <Stat label="Questions" value={data.todayAnswers.length} />
             <Stat label="Topics" value={data.topicsTouched} />
-          </motion.dl>
-        </motion.section>
+          </dl>
+        </section>
 
-        <motion.section
-          animate="visible"
+        <section
           aria-labelledby="today-material"
-          className="flex min-w-0 flex-col gap-4"
-          initial="hidden"
-          variants={fadeUp}
+          className="mot-fade-in flex min-w-0 flex-col gap-4"
         >
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="font-heading text-base font-medium" id="today-material">
@@ -454,7 +438,7 @@ export function TodayScreen() {
               </ul>
             )}
           </div>
-        </motion.section>
+        </section>
       </div>
     </PageFrame>
   );
@@ -820,7 +804,7 @@ function FirstRun() {
   ];
   return (
     <PageFrame>
-      <motion.div animate="visible" className="mx-auto max-w-2xl" initial="hidden" variants={fadeUp}>
+      <div className="mot-fade-in mx-auto max-w-2xl">
         <p className="text-xs font-medium tracking-eyebrow text-primary uppercase">Today</p>
         <h1 className="mt-2 font-heading text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
           One place for the study day.
@@ -863,7 +847,7 @@ function FirstRun() {
             Settings
           </Link>
         </div>
-      </motion.div>
+      </div>
     </PageFrame>
   );
 }

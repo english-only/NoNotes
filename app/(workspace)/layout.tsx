@@ -1,6 +1,5 @@
 "use client";
 
-import { MotionConfig } from "framer-motion";
 import type { ReactNode } from "react";
 
 import { AgentProvider } from "@/components/agent/agent-provider";
@@ -16,7 +15,7 @@ import { WorkspacePreferences } from "@/components/workspace-preferences";
  */
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   return (
-    <MotionConfig reducedMotion="user">
+    <>
       <DbInitializer />
       <OfflineOutboxSync />
       <WorkspacePreferences />
@@ -25,6 +24,6 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
           <AppShell>{children}</AppShell>
         </AgentProvider>
       </ToastProvider>
-    </MotionConfig>
+    </>
   );
 }

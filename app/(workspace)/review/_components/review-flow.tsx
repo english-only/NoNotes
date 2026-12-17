@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
 import {
   ArrowLeft,
   BookOpen,
@@ -34,7 +33,6 @@ import {
   suspendCard,
 } from "@/lib/db/manan/repositories";
 import { dateKey, formatMinutes, formatShortDate, formatTime } from "@/lib/dates";
-import { SHORT, motionForPreference } from "@/lib/motion";
 import { buildReviewQueue, nextDueAt } from "@/lib/review/queue";
 import {
   REVIEW_SESSION_META_KEY,
@@ -739,11 +737,9 @@ export function ReviewFlow() {
         className="h-1 w-full overflow-hidden rounded-full bg-muted"
         role="progressbar"
       >
-        <motion.div
-          animate={{ scaleX: progress.percent }}
-          className="h-full origin-left rounded-full bg-saffron"
-          initial={false}
-          transition={motionForPreference(SHORT)}
+        <div
+          className="h-full origin-left rounded-full bg-saffron transition-transform duration-(--motion-short) ease-(--motion-ease-in-out) motion-reduce:transition-none"
+          style={{ transform: `scaleX(${progress.percent})` }}
         />
       </div>
 
@@ -778,15 +774,12 @@ export function ReviewFlow() {
             : `Card ${progress.done + 1} of ${progress.total}.`}
       </p>
 
-      <motion.div
-        animate={{ opacity: 1, y: 0 }}
+      <div
         aria-labelledby="review-card-prompt"
-        className="rounded-xl border border-border/70 bg-card/70 px-5 py-8 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none sm:px-8 sm:py-10"
-        initial={{ opacity: 0, y: 10 }}
+        className="mot-fade-in rounded-xl border border-border/70 bg-card/70 px-5 py-8 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none sm:px-8 sm:py-10"
         key={displayCard.id}
         ref={cardRef}
         tabIndex={-1}
-        transition={motionForPreference(SHORT)}
       >
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-2xs font-medium tracking-eyebrow text-primary uppercase">
@@ -808,11 +801,7 @@ export function ReviewFlow() {
         </h2>
 
         {revealed ? (
-          <motion.div
-            animate={{ opacity: 1, y: 0 }}
-            initial={{ opacity: 0, y: 6 }}
-            transition={motionForPreference(SHORT)}
-          >
+          <div className="mot-fade-in">
             <div aria-hidden="true" className="my-6 h-px w-full bg-border" />
             <p className="max-w-prose text-base leading-8 whitespace-pre-wrap text-foreground/90">
               {displayCard.back}
@@ -828,7 +817,7 @@ export function ReviewFlow() {
                 {source.page ? `, page ${source.page}` : ""}
               </Link>
             ) : null}
-          </motion.div>
+          </div>
         ) : (
           <div className="mt-8 flex flex-col items-start gap-3">
             <Button className="min-h-11" onClick={reveal} size="lg">
@@ -849,12 +838,7 @@ export function ReviewFlow() {
         )}
 
         {revealed && !leech && intervals ? (
-          <motion.div
-            animate={{ opacity: 1, y: 0 }}
-            className="mt-8"
-            initial={{ opacity: 0, y: 4 }}
-            transition={motionForPreference(SHORT)}
-          >
+          <div className="mot-fade-in mt-8">
             <RatingRow
               disabled={grading}
               intervals={intervals}
@@ -864,7 +848,7 @@ export function ReviewFlow() {
               The interval is when the card would return. It is a proposal from
               the scheduler, not a promise of the exam.
             </p>
-          </motion.div>
+          </div>
         ) : null}
 
         {error ? (
@@ -973,7 +957,7 @@ export function ReviewFlow() {
             </p>
           </div>
         ) : null}
-      </motion.div>
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-muted-foreground">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5">

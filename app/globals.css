@@ -366,3 +366,47 @@ input[type="radio"]:focus-visible {
   --motion-ease-in-out: cubic-bezier(0.25, 0.1, 0.25, 1);
   --motion-ease-in: cubic-bezier(0.55, 0, 1, 0.45);
 }
+
+/* ── Lightweight CSS motion utilities ──────────────────────────────────
+ * For surfaces on the initial bundle path (Today, toasts) that must not pay
+ * for a runtime animation library. Entrances stay readable from the first
+ * frame (opacity never starts at 0) and are disabled under reduced motion.
+ */
+@keyframes mot-fade-in {
+  from {
+    opacity: 0.85;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes mot-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@layer utilities {
+  .mot-fade-in {
+    animation: mot-fade-in var(--motion-medium) var(--motion-ease-out) both;
+  }
+
+  .mot-toast-in {
+    animation: mot-toast-in var(--motion-short) var(--motion-ease-out) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mot-fade-in,
+  .mot-toast-in {
+    animation: none;
+  }
+}

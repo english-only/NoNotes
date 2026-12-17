@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { CheckCircle2, Clock, Loader2, Send, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -340,10 +339,9 @@ export function AttemptSitting({
             className="mt-6 h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-muted"
             role="progressbar"
           >
-            <motion.div
-              animate={{ scaleX: progress.total ? progress.done / progress.total : 0 }}
-              className="h-full origin-left rounded-full bg-primary"
-              initial={false}
+            <div
+              className="h-full origin-left rounded-full bg-primary transition-transform duration-(--motion-short) ease-(--motion-ease-in-out) motion-reduce:transition-none"
+              style={{ transform: `scaleX(${progress.total ? progress.done / progress.total : 0})` }}
             />
           </div>
           <div className="mt-6 flex gap-2">
@@ -483,10 +481,12 @@ export function AttemptSitting({
               {formatCountdown(snapshot.remainingMs)}
             </p>
             <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
-              <motion.div
-                animate={{ scaleX: 1 - snapshot.progress }}
-                className={cn("h-full origin-left rounded-full", snapshot.warning ? "bg-warning" : "bg-primary")}
-                initial={false}
+              <div
+                className={cn(
+                  "h-full origin-left rounded-full transition-transform duration-(--motion-short) ease-(--motion-ease-in-out) motion-reduce:transition-none",
+                  snapshot.warning ? "bg-warning" : "bg-primary",
+                )}
+                style={{ transform: `scaleX(${1 - snapshot.progress})` }}
               />
             </div>
             <p className="mt-2 text-2xs leading-4 text-muted-foreground">

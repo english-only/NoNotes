@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 
 import {
   EmptyPanel,
@@ -39,19 +39,24 @@ import type {
   Source,
   Topic,
 } from "@/lib/db/manan/schema";
-import {
-  buildPracticeQueue,
-  summariseSession,
-  type QuestionWithMeta,
-} from "@/lib/practice/session";
 import { ERROR_KIND_BY_KIND } from "@/lib/practice/errors";
-import { weakestErrorKind } from "@/lib/practice/marking";
 import { formatShortDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { ErrorMixPanel } from "./error-mix-panel";
-import { GenerateDialog } from "./generate-dialog";
-import { QuestionDialog } from "./question-dialog";
+import {
+  buildPracticeQueue,
+  summariseSession,
+  weakestErrorKind,
+  type QuestionWithMeta,
+} from "./session-model";
 import { Eyebrow, Panel, PanelHeader, Select } from "./ui";
+
+const GenerateDialog = lazy(() =>
+  import("./generate-dialog").then((module) => ({ default: module.GenerateDialog })),
+);
+const QuestionDialog = lazy(() =>
+  import("./question-dialog").then((module) => ({ default: module.QuestionDialog })),
+);
 import { useAiKeyState } from "./use-ai-key";
 
 const SESSION_CAP = 20;
@@ -612,25 +617,33 @@ export function PracticeHub({
         />
       )}
 
-      <QuestionDialog
-        courses={courses}
-        defaultCourseId={courseId || null}
-        defaultTopicId={topicId || null}
-        onCreated={() => setQuestionOpen(false)}
-        onOpenChange={setQuestionOpen}
-        open={questionOpen}
-        papers={papers}
-        topicsByCourse={topicsByCourse}
-      />
-      <GenerateDialog
-        courses={courses}
-        defaultCourseId={courseId || null}
-        onAdded={() => setGenerateOpen(false)}
-        onOpenChange={setGenerateOpen}
-        open={generateOpen}
-        sources={sources}
-        topicsByCourse={topicsByCourse}
-      />
+      {questionOpen ? (
+        <Suspense fallback={null}>
+          <QuestionDialog
+            courses={courses}
+            defaultCourseId={courseId || null}
+            defaultTopicId={topicId || null}
+            onCreated={() => setQuestionOpen(false)}
+            onOpenChange={setQuestionOpen}
+            open
+            papers={papers}
+            topicsByCourse={topicsByCourse}
+          />
+        </Suspense>
+      ) : null}
+      {generateOpen ? (
+        <Suspense fallback={null}>
+          <GenerateDialog
+            courses={courses}
+            defaultCourseId={courseId || null}
+            onAdded={() => setGenerateOpen(false)}
+            onOpenChange={setGenerateOpen}
+            open
+            sources={sources}
+            topicsByCourse={topicsByCourse}
+          />
+        </Suspense>
+      ) : null}
     </PageFrame>
   );
 }

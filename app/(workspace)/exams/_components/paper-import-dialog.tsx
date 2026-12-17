@@ -37,7 +37,6 @@ import {
   type PaperStructure,
 } from "@/lib/exams/paper";
 import { savePaperStructure } from "@/lib/exams/store";
-import { readPdf } from "@/lib/library/pdf";
 import { cn } from "@/lib/utils";
 import { Field, Panel } from "./exam-ui";
 
@@ -76,6 +75,13 @@ export function PaperImportDialog({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+    },
+    [],
+  );
 
   // A fresh open resets the import wizard; the dialog stays mounted while
   // closed so an in-flight parse can be aborted.
@@ -122,6 +128,7 @@ export function PaperImportDialog({
     setReading({ done: 0, total: 0 });
     setFileName(file.name);
     try {
+      const { readPdf } = await import("@/lib/library/pdf");
       const result = await readPdf(file, {
         signal: controller.signal,
         onProgress: (done, total) => setReading({ done, total }),

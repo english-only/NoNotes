@@ -2,27 +2,23 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { MessageSquare, MoreHorizontal } from "lucide-react";
 
 import { useAgent } from "@/components/agent/agent-provider";
 import {
   isNavigationItemActive,
   mobileBarItems,
-  mobileMoreItems,
   pinnedNavigationItem,
   type NavigationItem,
 } from "@/components/layout/navigation";
-import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+
+const MobileMoreSheet = lazy(() =>
+  import("@/components/layout/mobile-more-sheet").then((module) => ({
+    default: module.MobileMoreSheet,
+  })),
+);
 
 function BottomLink({ item, active }: { item: NavigationItem; active: boolean }) {
   const Icon = item.icon;
@@ -52,10 +48,26 @@ export function MobileTabBar() {
   const pathname = usePathname();
   const { openAgent, open } = useAgent();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [moreMounted, setMoreMounted] = useState(false);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const wasMoreOpen = useRef(false);
 
   const today = mobileBarItems[0] ?? pinnedNavigationItem;
   const courses = mobileBarItems[1];
   const practice = mobileBarItems[2];
+
+  useEffect(() => {
+    if (moreOpen) {
+      wasMoreOpen.current = true;
+      return;
+    }
+    if (wasMoreOpen.current) {
+      moreButtonRef.current?.focus();
+      wasMoreOpen.current = false;
+    }
+  }, [moreOpen]);
+
+  const closeMore = useCallback(() => setMoreOpen(false), []);
 
   return (
     <nav
@@ -106,57 +118,32 @@ export function MobileTabBar() {
         ) : null}
 
         <li>
-          <Sheet onOpenChange={setMoreOpen} open={moreOpen}>
-            <SheetTrigger
-              render={
-                <Button
-                  aria-label="More areas"
-                  className="flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-none px-1 text-2xs text-muted-foreground hover:text-sidebar-foreground"
-                  variant="ghost"
-                />
-              }
-            >
-              <MoreHorizontal aria-hidden="true" className="size-5" strokeWidth={1.5} />
-              <span>More</span>
-            </SheetTrigger>
-            <SheetContent
-              className="w-[min(19rem,calc(100vw-2rem))] border-sidebar-border bg-sidebar p-0"
-              side="bottom"
-            >
-              <SheetHeader className="border-b border-sidebar-border/50 px-5 py-4 text-left">
-                <SheetTitle className="font-heading text-sm font-semibold">More areas</SheetTitle>
-                <SheetDescription className="text-xs">
-                  Library, exams, plan, insights, billing and settings.
-                </SheetDescription>
-              </SheetHeader>
-
-              <nav aria-label="All areas" className="flex flex-col gap-0.5 p-3">
-                {mobileMoreItems.map((item) => {
-                  const Icon = item.icon;
-                  const active = isNavigationItemActive(pathname, item.href);
-                  return (
-                    <Link
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-[color,background-color] duration-(--motion-micro) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                        active
-                          ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                          : "text-sidebar-foreground hover:bg-sidebar-accent/50",
-                      )}
-                      href={item.href}
-                      key={item.href}
-                      onClick={() => setMoreOpen(false)}
-                    >
-                      <Icon aria-hidden="true" className="size-4" strokeWidth={1.5} />
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </nav>
-            </SheetContent>
-          </Sheet>
+          <button
+            aria-expanded={moreOpen}
+            aria-haspopup="dialog"
+            aria-label="More areas"
+            className="flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-none px-1 text-2xs text-muted-foreground transition-colors duration-(--motion-micro) hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            onClick={() => {
+              setMoreMounted(true);
+              setMoreOpen(true);
+            }}
+            ref={moreButtonRef}
+            type="button"
+          >
+            <MoreHorizontal aria-hidden="true" className="size-5" strokeWidth={1.5} />
+            <span>More</span>
+          </button>
         </li>
       </ul>
+      {moreMounted ? (
+        <Suspense fallback={null}>
+          <MobileMoreSheet
+            onClose={closeMore}
+            open={moreOpen}
+            pathname={pathname}
+          />
+        </Suspense>
+      ) : null}
     </nav>
   );
 }

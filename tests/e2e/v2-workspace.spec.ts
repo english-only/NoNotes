@@ -477,6 +477,9 @@ test.describe("Manan v2 workspace", () => {
       page.getByText(/Every AI mark is an estimate, not an official HSC mark/),
     ).toBeVisible();
 
+    // The About anchor scrolls smoothly; reset to the top before clicking the
+    // Appearance controls so WebKit cannot race the scroll animation.
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await page.getByText("18 px", { exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-text-size", "18");
     await page.getByText("Compact", { exact: true }).click();

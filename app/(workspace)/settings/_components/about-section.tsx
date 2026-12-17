@@ -1,5 +1,3 @@
-"use client";
-
 import { BookOpenCheck, ExternalLink, Type } from "lucide-react";
 
 import {

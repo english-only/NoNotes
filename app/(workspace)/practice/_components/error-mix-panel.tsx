@@ -1,7 +1,7 @@
 "use client";
 
 import { ERROR_KIND_BY_KIND, ERROR_KIND_META } from "@/lib/practice/errors";
-import { summariseErrorMix } from "@/lib/practice/marking";
+import { summariseErrorMix } from "./session-model";
 import type { Answer } from "@/lib/db/manan/schema";
 import { cn } from "@/lib/utils";
 import { Panel, PanelHeader } from "./ui";

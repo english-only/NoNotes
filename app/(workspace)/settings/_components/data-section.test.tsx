@@ -117,7 +117,7 @@ describe("DataSection", () => {
     render(<DataSection />);
 
     await user.click(screen.getByRole("button", { name: "Delete all data" }));
-    const confirm = screen.getByRole("button", { name: "Delete everything" });
+    const confirm = await screen.findByRole("button", { name: "Delete everything" });
     expect(confirm).toBeDisabled();
 
     const input = screen.getByLabelText("Type DELETE to confirm");

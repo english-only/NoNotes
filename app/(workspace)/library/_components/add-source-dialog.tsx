@@ -26,7 +26,6 @@ import {
   validatePdfFileName,
   validateTextSource,
 } from "@/lib/library/import";
-import { readPdf } from "@/lib/library/pdf";
 import { importFromUrl, URL_DISCLOSURE } from "@/lib/library/url-import";
 import { cn } from "@/lib/utils";
 import { useMananQuery } from "@/lib/db/manan/client";
@@ -141,6 +140,7 @@ export function AddSourceDialog({
         originalName = file.name;
         setMessage("Reading the PDF…");
         setProgress(0);
+        const { readPdf } = await import("@/lib/library/pdf");
         const result = await readPdf(file, {
           signal: controller.signal,
           onProgress: (done, total) => {

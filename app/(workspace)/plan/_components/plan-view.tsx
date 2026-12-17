@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { motion } from "framer-motion";
+import { lazy, Suspense, useMemo, useState } from "react";
 import {
   CalendarDays,
   CalendarRange,
@@ -35,7 +34,6 @@ import {
   sendBlockToBacklog,
   setPlanBlockState,
 } from "@/lib/plan/store";
-import { SHORT, fadeUp } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { AiSuggestions } from "./ai-suggestions";
@@ -51,7 +49,15 @@ import {
   type ExamView,
   type PlanScreenData,
 } from "./plan-data";
-import { BlockDialog, ConfirmDialog, ExamDialog } from "./plan-dialogs";
+const ExamDialog = lazy(() =>
+  import("./plan-dialogs").then((module) => ({ default: module.ExamDialog })),
+);
+const ConfirmDialog = lazy(() =>
+  import("./plan-dialogs").then((module) => ({ default: module.ConfirmDialog })),
+);
+const BlockDialog = lazy(() =>
+  import("./plan-dialogs").then((module) => ({ default: module.BlockDialog })),
+);
 import { Stat } from "./plan-ui";
 import { SpreadPanel } from "./spread-panel";
 import { WeekGrid } from "./week-grid";
@@ -495,13 +501,7 @@ export function PlanView() {
 
   return (
     <PageFrame wide>
-      <motion.div
-        animate="visible"
-        className="flex flex-col gap-6"
-        initial="hidden"
-        transition={SHORT}
-        variants={fadeUp}
-      >
+      <div className="mot-fade-in flex flex-col gap-6">
         <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <p className="text-xs font-medium tracking-eyebrow text-primary uppercase">
@@ -707,74 +707,86 @@ export function PlanView() {
             </aside>
           </div>
         )}
-      </motion.div>
+      </div>
 
       {examOpen ? (
-        <ExamDialog
-          courses={data.courses}
-          onOpenChange={setExamOpen}
-          onSaved={reload}
-          open
-          today={data.today}
-        />
+        <Suspense fallback={null}>
+          <ExamDialog
+            courses={data.courses}
+            onOpenChange={setExamOpen}
+            onSaved={reload}
+            open
+            today={data.today}
+          />
+        </Suspense>
       ) : null}
 
-      <ConfirmDialog
-        busy={busy === "propose"}
-        confirmLabel="Replace the week"
-        description={`${plannedCount} proposed ${plannedCount === 1 ? "block" : "blocks"} will be replaced. Done blocks and their records stay.`}
-        onConfirm={() => {
-          setConfirmPropose(false);
-          void runProposal(data.settings.dailyGoal);
-        }}
-        onOpenChange={setConfirmPropose}
-        open={confirmPropose}
-        title="Replace the proposed week?"
-      />
+      {confirmPropose ? (
+        <Suspense fallback={null}>
+          <ConfirmDialog
+            busy={busy === "propose"}
+            confirmLabel="Replace the week"
+            description={`${plannedCount} proposed ${plannedCount === 1 ? "block" : "blocks"} will be replaced. Done blocks and their records stay.`}
+            onConfirm={() => {
+              setConfirmPropose(false);
+              void runProposal(data.settings.dailyGoal);
+            }}
+            onOpenChange={setConfirmPropose}
+            open
+            title="Replace the proposed week?"
+          />
+        </Suspense>
+      ) : null}
 
-      <ConfirmDialog
-        busy={dialogBusy}
-        confirmLabel="Remove exam"
-        description={
-          removingExam
-            ? `${removingExam.title} (${removingExam.courseTitle}) leaves the countdown. Its papers and attempts are not touched.`
-            : ""
-        }
-        destructive
-        onConfirm={() => void removeExam()}
-        onOpenChange={(next) => {
-          if (!next) setRemovingExam(null);
-        }}
-        open={removingExam !== null}
-        title="Remove this exam?"
-      />
+      {removingExam ? (
+        <Suspense fallback={null}>
+          <ConfirmDialog
+            busy={dialogBusy}
+            confirmLabel="Remove exam"
+            description={`${removingExam.title} (${removingExam.courseTitle}) leaves the countdown. Its papers and attempts are not touched.`}
+            destructive
+            onConfirm={() => void removeExam()}
+            onOpenChange={(next) => {
+              if (!next) setRemovingExam(null);
+            }}
+            open
+            title="Remove this exam?"
+          />
+        </Suspense>
+      ) : null}
 
-      <ConfirmDialog
-        busy={dialogBusy}
-        confirmLabel="Drop block"
-        description="A dropped block leaves the plan and cannot be restored. Use the backlog to keep it."
-        destructive
-        onConfirm={() => void confirmDrop()}
-        onOpenChange={(next) => {
-          if (!next) setDroppingId(null);
-        }}
-        open={droppingId !== null}
-        title="Drop this block?"
-      />
+      {droppingId ? (
+        <Suspense fallback={null}>
+          <ConfirmDialog
+            busy={dialogBusy}
+            confirmLabel="Drop block"
+            description="A dropped block leaves the plan and cannot be restored. Use the backlog to keep it."
+            destructive
+            onConfirm={() => void confirmDrop()}
+            onOpenChange={(next) => {
+              if (!next) setDroppingId(null);
+            }}
+            open
+            title="Drop this block?"
+          />
+        </Suspense>
+      ) : null}
 
       {selected ? (
-        <BlockDialog
-          key={selected.block.id}
-          meta={selected}
-          onBacklog={toBacklog}
-          onClose={() => setBlockId(null)}
-          onDelete={removeBlock}
-          onMove={moveBlockTo}
-          onToggleDone={toggleDone}
-          open
-          spread={data.spread}
-          today={data.today}
-        />
+        <Suspense fallback={null}>
+          <BlockDialog
+            key={selected.block.id}
+            meta={selected}
+            onBacklog={toBacklog}
+            onClose={() => setBlockId(null)}
+            onDelete={removeBlock}
+            onMove={moveBlockTo}
+            onToggleDone={toggleDone}
+            open
+            spread={data.spread}
+            today={data.today}
+          />
+        </Suspense>
       ) : null}
     </PageFrame>
   );

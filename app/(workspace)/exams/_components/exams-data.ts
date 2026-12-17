@@ -17,7 +17,7 @@ import type {
   Paper,
   Question,
 } from "@/lib/db/manan/schema";
-import { previousAttempt } from "@/lib/exams/results";
+import { previousAttempt } from "./exam-results";
 import { loadPaperStructure, type PaperStructure } from "@/lib/exams/store";
 
 export type ExamsHubData = {
