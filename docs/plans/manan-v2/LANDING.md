@@ -1,6 +1,6 @@
 # Manan v2 — Landing Page Blueprint
 
-**Status:** static landing integrated, QA-audited and final-build measured (17 December 2026); final gate evidence is in `BUILD-STATE.md`. Landing JS and workspace route JS budgets **exceed target** and throttled Today misses (see §7.1); fonts/CLS/ECharts-off-landing pass. Phase 4 generated video/subject media is not started. Motion and layout follow SPEC §18.10 and §19.  
+**Status:** static landing integrated, QA-audited and final-build measured (17 December 2026); final gate evidence is in `BUILD-STATE.md`. Workspace route JS budgets now **pass** (all ≤260 KiB); landing initial JS is **152.8 KiB** and still exceeds the 120 KiB target because the shared Next/React runtime alone is ~128.7 KiB — **owner decision required on the framework-baseline budget**. Earlier throttled Today LCP/readiness misses were not re-measured after the JS pass; fonts/CLS/ECharts-off-landing pass. Phase 4 generated video/subject media is not started. Motion and layout follow SPEC §18.10 and §19.  
 **Authority:** `SPEC.md` §18, §19, §24.13, §24.20–24.22.  
 **Implementation paths:** `app/(marketing)/page.tsx`, `components/marketing/**`, `app/(marketing)/marketing.css`.
 
@@ -159,23 +159,24 @@ Measure before and after motion; long tasks, scroll handlers, backdrop-filter la
 
 ### 7.1 Final-build measurements (17 December 2026)
 
-Latest final build (lead-measured; exact evidence in `BUILD-STATE.md`), local production server, headless Chromium, synthetic lab conditions only (no field RUM). Earlier quieter audit in `/tmp/opencode/perf-audit.md`; both conditions are recorded honestly. **Budgets are not claimed to pass.**
+Latest final build (lead-measured; fresh production build, service workers blocked, sum JS `encodedBodySize`; exact evidence in `BUILD-STATE.md`). LCP/readiness and 5,000-card timings below come from earlier headless-Chromium synthetic lab runs and were not re-measured after this JS pass; no field RUM.
 
 | Budget | Final-build result | Status |
 | --- | --- | --- |
-| Landing first-load JS ≤120 KiB gzip | **175.1 KiB** across 13 chunks (shared Next/React root ~128.7 KiB; route-specific ~45.8 KiB) | **Over target (FAIL)** |
-| Any route JS ≤260 KiB | `/today` 319.4, `/settings` 325.7, `/insights` 317.3, `/plan` 323.3, `/exams` 355.8, `/practice` 353.2 KiB gzip | **Over target (FAIL)** |
-| Lazy metric detail | ECharts named-import optimisation cut metric-detail session JS from ~708.5 KiB to ~569 KiB; latest perf script measured 493.5 KiB script gzip on retention detail (23 chunks), still over 260 | Improved; over 260 |
+| Landing first-load JS ≤120 KiB gzip | **152.8 KiB** (down from 175.1; marketing mobile Sheet/Base UI replaced by native portal dialog; shared Next/React runtime alone ~128.7 KiB) | **Over target (FAIL) — owner decision required on framework-baseline budget** |
+| Other public routes | `/pricing` 156.7, `/subjects` 155.9 KiB gzip | Over 120 target for public routes; workspace budget met |
+| Any workspace route JS ≤260 KiB | `/today` 254.3, `/settings` 259.7, `/insights` 252.2, `/plan` 255.1, `/exams` 246.2, `/practice` 250.6, `/review` 249.0, `/courses` 244.6, `/library` 246.5, `/agent` 242.9, `/billing` 245.5, `/account` 249.9 KiB gzip | **Pass** |
+| Lazy metric detail | ECharts named-import optimisation cut metric-detail session JS from ~708.5 KiB baseline; retention detail ~493.5 KiB script gzip (23 chunks), still heavy but lazy; 0 ECharts on initial routes | Improved; over 260 on lazy detail only |
 | Fonts ≤220 KiB | 106,772 B, 4 self-hosted families, no `next/font/google` | Pass (`check:fonts`) |
 | ECharts off landing | 0 ECharts requests on landing, Today, Insights list and initial detail | Pass |
 | CLS ≤0.02 | 0 | Pass |
-| 5,000-card Today render ≤300 ms / search 1,000 notes ≤100 ms | Latest host load avg ~4: warm ready 300–468 ms; earlier quieter audit 151 ms median | Depends on host load; borderline under load |
-| Landing LCP ≤2.0 s | Latest load avg ~4: 404–556 ms unthrottled; 1252 ms Slow4G | Pass |
-| Today LCP/ready targets (LCP ≤2.0 s, interactive ≤2.5 s) | Latest load avg ~4: unthrottled LCP 608 ms / ready 572 ms; Fast4G ready 2885 ms / LCP 2960 ms; Slow4G ready 4067 ms / LCP 4140 ms. Earlier quieter audit: Fast4G ready 1763 ms, Slow4G ready 3167 ms | **Miss** on throttled 4G (both conditions) |
+| 5,000-card Today render ≤300 ms / search 1,000 notes ≤100 ms | Earlier host load avg ~4: warm ready 300–468 ms; earlier quieter audit 151 ms median | Depends on host load; borderline under load; not re-measured after JS pass |
+| Landing LCP ≤2.0 s | Earlier load avg ~4: 404–556 ms unthrottled; 1252 ms Slow4G | Pass (earlier run) |
+| Today LCP/ready targets (LCP ≤2.0 s, interactive ≤2.5 s) | Earlier load avg ~4: unthrottled LCP 608 ms / ready 572 ms; Fast4G ready 2885 ms / LCP 2960 ms; Slow4G ready 4067 ms / LCP 4140 ms; earlier quieter audit: Fast4G ready 1763 ms, Slow4G ready 3167 ms. Not re-measured after JS pass | **Miss** on throttled 4G in recorded runs; re-measure |
 | PDF 40-page extraction ≤5 s / first AI token ≤1.5 s | Unrun | Unverified |
 | Video (if Phase 4) | Not built | Deferred |
 
-Host load materially affects throttled timings; record load and both runs rather than cherry-picking. Do not claim JS or throttled Today budgets pass.
+JS changes that produced this pass: workspace layout no longer imports MotionConfig/framer; toast/Today/review/plan/exams/practice-runner converted to CSS motion with reduced-motion support; AgentDrawer, CommandPalette dialog, mobile More sheet and plan/exams/practice/courses/library/settings dialogs lazy-loaded on open; exam-results/session-model route-local pure helpers avoid zod-heavy lib imports; PDF import dynamically imports `readPdf`; settings About moved to a server component; marketing SiteHeader native portal menu removes Base UI Sheet/Button (landing −22 KiB). Host load materially affects throttled timings; record load and both runs rather than cherry-picking. Do not claim the 120 KiB landing budget or throttled Today timings pass.
 
 ---
 
@@ -202,7 +203,7 @@ Host load materially affects throttled timings; record load and both runs rather
 - [ ] Light-only Deep Indigo tokens only; no dark theme; no pure white canvas; shadows ink-tinted; radii from token scale.
 - [ ] Glass constraints respected; motion tokens reused; reduced motion static; hover effects behind hover-capable media query.
 - [ ] Legal links work (Terms, Privacy, AI Notice, Refunds, Acceptable Use); pricing facts match `lib/billing/plans.ts` and `pricing-data.ts`.
-- [ ] Performance budgets measured and within target; JS/font sizes checked. **Final build: fonts 106,772 B, CLS 0 and ECharts-off-landing pass; landing JS 175.1 KiB and workspace routes 319–356 KiB exceed targets, lazy metric detail remains over 260 KiB, and throttled Today misses (Fast4G/Slow4G). Do not tick until optimised and re-measured (see §7.1 and `BUILD-STATE.md`).**
+- [ ] Performance budgets measured and within target; JS/font sizes checked. **Final build: fonts 106,772 B, CLS 0, ECharts-off-landing and all workspace routes ≤260 KiB pass; landing JS 152.8 KiB still exceeds the 120 KiB target (shared Next/React runtime ~128.7 KiB — owner decision required on framework baseline); lazy metric detail ~493.5 KiB; throttled Today timings not re-measured after the JS pass and previously missed (Fast4G/Slow4G). Do not tick until the landing budget decision and re-measurement (see §7.1 and `BUILD-STATE.md`).**
 - [ ] SEO metadata, JSON-LD, canonical, sitemap/robots, OG/Twitter image preview verified. **Files exist (`sitemap.ts`, `robots.ts`, `opengraph-image.tsx`); preview verification remains.**
 - [ ] PWA manifest/install timing verified; offline shell does not cache private pages. **Manifest shortcuts/screenshots present; service worker remains public-only; final install-timing check remains.**
 - [ ] Accessibility checks passed (axe, keyboard, 360 px, 200% zoom, reduced motion, contrast, focus).

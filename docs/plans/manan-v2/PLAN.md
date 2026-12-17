@@ -1,8 +1,8 @@
 # Manan v2 — Build Plan
 
-**Status:** approved SPEC; core build integrated pending owner review and final gate evidence (17 December 2026). 9 logical commits on `manan/v1` (HEAD `c439b42` at time of writing, plus pending docs/perf commits). Phase 4 (NESA research/expansion and optional landing video) has **not** started. No deployment has been performed or claimed.  
+**Status:** approved SPEC; core build integrated pending owner review and final gate evidence (17 December 2026). Earlier 11 commits `c11e3c5..835c211`; new changes since `835c211` are pending lead commits. Phase 4 (NESA research/expansion and optional landing video) has **not** started. No deployment has been performed or claimed.  
 **Authority:** `SPEC.md` §21, §22, §29, §24. Owner review and explicit approval gate every release action.  
-**Current state:** Phases 0–3 workstreams are integrated and the lead's final gates are recorded in `BUILD-STATE.md` (see `TEST_PLAN.md` §2.1 for the summary and `ARCHITECTURE.md` §12 for open gaps). Verified so far: typecheck/lint/contrast/fonts/build pass; Vitest 128 files/956 tests with coverage thresholds passing; dev E2E Chromium+Firefox 69 passed/1 skipped, WebKit via Playwright Docker 34 passed/1 skipped, prod E2E 4/4; SQL tests via Docker Postgres 16 + pgTAP 1.3.2 (`npm run test:rls`) 159/159 assertions (27 auth hook + 132 RLS/runtime, minimal auth/storage stubs). Hosted repositories + offline review outbox and durable AI runtime adapters are implemented and mock/SQL tested. **Still open:** full hosted data cutover (other workspace reads still Dexie, undo local, no live Supabase), live Supabase/Stripe/AI provider calls and live marking calibration, `supabase test db` via CLI, sign-up/reset server rate limits, hosted agent tool services, performance budgets not met (landing/workspace JS and throttled Today), monitoring, real device/AT and legal review. Phase 4 workstreams remain deferred. This document describes the delivery plan and gates and does not itself claim gate results; evidence belongs in `BUILD-STATE.md` and the final report.
+**Current state:** Phases 0–3 workstreams are integrated and the lead's latest gates are recorded in `BUILD-STATE.md` (see `TEST_PLAN.md` §2.1 for the summary and `ARCHITECTURE.md` §12 for open gaps). Verified this round: typecheck/lint/contrast/fonts pass; Vitest 133 files/1003 tests; coverage thresholds pass (statements 64.28%, branches 55.32%, functions 59.10%, lines 66.07%); build pass (67 pages, postbuild service worker generated); dev E2E Chromium+Firefox 69 passed/1 skipped; WebKit via Playwright Docker (`npm run test:e2e:webkit`) 34 passed/1 skipped; prod E2E 4/4; SQL tests via Docker Postgres 16 + pgTAP 1.3.2 (`npm run test:rls`) 159/159 assertions (27 auth hook + 132 RLS/runtime, minimal auth/storage stubs). Hosted repository cutover is substantially wired: repository facade (`repositories.ts`) over unchanged Dexie (`local-repositories.ts`) for unconfigured mode, hosted dispatch via `active-backend.ts` when configured/signed in, `HostedAuthRequiredError` when hosted but signed out, `manan:data-changed` refresh, hosted repo extensions and direct-Dexie bypasses rewired, offline outbox cancel-on-undo. Workspace route JS budgets now pass (all ≤260 KiB); landing is 152.8 KiB vs 120 target because the Next/React shared runtime alone is ~128.7 KiB — owner decision required on the framework-baseline budget; earlier throttled Today LCP/readiness misses were not re-measured after the JS pass. **Still open:** hosted cutover remaining local-only gaps (binary blobs, export/import/delete-all, storage estimates/counts/metaRows, pure helpers; hosted `saveAiRawResponse` browser-forbidden/service-role-only; multi-step HTTP writes not atomic; no live Supabase smoke test), live Supabase/Stripe/AI provider calls and live marking calibration (`npm run test:marking` still unrun, no provider key), `supabase test db` via CLI, sign-up/reset server rate limits, hosted agent tool services, monitoring, real device/AT and legal review. Phase 4 workstreams remain deferred. This document describes the delivery plan and gates and does not itself claim gate results; evidence belongs in `BUILD-STATE.md` and the final report.
 
 ---
 
@@ -149,14 +149,16 @@ npm run test:e2e
 npm run test:e2e:prod
 ```
 
-Additional gates when the external service exists:
+Additional local verification harnesses and external gates:
 
 ```bash
-supabase test db        # pgTAP RLS/migration tests via local Supabase CLI/Docker
+npm run test:rls         # Docker Postgres 16 + pgTAP 159 assertions (local harness, minimal auth/storage stubs)
+npm run test:e2e:webkit  # WebKit E2E in Playwright Docker container
+supabase test db        # pgTAP RLS/migration tests via local Supabase CLI/Docker (unrun: CLI unavailable)
 ```
 
 - `npm test` is Vitest; `npm run test:coverage` enforces the coverage ratchet over `lib/**` and `app/**/_components/**` (lines 55, functions 47, branches 47, statements 54). Never lower thresholds.
-- `npm run test:e2e` runs Playwright on Chromium, Firefox and WebKit. `npm run test:e2e:prod` builds and checks production worker/CSP/CSRF/headers.
+- `npm run test:e2e` runs Playwright on Chromium, Firefox and WebKit. `npm run test:e2e:prod` builds and checks production worker/CSP/CSRF/headers. `npm run test:rls` and `npm run test:e2e:webkit` are the local Docker harnesses used for SQL and WebKit evidence.
 - `npm run check:contrast` and `npm run check:fonts` are design gates, not visual opinions.
 - `supabase test db`, live Stripe webhook tests and live AI provider tests require external services/credentials. If not run, report them as unrun with the exact command; never invent results.
 - Definition of done also requires: no key in bundle/log/export; no NESA text; no raw model text in logs; axe zero serious/critical; performance budgets met; docs match reality; owner approval recorded.

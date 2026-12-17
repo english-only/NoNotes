@@ -56,10 +56,14 @@ or live provider call is faked.
   on student data. Optional Turnstile CAPTCHA wiring and a server-side
   `before_user_created` Auth hook enforce age/guardian consent and block
   disposable email domains.
-- **Hosted durability** — durable Postgres credit-ledger RPCs, Stripe webhook
-  persistence, AI run/idempotency/rate-limit RPCs, hosted workspace repository
-  layer with row mappers, and an IndexedDB offline review outbox that replays
-  ratings idempotently through `apply_review_log_idempotent`.
+- **Hosted durability & data facade** — durable Postgres credit-ledger RPCs,
+  Stripe webhook persistence, AI run/idempotency/rate-limit RPCs, hosted
+  workspace repository layer with row mappers, and an IndexedDB offline review
+  outbox that replays ratings idempotently through
+  `apply_review_log_idempotent`; the repository facade routes workspace reads,
+  writes, undo, exams store, plan store and review source lookup through hosted
+  repositories when Supabase is configured and signed in, with local Dexie
+  fallback only in demo mode.
 - **PWA** — installable shell, public-only service-worker caching (never
   authenticated HTML/RSC/API), manifest shortcuts and screenshots, offline
   fallback page and update notice.
@@ -213,11 +217,11 @@ Latest run on 17 December 2026 (full details and open items in
 
 - `npm run typecheck` — pass (exit 0)
 - `npm run lint` — pass (exit 0)
-- `npm test` — **128 test files, 956 tests passed**
-- `npm run test:coverage` — pass; lines 66.75%, functions 59.29%, branches 55.25%, statements 64.79%
+- `npm test` — **133 test files, 1003 tests passed**
+- `npm run test:coverage` — pass; lines 66.07%, functions 59.10%, branches 55.32%, statements 64.28%
 - `npm run check:contrast` — all pairings meet target
 - `npm run check:fonts` — 106,772 B / 225,280 B budget
-- `npm run build` — pass; 67 generated pages; service worker 96 precache entries
+- `npm run build` — pass; 67 generated pages; service worker generated (121 precache assets in the latest measured build)
 - `npm run test:rls` — **159/159 pgTAP assertions pass** in Docker Postgres 16 (27 auth-hook + 132 RLS/runtime)
 - `npm run test:e2e:prod` — 4/4 pass
 - `npm run test:e2e` on Chromium + Firefox — **69 passed, 1 skipped** (evidence spec is Chromium-only)
@@ -230,25 +234,30 @@ their outcomes are recorded in `BUILD-STATE.md`, including open items.
 
 ## Limits in this build
 
-- **Hosted cutover is partial:** hosted repositories and the offline review
-  outbox exist and are wired for hosted review grading, but other workspace
-  reads/writes still use the v1 Dexie repositories in local/demo mode. Full
-  hosted workspace sync/cutover and hosted undo are not complete.
-- **External services are unverified live:** no Supabase, Stripe or AI provider
-  call was made from this environment; hosted code and the durable RPC adapters
-  are covered by mocked tests plus local Postgres/pgTAP runs. Agent tool
-  handlers still use demo adapters behind the allowlist.
+- **Hosted cutover residual gaps:** the facade routes workspace reads, writes,
+  undo, exam/plan stores and review source lookup through hosted repositories
+  when configured; remaining local-only pieces are binary note-image blobs,
+  full local export/import/delete-all helpers and storage diagnostics, and
+  Dexie seeding is skipped in hosted mode. Multi-step HTTP writes are not
+  atomic, and no live Supabase smoke test has been run.
+- **External services are unverified live:** no Supabase, Stripe, AI provider or
+  CAPTCHA call was made from this environment; hosted code, durable RPC adapters
+  and the local SQL/RLS behaviour are covered by mocked tests plus local
+  Postgres/pgTAP runs. Agent tool handlers still use demo adapters behind the
+  allowlist; live marking calibration needs `DEEPSEEK_API_KEY`.
 - **Pre-launch auth hardening:** the `before_user_created` hook and optional
   Turnstile wiring exist and pass local tests, but a hosted Supabase project
   must enable them; CAPTCHA keys, SMTP and server-side sign-up/reset rate limits
   are still hosted configuration work.
-- **Performance budgets:** measured initial JS still exceeds the SPEC targets
-  (landing **175.1 KiB** gzip vs 120 KiB target, with ~128.7 KiB from the
-  Next/React runtime; workspace routes **317–356 KiB** vs 260 KiB). Named ECharts
-  imports cut the lazy metric-detail session JS from ~708.5 KiB to ~493.5 KiB
-  script gzip; fonts, CLS, lazy ECharts and search pass, while throttled Today
-  lab numbers vary with host load and miss the 2.0 s/2.5 s targets under Slow4G.
-  PDF/first-token timings unrun. See BUILD-STATE.
+- **Performance budgets:** every workspace route now meets the 260 KiB initial-JS
+  target (`/today` **254.3 KiB**, `/settings` 259.7, `/insights` 252.2, `/plan`
+  255.1, `/exams` 246.2, `/practice` 250.6, `/review` 249.0, `/courses` 244.6,
+  `/library` 246.5, `/agent` 242.9, `/billing` 245.5, `/account` 249.9 gzip).
+  Landing is **152.8 KiB** gzip, still above the 120 KiB target because the
+  Next/React shared runtime alone is ~128.7 KiB — an owner decision is needed on
+  the framework-baseline budget. Named ECharts imports cut lazy metric-detail
+  session JS from ~708.5 KiB to ~493.5 KiB script gzip; PDF/first-token timings
+  and field RUM remain unrun. See BUILD-STATE.
 - **Phase 4 not started:** NESA syllabus research/expansion and final
   curriculum seed are deferred last; the interim v1 own-words catalogue ships.
   No NESA text is copied. The optional Remotion landing video is not generated.
