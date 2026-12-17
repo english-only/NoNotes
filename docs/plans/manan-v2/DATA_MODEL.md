@@ -1,11 +1,11 @@
 # Manan v2 — Data Model
 
-**Status:** build in progress (17 December 2026)  
+**Status:** build integrated pending owner review (17 December 2026)  
 **Authority:** `SPEC.md` §15 is the contract. This document maps that contract to the current Postgres/Supabase migration and notes the local/demo adapter and migration process.  
-**SQL of record today:** `supabase/migrations/0001_init.sql` + `supabase/migrations/0002_runtime_durability.sql`  
+**SQL of record today:** `supabase/migrations/0001_init.sql` + `supabase/migrations/0002_runtime_durability.sql` + `supabase/migrations/0003_auth_hooks.sql`  
 **Hand-written row types:** `lib/db/hosted/types.ts` (replace with generated types once linked via `supabase gen types typescript --linked`).
 
-> **Current-state note.** `0001_init.sql` is a brand-new, untracked migration with no deployed database, so the §8 schema gaps were closed by editing it in place rather than adding `0002`. `0002_runtime_durability.sql` adds the offline review replay, rate-limit and AI-run reservation/completion RPCs (§2.5) plus the `audit_log_user_action_created_idx` index. Neither migration has been applied to a hosted project in this environment and no hosted credentials were used. **`supabase test db` / pgTAP has not been run** (no Supabase CLI/Docker runtime is available here); the SQL in `supabase/tests/rls_test.sql` (`plan(132)`) is unverified at runtime. Remaining non-schema gaps are recorded in §8.
+> **Current-state note.** `0001_init.sql` is a brand-new, untracked migration with no deployed database, so the §8 schema gaps were closed by editing it in place rather than adding a new migration. `0002_runtime_durability.sql` adds the offline review replay, rate-limit and AI-run reservation/completion RPCs (§2.5) plus the `audit_log_user_action_created_idx` index. `0003_auth_hooks.sql` adds the auth-hook lookup table `public.disposable_email_domains` and `public.hook_before_user_created(event jsonb)` (§2.6); public table count is now **38** (37 application tables + 1 auth-hook lookup table). None of these migrations has been applied to a hosted project in this environment and no hosted credentials were used. **SQL tests now run via `npm run test:rls` against real Postgres 16 + pgTAP 1.3.2 in a Docker harness** (`scripts/checks/run-rls-docker.sh`, `scripts/checks/pgtap`, minimal auth/storage stubs): **159/159 assertions pass** (27 `auth_hooks_test.sql` + 132 `rls_test.sql`). `supabase test db` via the Supabase CLI and any hosted project apply remain unrun. Remaining non-schema gaps are recorded in §8.
 
 ---
 
@@ -26,9 +26,9 @@
 
 ---
 
-## 2 · Tables (all 37 from SPEC §15, `blobs` represented as `media_assets`)
+## 2 · Tables (37 application tables from SPEC §15, `blobs` represented as `media_assets`, plus 1 auth-hook lookup table = 38 public tables)
 
-`0001_init.sql` creates exactly 37 application tables covering every table named in SPEC §15; `blobs` is represented as `media_assets`.
+`0001_init.sql` creates exactly 37 application tables covering every table named in SPEC §15; `blobs` is represented as `media_assets`. `0003_auth_hooks.sql` adds the 38th public table, `disposable_email_domains`, which is auth-hook reference data rather than application data; the existing RLS test still asserts the 37 application tables, and the 27 auth-hook assertions cover the new table/function.
 
 ### 2.1 Catalogue (public read, service-role write)
 
@@ -89,6 +89,7 @@ Rights:
 - Catalogue: anon + authenticated select; service-role all.
 - Billing RPCs (§2.4): execute revoked from `public`, `anon`, `authenticated`; granted only to `service_role`.
 - Runtime RPCs (§2.5): `apply_review_log_idempotent` execute granted to `authenticated` (own `user_id` only, or `auth.role() = 'service_role'`) and `service_role`, revoked from `public`/`anon`; `consume_rate_limit`, `reserve_ai_run` and `complete_ai_run` execute revoked from `public`, `anon`, `authenticated` and granted only to `service_role`.
+- Auth-hook objects (§2.6): `disposable_email_domains` RLS enabled, all privileges revoked from `public`/`anon`/`authenticated`, `select` granted to `service_role` only; `hook_before_user_created` security definer with `search_path = ''`, execute revoked from `public`/`anon`/`authenticated` and granted only to `supabase_auth_admin`.
 
 ### 2.4 Service-role billing RPCs
 
@@ -115,7 +116,16 @@ All functions are `language plpgsql`, `security definer`, `set search_path = ''`
 | `public.reserve_ai_run(p_user_id uuid, p_kind text, p_model text, p_idempotency_key text)` | `jsonb` | `service_role` only | Validates non-null user, non-empty kind, optional model, idempotency key empty/null or `<= 128` chars. With no key inserts a new pending `ai_runs` row and returns `{"state":"reserved","run_id","status":"pending"}`. With a key takes an advisory xact lock (`user_id:ai_run:<key>`) and inserts with `on conflict (user_id, idempotency_key) where idempotency_key is not null do nothing`. If inserted returns `reserved`. Otherwise reads the existing row: `completed` returns `{"state":"completed","run_id","status":"completed","model","credits","input_tokens","output_tokens","raw_output","raw_kind"}` from the latest `ai_raw_responses` row for that run; `pending`/`streaming` updated within 15 minutes returns `{"state":"in_progress","run_id","status"}`; `failed`/`cancelled` or stale pending/streaming is reset to `pending` with `error_code = null`, `updated_at = now()` and returns `{"state":"reserved","status":"pending","run_id","retried":true}`. |
 | `public.complete_ai_run(p_run_id uuid, p_user_id uuid, p_status text, p_credits integer, p_input_tokens integer, p_output_tokens integer, p_provider_cost_aud numeric, p_latency_ms integer, p_error_code text, p_raw_output text, p_raw_kind text)` | `void` | `service_role` only | Validates `p_status in ('completed','failed','cancelled')` (else `22023`) and that the run exists for `p_user_id` (else `P0002` `ai run not found`). Updates `ai_runs` (`status`, `credits = greatest(coalesce(p_credits,0),0)`, tokens, provider cost, latency, error code, `updated_at`). Only when `p_status = 'completed'` and `p_raw_output` is non-null/non-empty inserts `ai_raw_responses` with `kind = coalesce(nullif(p_raw_kind,''),'raw')`. Failed/cancelled runs never insert raw output. |
 
-`0002_runtime_durability.sql` also creates `audit_log_user_action_created_idx` on `public.audit_log (user_id, action, created_at desc)` to serve the rate-limit window query. No Supabase Auth hook is added in this migration (the guardian-consent hook contract is intentionally left for the lead to configure separately).
+`0002_runtime_durability.sql` also creates `audit_log_user_action_created_idx` on `public.audit_log (user_id, action, created_at desc)` to serve the rate-limit window query. `0002` does not add a Supabase Auth hook; the auth hook is added separately in `0003_auth_hooks.sql` (§2.6).
+
+### 2.6 Auth hook table and function (`0003_auth_hooks.sql`)
+
+| Object | Kind | Contract |
+| --- | --- | --- |
+| `public.disposable_email_domains` | table | `domain text primary key`, `created_at timestamptz not null default now()`. RLS enabled; revoked from `public`/`anon`/`authenticated`; `select` granted to `service_role` only with a `service_role` select policy. Seed inserts 13 domains (`mailinator.com`, `yopmail.com`, `guerrillamail.com`, `10minutemail.com`, `tempmail.com`, `throwawaymail.com`, `sharklasers.com`, `dispostable.com`, `fakeinbox.com`, `trashmail.com`, `temp-mail.org`, `getnada.com`, `maildrop.cc`) with `on conflict do nothing`. |
+| `public.hook_before_user_created(event jsonb)` | function → `jsonb` | `language plpgsql`, `security definer`, `set search_path = ''`. Executable only by `supabase_auth_admin` (revoked from `public`/`anon`/`authenticated`). Reads `event -> 'user' -> 'raw_user_meta_data'` (fallback `user_metadata`). Rejects disposable email domains; requires `date_of_birth` matching `YYYY-MM-DD`, a real calendar date, not in the future, age 0–120; under 16 requires a non-empty guardian email and `guardian_consent = true`. Returns a GoTrue-compatible `{"error":{"message":...,"http_code":400}}` object on rejection, otherwise `{}`. |
+
+`supabase/config.toml` enables the hook via `[auth.hook.before_user_created]` with `uri = "pg-functions://postgres/public/hook_before_user_created"` and documents a commented `[auth.captcha]` block for optional Turnstile/hCaptcha. The hook is covered by `supabase/tests/auth_hooks_test.sql` (27 assertions), run via the Docker pgTAP harness; live hosted Auth hook execution is unverified.
 
 ---
 
@@ -200,7 +210,7 @@ Catalogue parents (`courses`, `syllabus_versions`, `topics`, `content_points`) a
 Rules:
 - Every policy predicate column (`user_id`) is indexed; parent probes use the parent primary-key index and check `user_id` on the fetched row. No new composite child indexes were added because the parent lookup is already a single-row PK probe and existing FK indexes are retained.
 - Service-role writes happen in server route handlers or `security definer` functions whose execute privilege is revoked from `public`/`anon`/`authenticated` and granted only to `service_role`, never via grants to `authenticated`. Billing RPCs live in `public` with `search_path = ''` (see §2.4).
-- Test every table with pgTAP: anon denied; owner CRUD; stranger denied; row intact after denied write; forged-parent child inserts/updates rejected in both directions; runtime RPC grants, review-replay idempotency, rate-limit windows/buckets and AI-run reserve/complete/replay/retry (`rls_test.sql`, `plan(132)` — 91 original assertions plus 41 runtime-RPC assertions). A lint run is not an RLS proof. **`supabase test db` / pgTAP has still not been run** (no local Supabase CLI/Docker available).
+- Test every table with pgTAP: anon denied; owner CRUD; stranger denied; row intact after denied write; forged-parent child inserts/updates rejected in both directions; runtime RPC grants, review-replay idempotency, rate-limit windows/buckets and AI-run reserve/complete/replay/retry (`rls_test.sql`, `plan(132)` — 91 original assertions plus 41 runtime-RPC assertions), plus auth-hook rules (`auth_hooks_test.sql`, `plan(27)`). A lint run is not an RLS proof. **`npm run test:rls` now runs both suites against Docker Postgres 16 + pgTAP 1.3.2 with minimal auth/storage stubs and all 159 assertions pass.** `supabase test db` via the Supabase CLI and any hosted apply remain unrun/unverified.
 
 ### Storage policies and bucket
 
@@ -250,7 +260,7 @@ Required index families (present in `0001_init.sql`):
 ## 6 · Data migration and rollback process
 
 1. Create migrations with `supabase migration new <name>`; never edit the remote schema directly.
-2. Apply locally with `supabase start` / `supabase db reset`; run `npm run test` (Vitest domain/data tests) and `supabase test db` (pgTAP RLS/migration tests) where the local stack is available. If external tools are unavailable, record the check as unrun with the exact command.
+2. Apply locally with `supabase start` / `supabase db reset`; run `npm run test` (Vitest domain/data tests), `npm run test:rls` (Docker Postgres 16 + pgTAP harness) and `supabase test db` where the Supabase CLI stack is available. If external tools are unavailable, record the check as unrun with the exact command.
 3. One writer per migration file; one migration job on `main`. Never push from a preview.
 4. Staging project is separate from production; previews point at staging with synthetic data only.
 5. For data-bearing changes: additive columns first, backfill, verify, then remove old columns in a later migration. Never destroy or silently drop a user field. Test migration against representative rows.
@@ -266,7 +276,9 @@ Seed status: `supabase/seed/seed.sql` is intentionally minimal (`select 1;`) so 
 
 - The previous local application persists through Dexie database `manan` (`lib/db/manan/**`, single repository module, 26 stores, FSRS and tests).
 - During v2 build, the local/demo fallback still uses Dexie when hosted Supabase is not configured, so the workspace renders and tests run without secrets. It is clearly labelled demo mode (`manan:demo-mode` marker, `DEMO_USER`, demo banner).
-- Hosted mode uses Supabase clients in `lib/db/hosted/**` with RLS as the user; server-only service role is used only for account deletion/webhooks after configuration checks.
+- Hosted mode uses Supabase clients in `lib/db/hosted/**` with RLS as the user. `lib/db/hosted/repositories.ts` + `mappers.ts` implement `createHostedRepositories(client, userId)` covering settings/profile, courses/context/topics/syllabus/progress, notes + revisions, sources/chunks, papers/questions/answers, practice/exam sessions/dates, cards/review logs/study sessions, tutor threads/messages and plan blocks, with `user_id` filters/inserts, batch inserts, soft deletes and mapped JSON metadata for gaps (e.g. `suspendedAt` in `cards.content`, sources/plan metadata); 27 tests use an in-memory fake Supabase client. Server-only service role is used only for account deletion/webhooks/runtime RPCs after configuration checks.
+- Offline review outbox: `lib/offline/outbox.ts` (raw IndexedDB durable queue) and `lib/offline/review-outbox.ts` (`gradeCardWithOutbox`, client-generated `logId`, idempotent `apply_review_log_idempotent` replay) are wired into hosted review grading in `app/(workspace)/review/_components/review-flow.tsx`; `components/offline-outbox-sync.tsx` flushes on online/initial when Supabase is configured. Local/demo Dexie grading is unchanged; the hosted repo is dynamically imported only when configured/needed.
+- **Cutover gap (not complete):** workspace reads other than review grading still use local Dexie repositories; undo remains Dexie/local; multi-step operations are not atomic over HTTP; hosted repo/outbox layer is mock/SQL tested only, not live-verified; no full hosted sync/cutover yet.
 - The target v2 end state removes Dexie domain tables at hosted cutover (SPEC §33). Until cutover, both paths must be kept honest: UI must not present demo data as hosted data, and no export/import feature may silently mix them.
 - Repository boundary rule: UI never opens IndexedDB or Supabase tables directly; it calls repository functions in `lib/db/**`. One transaction per logical operation; bulk writes use `bulkAdd`/`bulkPut`; no per-row write loops.
 
@@ -297,6 +309,6 @@ Closed by editing the untracked, never-deployed `0001_init.sql` in place (no `00
 | --- | --- | --- |
 | `ai_runs` provider cost | `provider_cost_aud` exists and is recorded internally, but `authenticated` has table-level `select` on own `ai_runs`, which includes that column. | Verify currency conversion convention and ensure API/UI never expose provider cost as a user pass-through; consider column-level grants or a client view before launch. |
 | Free-trial upload and text limits | Bucket enforces paid maximum (25 MB, pdf/png/jpeg). Free 3,000-char text limit, 1 trial PDF/month ≤5 MB on-device parse with 3,000-char excerpt and discarded original, and per-user quota accounting are application-level (not expressible as bucket policy). | Enforce and test in server routes / UI before hosted cutover. |
-| Verification | `supabase test db` (pgTAP) has not been run; no hosted project has applied `0001_init.sql` or `0002_runtime_durability.sql`. `rls_test.sql` now declares `plan(132)`: the original 91 assertions (including forged-parent insert tests both directions, an update `WITH CHECK` test, nullable-parent allowance, and a policy-existence count) plus 41 assertions for the runtime RPCs (function grants, audit-log index, anon/authenticated denials, review-log replay idempotency and ownership, rate-limit window/bucket/audit rows, and AI-run reserve/complete/replay/retry/validation); it is still unverified at runtime. | Run `supabase test db` in a local Supabase stack (Docker) and `supabase db push` only with owner approval; report real output. |
+| Verification | `npm run test:rls` now runs `rls_test.sql` (132 assertions: 91 original + 41 runtime RPCs) and `auth_hooks_test.sql` (27 assertions) against Docker Postgres 16 + pgTAP 1.3.2 with minimal auth/storage stubs: **159/159 pass**. `supabase test db` via the Supabase CLI remains unrun and no hosted project has applied `0001_init.sql`, `0002_runtime_durability.sql` or `0003_auth_hooks.sql`. | Verify via `supabase test db` when CLI available and `supabase db push` only with owner approval; report real output. |
 
 These remaining items are implementation follow-ups, not permission to change the SPEC. Update this doc and `DECISIONS.md` when each closes.

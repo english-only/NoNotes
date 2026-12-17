@@ -1,6 +1,6 @@
 # Manan v2 — Curriculum, Syllabus and Cohort Resolution
 
-**Status:** interim v1 own-words catalogue remains shipped for the integrated build (17 December 2026); Phase 4 NESA research/expansion has not started. Final gate evidence is in `BUILD-STATE.md`.  
+**Status:** interim v1 own-words catalogue remains shipped for the integrated build (17 December 2026); Phase 4 NESA research/expansion has not started. Catalogue/resolver tests remain green as part of the final Vitest run (128 files / 956 tests); final gate evidence is in `BUILD-STATE.md`.  
 **Authority:** `SPEC.md` §6, §21.5, §24.21, §29 rows 15–16.  
 **Implementation:** `lib/curriculum/catalogue.ts`, `lib/curriculum/types.ts`, topic files `topics-english.ts`, `topics-maths.ts`, `topics-science.ts`, `topics-hsie.ts`, `topics-tas.ts`, tests `lib/curriculum/catalogue.test.ts`.
 

@@ -53,7 +53,13 @@ or live provider call is faked.
   idempotent webhooks with paid/AUD/amount validation.
 - **Account & privacy** — export, typed-confirmation deletion, hosted private
   storage, Sydney hosting posture, no third-party analytics, no sale or training
-  on student data.
+  on student data. Optional Turnstile CAPTCHA wiring and a server-side
+  `before_user_created` Auth hook enforce age/guardian consent and block
+  disposable email domains.
+- **Hosted durability** — durable Postgres credit-ledger RPCs, Stripe webhook
+  persistence, AI run/idempotency/rate-limit RPCs, hosted workspace repository
+  layer with row mappers, and an IndexedDB offline review outbox that replays
+  ratings idempotently through `apply_review_log_idempotent`.
 - **PWA** — installable shell, public-only service-worker caching (never
   authenticated HTML/RSC/API), manifest shortcuts and screenshots, offline
   fallback page and update notice.
@@ -130,7 +136,8 @@ values, never commit real keys):
 - **Hosted AI (server-only):** `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`,
   `DEEPSEEK_MODEL`, `PARTICLE_API_KEY`, `PARTICLE_BASE_URL`, `PARTICLE_MODEL`.
 - **Other:** `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_SITE_URL`,
-  `EXTRACT_URL_ENABLED`.
+  `EXTRACT_URL_ENABLED`, optional `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (CAPTCHA
+  widget; Supabase captcha must also be enabled in the hosted project).
 
 `vercel.json` pins functions to `syd1`. Supabase should be created in Sydney
 (`ap-southeast-2`). Apply `supabase/migrations/0001_init.sql` only to a
@@ -145,11 +152,13 @@ npm run lint
 npm test
 npm run test:coverage   # ratchet: lines 55, functions 47, branches 47, statements 54
 npm run test:e2e        # Chromium + Firefox + WebKit; dev server
+npm run test:e2e:webkit # WebKit in the Playwright Noble Docker image (host WebKit libs not required)
 npm run test:e2e:prod   # build + next start; production security/worker checks
 npm run build           # also runs postbuild to generate public/sw.js
 npm run check:contrast
 npm run check:fonts
 npm run test:marking    # live calibration; needs DEEPSEEK_API_KEY (unrun without it)
+npm run test:rls        # Postgres 16 + pgTAP in Docker; migrations + 159 assertions
 ```
 
 ## Design
@@ -204,14 +213,16 @@ Latest run on 17 December 2026 (full details and open items in
 
 - `npm run typecheck` — pass (exit 0)
 - `npm run lint` — pass (exit 0)
-- `npm test` — **121 test files, 873 tests passed**
-- `npm run test:coverage` — pass; lines 63.35%, functions 54.91%, branches 53.48%, statements 61.79%
+- `npm test` — **128 test files, 956 tests passed**
+- `npm run test:coverage` — pass; lines 66.75%, functions 59.29%, branches 55.25%, statements 64.79%
 - `npm run check:contrast` — all pairings meet target
 - `npm run check:fonts` — 106,772 B / 225,280 B budget
-- `npm run build` — pass; 67 generated pages; service worker 100 precache entries
+- `npm run build` — pass; 67 generated pages; service worker 96 precache entries
+- `npm run test:rls` — **159/159 pgTAP assertions pass** in Docker Postgres 16 (27 auth-hook + 132 RLS/runtime)
 - `npm run test:e2e:prod` — 4/4 pass
-- `npm run test:e2e` — 69 passed on Chromium and Firefox (1 Chromium-only evidence spec skipped on Firefox); WebKit did not launch on this host because system libraries (`libicu74`, `libxml2`, `libflite1`) are missing — install with `sudo npx playwright install-deps`
-- `supabase test db` — **unrun** (no Supabase CLI/local stack in this environment)
+- `npm run test:e2e` on Chromium + Firefox — **69 passed, 1 skipped** (evidence spec is Chromium-only)
+- `npm run test:e2e:webkit` — **34 passed, 1 skipped** in the Playwright Noble Docker image
+- `supabase test db` — **unrun** (Supabase CLI unavailable); equivalent SQL verified via `npm run test:rls`
 - `npm run test:marking` — **unrun** (no provider key); 24-question harness and synthetic scoring self-test pass
 
 Independent QA, security and performance audits were run during the build and
@@ -219,18 +230,25 @@ their outcomes are recorded in `BUILD-STATE.md`, including open items.
 
 ## Limits in this build
 
-- **Hosted cutover is incomplete:** the workspace UI still reads/writes the v1
-  Dexie repositories in local/demo mode. Hosted auth, billing, gateway,
-  uploads, account routes and SQL schema exist, but full hosted repositories,
-  workspace sync and the offline review outbox are not wired yet.
+- **Hosted cutover is partial:** hosted repositories and the offline review
+  outbox exist and are wired for hosted review grading, but other workspace
+  reads/writes still use the v1 Dexie repositories in local/demo mode. Full
+  hosted workspace sync/cutover and hosted undo are not complete.
 - **External services are unverified live:** no Supabase, Stripe or AI provider
-  call was made from this environment; hosted code is covered by mocked tests.
-- **Pre-launch auth hardening:** server-side Supabase Auth hooks for age gate/
-  guardian consent, captcha and sign-up/reset rate limits are not configured yet.
-- **Performance budgets:** measured initial JS exceeds the SPEC targets (landing
-  175.1 KiB gzip vs 120 KiB target, with ~128.7 KiB from the Next/React runtime;
-  workspace routes 313–356 KiB vs 260 KiB). Fonts, CLS, lazy ECharts, 5k-card
-  Today render and search pass; PDF/first-token timings unrun. See BUILD-STATE.
+  call was made from this environment; hosted code and the durable RPC adapters
+  are covered by mocked tests plus local Postgres/pgTAP runs. Agent tool
+  handlers still use demo adapters behind the allowlist.
+- **Pre-launch auth hardening:** the `before_user_created` hook and optional
+  Turnstile wiring exist and pass local tests, but a hosted Supabase project
+  must enable them; CAPTCHA keys, SMTP and server-side sign-up/reset rate limits
+  are still hosted configuration work.
+- **Performance budgets:** measured initial JS still exceeds the SPEC targets
+  (landing **175.1 KiB** gzip vs 120 KiB target, with ~128.7 KiB from the
+  Next/React runtime; workspace routes **317–356 KiB** vs 260 KiB). Named ECharts
+  imports cut the lazy metric-detail session JS from ~708.5 KiB to ~493.5 KiB
+  script gzip; fonts, CLS, lazy ECharts and search pass, while throttled Today
+  lab numbers vary with host load and miss the 2.0 s/2.5 s targets under Slow4G.
+  PDF/first-token timings unrun. See BUILD-STATE.
 - **Phase 4 not started:** NESA syllabus research/expansion and final
   curriculum seed are deferred last; the interim v1 own-words catalogue ships.
   No NESA text is copied. The optional Remotion landing video is not generated.

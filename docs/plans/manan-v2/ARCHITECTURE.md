@@ -4,7 +4,7 @@
 **Authority:** `SPEC.md` §14–§16, §33 is the source of truth. This document records the target architecture and the current implementation state where it differs.  
 **Scope:** hosted stack, route map, boundaries, fallback mode, auth/RLS, AI gateway, credits, narrow offline, observability and security controls.
 
-> **Current-state note.** Hosted services have no credentials in this environment. The repository contains real Supabase migrations and server-only adapters, plus a clearly labelled local/demo fallback so the app and tests run without secrets. Nothing in this document proves a deployment, a Stripe payment, a live AI call or a Supabase project. Any such check must be run and reported separately. Where implementation is partial, §12 lists the open gaps honestly; do not read target behaviour as shipped behaviour.
+> **Current-state note.** Hosted services have no credentials in this environment. The repository contains real Supabase migrations (`0001_init.sql`, `0002_runtime_durability.sql`, `0003_auth_hooks.sql`) and server-only adapters, the hosted repository layer and offline review outbox, plus a clearly labelled local/demo fallback so the app and tests run without secrets. SQL tests have been run against real Postgres 16 + pgTAP 1.3.2 via a Docker harness (`npm run test:rls`, 159 assertions passed), and WebKit E2E ran in a Playwright Docker container; these use minimal stubs/containers, not hosted services. Nothing in this document proves a deployment, a Stripe payment, a live AI call or a Supabase project. Any such check must be run and reported separately. Where implementation is partial, §12 lists the open gaps honestly; do not read target behaviour as shipped behaviour.
 
 ---
 
@@ -45,7 +45,7 @@ When hosted environment variables are absent, the app must still build, test and
 | Supabase browser/server clients | Return `null`; `isSupabaseConfigured()` is `false`. | `lib/auth/config.ts`, `lib/db/hosted/client.ts`, `lib/db/hosted/server.ts` |
 | Server identity | Returns the explicit demo identity (`demo-user`, `isDemo: true`). Hosted-only routes refuse demo purchase/delete. | `lib/auth/session.ts` |
 | Auth forms | Show a demo-mode banner; no credentials sent or stored; "Continue in demo mode" opens the local workspace. | `app/(auth)/_components/demo-mode-banner.tsx`, `lib/auth/client.ts` |
-| Local workspace data | v1 Dexie `manan` persistence remains available for local demo until hosted cutover. | `lib/db/manan/**`, `components/db-initializer.tsx` |
+| Local workspace data | v1 Dexie `manan` persistence remains the local/demo path until hosted cutover. Hosted repositories exist in `lib/db/hosted/**`; hosted review grading queues through the offline outbox when Supabase is configured, while other workspace reads remain on Dexie. | `lib/db/manan/**`, `lib/db/hosted/repositories.ts`, `components/db-initializer.tsx`, `components/offline-outbox-sync.tsx` |
 | Hosted AI | Gateway reports `not-configured` when provider env keys are absent; no fake model reply. Non-AI paths remain available. | `lib/ai/gateway.ts`, `lib/ai/models.ts` |
 | Billing and webhooks | Routes return `503 billing_not_configured`; no credits are minted. Chat/tools use the in-memory demo ledger (`serverLedger`) when the hosted ledger is unconfigured. | `app/api/stripe/**`, `lib/billing/stripe.ts`, `lib/billing/ledger.ts`, `lib/billing/hosted-ledger.ts` |
 | Hosted ledger and webhook persistence | When Supabase service-role credentials are configured, `hosted-ledger.ts` uses service-role-only RPCs (balance/hold/settle/refund/grant) against `credit_ledger`, and `hosted-store.ts` persists verified Stripe events, purchases, subscription state and grants. Tests and unconfigured mode fall back to the in-memory ledger/store. | `lib/billing/hosted-ledger.ts`, `lib/billing/hosted-store.ts` |
@@ -124,9 +124,9 @@ Review is a flow reached from Today, a course, a topic or a due badge. Practice 
 
 | Route | Method | Responsibility |
 | --- | --- | --- |
-| `/api/ai/chat` | POST | SSE streaming AI gateway: CSRF, auth, 1 MB body cap, server-derived model/prompt role by action, per-action token ceilings, credit preflight/hold/settle/refund via hosted ledger when configured (demo ledger otherwise), prompt fencing, usage events. |
-| `/api/ai/tools` | POST | CSRF, 64 KB body cap, auth, balance > 0 check (`402 insufficient_credits`), allowlisted agent tool execution with zod args, rate limit, durable hosted `ai_tool_calls` audit (args hash only) when configured, confirmation token for high-risk tools. |
-| `/api/ai/confirm` | POST | CSRF, 64 KB body cap, auth, balance > 0 check, issue/verify one-time confirmation tokens; hosted durable token hashes in `audit_log` metadata (one-time, TTL, args/user/tool bound) when configured, in-memory fallback otherwise. |
+| `/api/ai/chat` | POST | SSE streaming AI gateway: CSRF, auth, 1 MB body cap, server-derived model/prompt role by action, per-action token ceilings, durable hosted rate limit and AI-run reserve/replay/complete when service-role configured (in-memory fallback otherwise), credit preflight/hold/settle/refund via hosted ledger when configured (demo ledger otherwise), prompt fencing, usage events. |
+| `/api/ai/tools` | POST | CSRF, 64 KB body cap, auth, balance > 0 check (`402 insufficient_credits`), allowlisted agent tool execution with zod args, hosted durable rate limit when configured, durable hosted `ai_tool_calls` audit (args hash only) when configured, confirmation token for high-risk tools. |
+| `/api/ai/confirm` | POST | CSRF, 64 KB body cap, auth, balance > 0 check, hosted durable rate limit when configured, issue/verify one-time confirmation tokens; hosted durable token hashes in `audit_log` metadata (one-time, TTL, args/user/tool bound) when configured, in-memory fallback otherwise. |
 | `/api/uploads/sign` | POST | Auth + CSRF + Pro-only; validates MIME pdf/png/jpeg and 25 MB cap; returns signed upload URL and private path for `user-media`. |
 | `/api/uploads/complete` | POST | Auth + CSRF + Pro-only; downloads object, verifies size ≤25 MB and magic-byte MIME match, removes object on mismatch, inserts `media_assets` with actual size. |
 | `/api/stripe/checkout` | POST | Create Stripe Checkout session for Pro or a top-up; CSRF, auth, canonical amount. |
@@ -137,7 +137,7 @@ Review is a flow reached from Today, a course, a topic or a due badge. Practice 
 | `/api/extract-url` | POST | SSRF-safe URL text extraction; no storage, no learner data, no cache. |
 | `/api/health` | GET | Uptime probe, returns `{ ok, service, version }` with no secrets. |
 
-Billing, webhook persistence, uploads and chat/tools hardening are implemented as above, but hosted workspace data and real hosted agent tool services are not yet wired (§12). Verify each path against the tree before assuming a live hosted integration works.
+Billing, webhook persistence, uploads, durable runtime adapters and chat/tools/confirm hardening are implemented as above. Hosted repository mappers and an offline review outbox are implemented, but only hosted review grading uses them in the UI; other workspace reads remain on Dexie until cutover, and real hosted agent tool services are not yet wired (§12). Verify each path against the tree before assuming a live hosted integration works; hosted services remain unverified live.
 
 ---
 
@@ -184,15 +184,15 @@ Current repository notes:
 
 - **Supabase Auth:** email/password, magic link/OTP and Google OAuth. Email confirmation is on.
 - **Custom SMTP from day one** (Resend or Brevo) with branded templates.
-- **Age gate:** sign-up collects date of birth; under-16 accounts require a parent/guardian email and explicit guardian consent. Client-side validation is implemented in `lib/auth/validation.ts`; server-side Supabase Auth hook enforcement (age gate/guardian consent, disposable-domain block), captcha and sign-up/reset rate limits are not configured or tested yet and are required before launch.
+- **Age gate:** sign-up collects date of birth; under-16 accounts require a parent/guardian email and explicit guardian consent. Client-side validation lives in `lib/auth/validation.ts`; `supabase/migrations/0003_auth_hooks.sql` adds `public.hook_before_user_created(event jsonb)` (security definer, executable only by `supabase_auth_admin`) requiring a valid non-future DOB with age 0–120, blocking 13 seeded disposable domains in `public.disposable_email_domains`, and requiring guardian email + `guardian_consent` under 16, returning GoTrue error objects or `{}`. `supabase/config.toml` enables `[auth.hook.before_user_created]` via pg-functions URI and documents a commented `[auth.captcha]` block. The hook is covered by 27 pgTAP assertions run through Docker; live hosted Auth hook execution is unverified (no hosted project).
 - **Session handling:** `@supabase/ssr` with Next 16 `proxy.ts`. Server identity uses `supabase.auth.getClaims()`; `getSession()` is never trusted server-side.
 - **Entitlement:** plan, credits and limits are read from the database, not trusted from a JWT claim or client input.
-- **Protection:** Turnstile/hCaptcha on sign-up and rate limits on sign-up/reset are required before production; verify implementation status before launch.
+- **Protection:** Optional Cloudflare Turnstile CAPTCHA (`lib/auth/captcha.ts`, `app/(auth)/_components/captcha-field.tsx`) loads when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set; client auth helpers pass an optional `captchaToken`; forms require the human check when configured; CSP allows `https://challenges.cloudflare.com` script/frame origins; disabled/no-op when the env var is absent. Server-side Supabase Auth captcha config is still commented in `supabase/config.toml`, and sign-up/reset server rate limits are **not configured**; live hosted captcha is unverified.
 - **Sign-out:** clears Supabase session, demo marker and browser caches.
 
 ### RLS posture
 
-- Row Level Security is enabled on **every** table in `supabase/migrations/0001_init.sql`.
+- Row Level Security is enabled on **every** table in `supabase/migrations/0001_init.sql` and on `public.disposable_email_domains` added by `0003_auth_hooks.sql` (RLS locked; `service_role` select only; 13 domains seeded). Public table count is now **38** (37 application tables + the auth-hook lookup table).
 - User-scoped tables: owner CRUD using policies scoped to `to authenticated` and `(select auth.uid()) = user_id`.
 - Catalogue tables: public read (`anon`, `authenticated`), writes only by `service_role`.
 - Money, credits, AI, audit and event tables: owner read only; writes only by `service_role` through server routes/webhooks.
@@ -201,7 +201,7 @@ Current repository notes:
 - Storage bucket `user-media` is private with owner-folder policies keyed on the first path segment equal to the authenticated user id; bucket limit 25 MB, MIME pdf/png/jpeg.
 - Parent-ownership hardening: authenticated insert/update policies on user-scoped child tables require referenced user-owned parent rows to belong to the same caller (12 child-foreign-key checks across 11 tables; catalogue parents need no owner check).
 - `0001_init.sql` matches the SPEC §15 fields (syllabus provenance/status, course metadata, per-course progress, plan blocks, closed question/error checks, answer estimate/audit fields, service-role-only ledger RPCs).
-- `supabase/tests/rls_test.sql` contains 91 assertions (anon denied, owner CRUD, stranger denied, row intact, parent ownership, ledger append-only). **pgTAP/`supabase test db` has NOT been run** (no CLI/Docker) — see §12. See `DATA_MODEL.md` and `TEST_PLAN.md`.
+- `supabase/tests/rls_test.sql` has 132 assertions (anon denied, owner CRUD, stranger denied, row intact, parent ownership, ledger append-only, runtime RPCs) and `supabase/tests/auth_hooks_test.sql` has 27 assertions. **`npm run test:rls` now runs both against real Postgres 16 + pgTAP 1.3.2 via a Docker harness** (`scripts/checks/run-rls-docker.sh`, `scripts/checks/pgtap`) using minimal auth/storage stubs: **159 assertions pass**. `supabase test db` via the Supabase CLI remains unrun/unavailable, and no hosted project has applied the migrations. See `DATA_MODEL.md` and `TEST_PLAN.md`.
 
 ---
 
@@ -227,7 +227,7 @@ Current repository notes:
 - Pre-flights balance, estimates credits, holds, streams, then settles or refunds on abort/error. When Supabase service-role is configured, balance/hold/settle/refund use the durable hosted ledger RPCs (`lib/billing/hosted-ledger.ts`); otherwise the in-memory demo ledger.
 - Own SSE protocol encoded as `event:` frames: `delta`, `usage`, `done`, `error`.
 - Abort propagates to the upstream request and triggers a hold refund.
-- Limits enforced in code: max 20,000 output tokens, default 60s timeout, sliding-window rate limit, request body caps; agent max 8 tool iterations and 60s wall clock. Cross-instance idempotency, shared rate limits and `ai_runs`/`ai_raw_responses` persistence are not yet wired (§12).
+- Limits enforced in code: max 20,000 output tokens, default 60s timeout, sliding-window rate limit, request body caps; agent max 8 tool iterations and 60s wall clock. `0002_runtime_durability.sql` adds `consume_rate_limit`, `reserve_ai_run` and `complete_ai_run`; `lib/ai/hosted-rate-limit.ts` and `lib/ai/hosted-runs.ts` wire durable hosted rate limits into chat/tools/confirm and durable run reserve/replay/complete into chat when service-role is configured, with in-memory fallback when unconfigured or deps are injected. Chat replay of a completed run is idempotent, an in-progress duplicate returns 409, completed raw output is stored in `ai_raw_responses` (failed/cancelled runs never store raw output), and internal provider cost is recorded. These paths are covered by SQL + mock tests; live Supabase RPC execution is unverified.
 - Never logs raw model output, provider payloads or keys; usage records store tokens, model, credits, latency, status and internal provider cost for margin checks only.
 - BYOK is client-direct to OpenAI-compatible or Gemini endpoints, never through this gateway, and feature-limited (see §6).
 
@@ -247,6 +247,7 @@ The agent is the spine. Tools in `lib/agent/tools.ts` cover profile/course conte
 - Typed zod input/output schemas; allowlist checked server-side. Routes require CSRF, 64 KB body caps and a positive credit balance (`402 insufficient_credits`).
 - Read tools and write/action tools separated; high-risk tools require confirmation. When hosted Supabase service role is configured, confirmation tokens are stored as hashes in `audit_log` metadata with one-time conditional update, TTL and args/user/tool binding; an in-memory fallback serves unhosted/demo mode.
 - Tool calls are audited to durable `ai_tool_calls` rows via service role when configured (args hash only); `lib/agent/audit.ts` owns audit helpers, with in-memory fallback when unhosted.
+- Tools/confirm routes use hosted durable rate limits when configured; in-memory fallback otherwise.
 - A demo workspace store backs local demo tool execution; real hosted tool services/state are not wired yet, and production execution must use the authenticated user's data through RLS or service-role server functions (§12).
 
 ---
@@ -301,7 +302,7 @@ Hosted-first with a deliberately narrow offline promise (no full sync):
 | Updates | Show an update banner; never auto-reload mid-answer. |
 | Read cache | Last-read pages held in IndexedDB/React Query for offline viewing. |
 | Drafts | Note autosave locally and report unsaved state honestly. |
-| Review outbox | Review ratings queue offline and replay idempotently with client-generated UUIDs; same-card ordering and idempotency keys prevent duplicates. |
+| Review outbox | Implemented in `lib/offline/outbox.ts` (raw IndexedDB durable queue) and `lib/offline/review-outbox.ts` (`gradeCardWithOutbox`, client-generated `logId`, replays through `apply_review_log_idempotent`). Wired into `app/(workspace)/review/_components/review-flow.tsx` for hosted grading; `components/offline-outbox-sync.tsx` is mounted in the workspace layout and flushes on online/initial load when Supabase is configured. Local/demo grading still uses the Dexie path unchanged; the hosted repository module is dynamically imported only when configured or when a hosted grading action occurs (keeps it out of the local demo snapshot JS); undo remains Dexie/local. |
 | Not supported offline | Full sync, creating courses/cards, uploads, AI calls, billing. Show honest states. |
 | Sign-out | Clear caches and demo markers so private data is not left on a shared device. |
 | Service worker | `public/sw.js` generated by `npm run build` (`postbuild`), manifest in `public/sw-manifest.json`; never hand-edit generated output. |
@@ -321,7 +322,7 @@ Manifest: `start_url: "/today"`, `scope: "/"`, `theme_color`/`background_color` 
 | Uptime | `/api/health` | Returns `{ ok: true, service: "manan", version: "2.0.0" }`; no env values. |
 | Alerts (planned) | Error rate, latency, AI spend, webhook failures, failed ingestion | Alert thresholds recorded before production launch. |
 
-Current state: `/api/health` exists. Sentry, monitoring, the business dashboard, alerting and shared cross-instance rate limits are **not configured** in this environment; `ai_runs`/`ai_raw_responses` persistence is not wired yet. Treat them as planned until verified.
+Current state: `/api/health` exists. Durable AI run/raw-response persistence and shared rate-limit RPCs exist in `0002_runtime_durability.sql` with adapters wired into chat/tools/confirm when service-role is configured (SQL + mock tested; live Supabase RPC unverified; in-memory fallback otherwise). Sentry, monitoring, the business dashboard, alerting and the URL-extractor shared rate limit are **not configured** in this environment. Treat them as planned until verified.
 
 ---
 
@@ -329,14 +330,14 @@ Current state: `/api/health` exists. Sentry, monitoring, the business dashboard,
 
 | Control | Implementation |
 | --- | --- |
-| RLS | Deny-by-default on all tables; pgTAP tests required per table; service-role writes server-side only. |
+| RLS | Deny-by-default on all 38 public tables (37 app + `disposable_email_domains`); pgTAP tests in 159 assertions (132 RLS/runtime + 27 auth-hook) pass via Docker Postgres 16 + pgTAP 1.3.2 with minimal stubs; `supabase test db` CLI and hosted project apply remain unverified. Service-role writes server-side only. |
 | CSP | Per-request nonce in `proxy.ts`, `script-src 'self' 'nonce-…' 'strict-dynamic'`; no `unsafe-eval` in production; `frame-ancestors 'none'`. |
 | Security headers | `next.config.ts`: `nosniff`, `X-Frame-Options: DENY`, referrer policy, permissions policy, HSTS, COOP; `poweredByHeader: false`. |
 | CSRF | Double-submit cookie set by `proxy.ts`; state-changing API routes validate it. |
 | SSRF | `/api/extract-url`: only `http`/`https`, ports 80/443, no cookies/Authorization, public-address checks, 2 MB cap, 15 s timeout, max 3 redirects, no cache, no URL/body/IP logs. |
 | Uploads | `POST /api/uploads/sign` and `/complete` (auth, CSRF, Pro-only): MIME allowlist pdf/png/jpeg, 25 MB cap, signed URLs, private bucket, path `{user_id}/{asset_id}/{filename}`, magic-byte verification on complete by downloading the object, object removed on mismatch, `media_assets` inserted with actual size; never serve HTML/SVG inline, force `Content-Disposition: attachment`. Free trial remains on-device 5 MB / 3,000-char excerpt at app level. |
 | Secrets | Provider, service-role and Stripe secrets server-only; no `NEXT_PUBLIC_*` secrets; no key in bundle, logs, exports or fixtures. Gemini BYOK key travels in `x-goog-api-key`, never in a URL. |
-| AI safety | Server-only prompts, server-derived role from action, per-action token ceilings, fenced untrusted content, zod-validated tool args, allowlist, 64 KB tool/confirm caps, hosted confirmation tokens, output sanitisation, credit holds with balance check, per-user rate limits, hosted audit (args hash only). |
+| AI safety | Server-only prompts, server-derived role from action, per-action token ceilings, fenced untrusted content, zod-validated tool args, allowlist, 64 KB tool/confirm caps, hosted confirmation tokens, output sanitisation, credit holds with balance check, per-user rate limits (durable hosted `consume_rate_limit` when configured), durable run reserve/complete with `ai_raw_responses`, hosted audit (args hash only). |
 | Billing | Raw-body Stripe signature verification, idempotency, canonical `amount_total`/`aud`/paid-status validation, metadata agreement, hosted durable ledger/webhook persistence when configured, no client-minted credits. |
 | Supply chain | npm lockfile only; unused `@google/genai` removed from production dependencies; production audit 0 critical / 0 high / 1 moderate (semver). `@modelcontextprotocol/sdk` remains a transitive dev tree entry via `shadcn`, not a runtime dependency. Node `engines` `>=22 <23` in repo (audit host ran Node 26 — environment mismatch noted). |
 | Data deletion | Typed confirmation, CSRF, service-role hard delete of all user rows and storage objects; export offered first. |
@@ -351,16 +352,17 @@ Current state: `/api/health` exists. Sentry, monitoring, the business dashboard,
 Browser (Next.js App Router)
   ├─ Marketing RSC ──────────────► static HTML/CSS + small client motion islands
   ├─ Auth forms ─────────────────► Supabase Auth (Sydney) ──► custom SMTP (Resend/Brevo)
-  ├─ Workspace UI ───────────────► hosted repositories (Supabase client, RLS as user)
+  ├─ Workspace UI ───────────────► hosted repositories (Supabase client, RLS as user; review grading + outbox wired, other reads still Dexie until cutover)
   │                                  └─ local/demo fallback when unconfigured: Dexie `manan`
   ├─ Agent drawer / AI actions ──► POST /api/ai/chat (Vercel syd1)
-  │                                  ├─ verify user + rate limit
+  │                                  ├─ verify user + durable hosted rate limit
+  │                                  ├─ reserve/replay AI run (idempotent)
   │                                  ├─ check credits → ledger hold
   │                                  ├─ server-only prompt + fenced untrusted context
   │                                  ├─ DeepSeek V4.1 Flash (orchestrator/marking)
   │                                  │    or Particle-1 (agent/tutor/bulk)
   │                                  ├─ SSE delta/usage/done/error
-  │                                  └─ ledger settle/refund + ai_runs/ai_tool_calls
+  │                                  └─ complete_ai_run (raw output on completion) + ledger settle/refund + ai_tool_calls
   ├─ Agent tools ────────────────► POST /api/ai/tools ──► allowlist + zod + audit
   │                                  └─ confirmation token for high-risk actions
   ├─ URL import ─────────────────► POST /api/extract-url (SSRF-safe, no storage)
@@ -390,13 +392,13 @@ These are known gaps in the integrated build, not closed items. Gate evidence li
 
 | # | Gap | Current state | Target / next step |
 | ---: | --- | --- | --- |
-| 1 | Hosted domain data layer cutover | UI/workspace still uses local Dexie repositories in local/demo mode; hosted repositories/RLS-backed workspace sync and offline review outbox are not wired. Hosted auth, billing, gateway, uploads and account routes exist. | Wire workspace surfaces to hosted repositories with RLS and offline review outbox (SPEC transition state). |
-| 2 | Hosted AI observability and idempotency | `ai_runs`/`ai_raw_responses` persistence, cross-instance chat idempotency, shared rate limits and real hosted agent tool services/state are not wired. Durable pieces that exist: hosted ledger, `ai_tool_calls` audit, hosted confirmation tokens. Tool handlers remain demo/in-memory adapters. | Persist AI run/raw response records, shared idempotency/rate-limit store, hosted tool services. |
-| 3 | Auth production controls | Client-side age gate/guardian consent validation exists; server-side Supabase Auth hook, captcha, and sign-up/reset server rate limits are not configured or tested. | Configure and test Supabase Auth hooks, Turnstile/hCaptcha, rate limits, custom SMTP before launch. |
+| 1 | Hosted domain data layer cutover | `lib/db/hosted/repositories.ts` + `mappers.ts` implement `createHostedRepositories(client, userId)` covering settings/profile, courses/context/topics/syllabus/progress, notes + revisions, sources/chunks, papers/questions/answers, practice/exam sessions/dates, cards/review logs/study sessions, tutor threads/messages and plan blocks, with `user_id` filters/inserts, batch inserts, soft deletes and mapped JSON metadata for gaps (e.g. `suspendedAt` in `cards.content`, sources/plan metadata); 27 tests against an in-memory fake Supabase client. Offline review outbox (`lib/offline/outbox.ts`, `lib/offline/review-outbox.ts`) is wired for hosted grading and flushed by `components/offline-outbox-sync.tsx`. **Not done:** workspace reads other than review grading still use local Dexie repositories; undo remains Dexie/local; multi-step operations are not atomic over HTTP; no live Supabase verification; no full hosted sync/cutover. | Wire remaining workspace reads to hosted repositories with RLS, move undo/sync semantics, verify against live Supabase, and complete cutover (SPEC transition state). |
+| 2 | Hosted AI observability and idempotency | `0002_runtime_durability.sql` adds `apply_review_log_idempotent`, `consume_rate_limit`, `reserve_ai_run`, `complete_ai_run` + audit index; `lib/ai/hosted-rate-limit.ts` and `lib/ai/hosted-runs.ts` wire durable rate limits into chat/tools/confirm and run reserve/replay/complete into chat (idempotent completed replay, 409 in-progress, raw output stored on completion, failed/cancelled completion, internal cost) with in-memory fallback when unconfigured/injected. **Not done:** live Supabase RPC unverified; agent tool handlers remain demo/in-memory adapters; no live hosted tool services; cross-instance live run verified only by SQL + mock tests. | Verify RPCs against hosted Supabase; implement hosted agent tool services/state. |
+| 3 | Auth production controls | Server hook implemented in `0003_auth_hooks.sql` (valid DOB age 0–120 non-future, 13 disposable domains, under-16 guardian email + `guardian_consent`) and enabled in `supabase/config.toml`; covered by 27 pgTAP assertions run via Docker harness. Optional Turnstile CAPTCHA client (`lib/auth/captcha.ts`, `captcha-field.tsx`) wired with commented Supabase config and CSP allowances; no-op when env absent. **Not done:** live hosted Auth hook/CAPTCHA unverified (no hosted project/keys); sign-up/reset server rate limits not configured in Supabase config; custom SMTP/verified guardian flow. | Configure and verify hosted Auth hook, CAPTCHA and sign-up/reset rate limits, custom SMTP before launch. |
 | 4 | Monitoring and alerts | `/api/health` exists. Sentry, monitoring and alerts are not configured. | Configure Sentry with PII scrubbing, uptime, alerts and business dashboard before launch. |
 | 5 | URL extractor production posture | Rate limiter remains per-instance in-memory; trusted proxy/header deployment config needs review. | Shared rate limit and documented proxy/header configuration before production. |
-| 6 | Performance budgets | Audited baseline in `/tmp/opencode/perf-audit.md`: landing initial JS 174.5 KiB gzip >120 target (shared Next/React runtime 128.7; route-specific 45.8); workspace routes 313–356 KiB >260 (Framer Motion ~43.5 + Dexie ~43 shared). Fonts/CLS/ECharts-off-landing/5k Today render/search pass. Today throttled Slow4G LCP/interactive miss 2.0 s/2.5 s (Fast4G interactive 1.76 s passes). PDF 40-page and first-AI-token timings unrun; field RUM absent. QA fixes may have changed Today LCP; final numbers are recorded in `BUILD-STATE.md`. | Do not claim budgets pass; re-measure after QA fixes and optimise measured bottlenecks. |
-| 7 | External/live verification | Live Supabase/Stripe/AI provider calls unrun; WebKit E2E could not launch (host missing libicu/libxml2/flite); real device/assistive-technology testing unrun; legal review pending; NESA research/expansion (Phase 4 last) and landing video (Phase 4 last/optional) not started; live marking calibration unrun (`DEEPSEEK_API_KEY` absent; harness recorded self-test only); `supabase test db` (91 pgTAP assertions) unrun. | Run each with the exact command in `TEST_PLAN.md`; do not claim passed. |
+| 6 | Performance budgets | Final build (lead-measured, recorded in `BUILD-STATE.md`): landing initial JS **175.1 KiB gzip** (13 chunks; shared Next/React root ~128.7; route-specific ~45.8) vs 120 target — **FAIL**; workspace routes `/today` 319.4, `/settings` 325.7, `/insights` 317.3, `/plan` 323.3, `/exams` 355.8, `/practice` 353.2 KiB gzip vs 260 target — **FAIL**. ECharts named-import optimisation cut lazy metric-detail session JS ~708.5 → ~569 KiB (latest perf script 493.5 KiB script gzip on retention detail, 23 chunks; still over 260 for detail). Fonts 106,772 B pass; CLS 0; ECharts 0 requests on landing/Today/Insights list/initial detail. Latest perf run under higher host load (load avg ~4): landing LCP 404–556 ms unthrottled, 1252 ms Slow4G; Today unthrottled LCP 608 ms/ready 572 ms; Fast4G ready 2885 ms/LCP 2960 ms; Slow4G ready 4067 ms/LCP 4140 ms; 5k-card warm ready 300–468 ms (earlier quieter audit: 151 ms median, Fast4G 1763 ms, Slow4G 3167 ms). PDF 40-page/first AI token unrun; field RUM none. | Do not claim budgets pass; optimise measured bottlenecks (shared runtime, workspace routes, detail chunks, throttled Today). |
+| 7 | External/live verification | Live Supabase/Stripe/AI provider calls unrun; live `DEEPSEEK_API_KEY` calibration unrun; real device/AT testing unrun; legal review pending; NESA research/expansion (Phase 4 last) and landing video (Phase 4 last/optional) not started. **Now run:** `npm run test:rls` 159/159 assertions (Docker Postgres 16 + pgTAP 1.3.2, minimal auth/storage stubs); `npm run test:e2e:webkit` 34 passed/1 skipped (Playwright Noble Docker; evidence capture Chromium-only); Chromium + Firefox dev E2E 69 passed/1 skipped; prod E2E 4/4; Vitest 128 files/956 tests; `supabase test db` via CLI still unavailable/unrun. | Run live checks with the exact commands in `TEST_PLAN.md`; do not claim passed. |
 | 8 | Legal and contact details | Legal pages are drafts pending lawyer review; payment/tool/live calls are mocked in tests; contact details are pre-launch. | Lawyer review and final contact details before charging or launch. |
 
 See `DATA_MODEL.md`, `DECISIONS.md`, `TEST_PLAN.md`, `PRIVACY.md` and `PLAN.md` for detail.

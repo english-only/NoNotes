@@ -12,7 +12,7 @@
 | Layer | Name | Tool / location | Covers |
 | --- | --- | --- | --- |
 | **L1** | Domain unit | Vitest, colocated `lib/**/*.test.ts` | Pure rules: FSRS 5.4.1 golden-pinned with injected clock; review queue; planning fit/forecast; exam timer clamp; marking schemas and error kinds; 13 metrics; time-studied rule; credit ledger balance/hold/settle/refund; cohort resolver; curriculum counts; BYOK policy; gateway model registry; prompt fencing; URL/CSRF/SSRF guards. |
-| **L2** | Supabase data | pgTAP via `supabase test db`; Vitest data tests | Migrations; every table's RLS (anon denied, owner CRUD, stranger denied, row intact after denied write); same-owner parent checks; cascades and soft delete; append-only ledger; idempotency keys; shared-document progress isolation. `supabase/tests/rls_test.sql` now has 91 assertions; **unrun** (no pgTAP/Supabase CLI). Also Dexie repository/migration/cascade tests while `lib/db/manan` remains for local demo. |
+| **L2** | Supabase data | pgTAP via `npm run test:rls` (Docker Postgres 16 + pgTAP 1.3.2 harness) and `supabase test db` when CLI available; Vitest data tests | Migrations (`0001`–`0003`); every table's RLS (anon denied, owner CRUD, stranger denied, row intact after denied write); same-owner parent checks; cascades and soft delete; append-only ledger; idempotency keys; shared-document progress isolation; runtime RPCs; auth-hook rules. `supabase/tests/rls_test.sql` (132 assertions) + `supabase/tests/auth_hooks_test.sql` (27) = **159 assertions pass** via Docker harness (minimal auth/storage stubs); `supabase test db` via Supabase CLI remains unrun. Hosted repositories tested with in-memory fake Supabase client (27 tests). Also Dexie repository/migration/cascade tests while `lib/db/manan` remains for local demo. |
 | **L3** | Component | Vitest + Testing Library + jsdom, `app/**/_components/**/*.test.tsx`, `components/**/*.test.tsx` | Forms, dialogs, review flow, marking panel, agent drawer, billing/account/settings screens, state matrix (loading/empty/error/disabled/success/focus), accessible roles and labels. |
 | **L4** | Design gate | Node scripts: `npm run check:contrast`, `npm run check:fonts` | Contrast pairs in `app/globals.css` (WCAG AA 4.5:1 text, 3:1 focus; light-only identity); fonts allow-list of four self-hosted families, OFL files present, 220 KiB budget, no `next/font/google`; manifest/viewport theme colour identity. |
 | **L5** | Banned-content gate | Scripts/tests/grep/review | No NESA text or shipped syllabus PDFs; no provider key patterns or secrets in source/bundle/export/fixtures; no `nonotes` leaks in new code; no MCP/server tooling in bundle; no raw model text/PII in logs. |
@@ -36,6 +36,8 @@ From `package.json`:
 | `npm test` | `vitest run` |
 | `npm run test:coverage` | `vitest run --coverage` with ratchet thresholds |
 | `npm run test:e2e` | `playwright test` (Chromium, Firefox, WebKit; dev config) |
+| `npm run test:e2e:webkit` | `bash scripts/checks/run-e2e-webkit-docker.sh` (WebKit E2E in a Playwright Noble Docker container) |
+| `npm run test:rls` | `bash scripts/checks/run-rls-docker.sh` (Docker Postgres 16 + pgTAP 1.3.2 harness, `scripts/checks/pgtap`, minimal auth/storage stubs) |
 | `npm run test:e2e:prod` | `playwright test --config playwright.prod.config.ts` (build + `next start`) |
 | `npm run test:marking` | `node scripts/marking/run-calibration.mjs` (live or `--recorded <path>`) |
 | `npm run build` | `next build` with `postbuild` service worker generation |
@@ -46,7 +48,7 @@ External-service commands:
 
 | Command / test | Requirement | If unavailable |
 | --- | --- | --- |
-| `supabase test db` | Supabase CLI + Docker/local stack; pgTAP tests in `supabase/tests/rls_test.sql` (91 assertions). | Report as unrun with this exact command (currently unrun: no pgTAP/Supabase CLI). |
+| `supabase test db` | Supabase CLI + Docker/local Supabase stack; pgTAP tests in `supabase/tests/*.sql` (159 assertions). | Report as unrun with this exact command (currently unrun: Supabase CLI unavailable). The same SQL runs via `npm run test:rls` against Docker Postgres 16 + pgTAP 1.3.2 with minimal auth/storage stubs. |
 | Live AI gateway tests | Server-only provider keys for DeepSeek V4.1 Flash and Particle-1. Unit tests mock `fetch`; never call a live provider in normal tests. | Report live call as unrun; mock tests are not live proof. |
 | Live Stripe sandbox/webhook tests | Stripe test keys and Stripe CLI forwarding; contract tests use verified fixture events and mocked signatures. | Report live checkout/webhook as unrun. |
 | Real browser install/offline drill and real assistive technology | Manual/Playwright browser session. | Report explicitly as unverified. |
@@ -74,19 +76,19 @@ Full command outputs are recorded in `BUILD-STATE.md`. Summary of the integrated
 | Check | Result |
 | --- | --- |
 | `npm run typecheck`, `npm run lint` | Clean |
-| Full Vitest suite | 121 files / 873 tests passed |
-| Coverage ratchet | Thresholds passed (lines 63.35, functions 54.91, branches 53.48, statements 61.79) |
-| `npm run check:contrast`, `npm run check:fonts` | Pass |
-| `npm run build` | Succeeded (67 generated pages, 100 precache entries; exact output in `BUILD-STATE.md`) |
-| Production E2E (`test:e2e:prod`) | 4 passed |
-| Dev E2E Chromium + Firefox | Passed (69 passed total across both; 1 skipped evidence on Firefox) |
-| Dev E2E WebKit | **Unrun** — browser failed to launch on this host (missing libicu/libxml2/flite system libs), not app failures |
-| `supabase test db` (pgTAP) | **Unrun** — no pgTAP/Supabase CLI |
-| Live Supabase/Stripe/AI provider calls | **Unrun** — no credentials |
+| Full Vitest suite | **128 files / 956 tests passed** |
+| Coverage ratchet | Thresholds passed (statements **64.79%**, branches **55.25%**, functions **59.29%**, lines **66.75%**) |
+| `npm run check:contrast`, `npm run check:fonts`, `npm run build` | Pass; build 67 pages, service worker 96 precache entries at latest build |
+| Production E2E (`test:e2e:prod`) | **4/4 passed** |
+| Dev E2E Chromium + Firefox | **69 passed, 1 skipped** |
+| Dev E2E WebKit (`npm run test:e2e:webkit`) | **34 passed, 1 skipped** (evidence capture Chromium-only) in Playwright Noble Docker container |
+| RLS/runtime/auth-hook SQL (`npm run test:rls`) | **159 assertions passed** (27 auth_hooks + 132 RLS/runtime) against Docker Postgres 16 + pgTAP 1.3.2 harness with minimal auth/storage stubs |
+| `supabase test db` (pgTAP via CLI) | **Unrun** — Supabase CLI unavailable; SQL is now executed via the Docker harness above, not via hosted/local Supabase CLI stack |
+| Live Supabase/Stripe/AI provider calls | **Unrun** — no credentials; hosted repos/adapters mock/SQL tested only |
 | Live marking calibration | **Unrun** — `DEEPSEEK_API_KEY` absent; harness self-test only |
 | Real device/AT, legal review, field RUM, PDF 40-page, first-AI-token timings | **Unverified** |
 
-Open verification items are tracked in `DECISIONS.md` §3 and `ARCHITECTURE.md` §12.
+Commit history was split into 9 logical commits on `manan/v1` (HEAD `c439b42` at time of writing, plus pending docs/perf commits). Open verification items are tracked in `DECISIONS.md` §3 and `ARCHITECTURE.md` §12.
 
 ---
 
@@ -115,7 +117,7 @@ Open verification items are tracked in `DECISIONS.md` §3 and `ARCHITECTURE.md` 
 
 Current automated suites live alongside the code: `lib/billing/{hosted-ledger,hosted-store,stripe,stripe-events}.test.ts`, `app/api/stripe/{checkout,portal,webhook}/route*.test.ts`, `lib/ai/{byok-client,byok-policy,gateway,manan-ai,manan-stream,models,server-prompts}.test.ts`, `lib/ai/manan-ai.browser.test.ts`, `app/api/ai/{chat,tools,confirm}/route*.test.ts`, `app/api/uploads/{sign,complete}/route.test.ts`, `lib/storage/uploads.test.ts`, `app/api/extract-url/*.test.ts`, `app/api/account/*.test.ts`, `app/api/health/route.test.ts`, `lib/security/**` and `lib/agent/**` tests. Independent audit artifacts from the build phase: `/tmp/opencode/security-audit.md`, `/tmp/opencode/qa-audit.md`, `/tmp/opencode/perf-audit.md`.
 
-- RLS test suite for every table, same-owner parent checks and ledger append-only (L2; pgTAP written, **unrun**).
+- RLS/runtime/auth-hook suite (L2): 159 assertions pass via `npm run test:rls` against Docker Postgres 16 + pgTAP 1.3.2 with minimal auth/storage stubs (27 `auth_hooks_test.sql` + 132 `rls_test.sql`); `supabase test db` via CLI and hosted project apply remain unverified. Hosted repositories tested with in-memory fake Supabase client; offline review outbox tested with `fake-indexeddb`/mocks and wired into hosted review grading.
 - Stripe webhook signature verification, strict validation (paid status, `aud` currency, canonical `amount_total`, metadata agreement), async-payment idempotency, replay/idempotency tests, hosted persistence path (route/lib tests pass; live sandbox **unrun**).
 - Rate limits on auth, AI chat, tools, confirm, uploads and extract-url (route tests; extract-url limiter remains per-instance in-memory — production shared/proxy config open).
 - Chat/tools hardening: CSRF, 1 MB chat cap, 64 KB tools/confirm caps, server-derived role from action, per-action token ceilings, balance > 0 (`402 insufficient_credits`) (route tests).
@@ -124,9 +126,9 @@ Current automated suites live alongside the code: `lib/billing/{hosted-ledger,ho
 - SSRF refusal: private IPv4/IPv6, link-local/metadata `169.254.169.254`, DNS change, redirect to private address, ports other than 80/443, credentials/cookies/Authorization forwarded, size/time caps, no cache, no URL/body/IP logs (L1 route tests).
 - Prompt injection eval corpus: untrusted content fenced, instructions inside data not followed, tool allowlist, no arbitrary `fetch_url`, confirmation tokens with hosted durable hash store/TTL/one-time binding (L1/L5; live hosted tool services not wired).
 - Secret leak checks: no key in bundle, logs, exports, fixtures or errors (L5).
-- No PII in logs; no raw model text in logs (code review + tests). `ai_runs`/`ai_raw_responses` persistence not wired yet.
-- CSP/CSRF/security headers verified in production E2E (L7).
-- Age gate/guardian consent validation (L1/L3); server-side Supabase Auth hook, captcha and sign-up/reset server rate limits **not configured/tested** (open).
+- No PII in logs; no raw model text in logs (code review + tests). Durable runtime: `0002_runtime_durability.sql` RPCs (`consume_rate_limit`, `reserve_ai_run`, `complete_ai_run`) covered by pgTAP and route/unit tests with mocks; hosted adapters wired into chat/tools/confirm with in-memory fallback; raw output stored in `ai_raw_responses` on completed runs only (failed/cancelled never store raw output); live Supabase RPC **unverified**; hosted agent tool services still demo/in-memory.
+- CSP/CSRF/security headers verified in production E2E (L7); CSP allows `https://challenges.cloudflare.com` for optional Turnstile.
+- Age gate/guardian consent validation (L1/L3); server Auth hook `hook_before_user_created` + `disposable_email_domains` covered by 27 pgTAP assertions via Docker harness; optional Turnstile client widget/config (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`, commented Supabase config) tested as no-op/env-on. Live hosted Auth hook/CAPTCHA **unverified**; sign-up/reset server rate limits **not configured** (open).
 
 ### 3.3 Design and motion gates
 
@@ -205,7 +207,7 @@ Additional required journeys/specs: first run, cancel, PDF source, URL source, n
 
 Measure before optimising. Record baseline, variant and result next to the change; do not trade clarity for unmeasured micro-optimisation.
 
-**Audited baseline (`/tmp/opencode/perf-audit.md`, 17 December 2026; local production, headless Chromium, synthetic lab only, no field RUM):** landing initial JS **174.5 KiB gzip** >120 target (shared Next/React runtime alone 128.7; route-specific 45.8); workspace routes **313–356 KiB** >260 (Framer Motion ~43.5 + Dexie ~43 shared); fonts (104.3 KiB), CLS, ECharts-off-landing, 5,000-card Today render and search pass; Today throttled Slow4G LCP/interactive miss 2.0 s/2.5 s, Fast4G interactive 1.76 s passes; PDF 40-page and first-AI-token timings unrun. QA fixes may have changed Today LCP; final numbers are recorded in `BUILD-STATE.md`. **Do not claim the JS/timing budgets pass.**
+**Final-build measurements (latest, lead-measured; evidence in `BUILD-STATE.md`; local production, headless Chromium, synthetic lab only, no field RUM):** landing initial JS **175.1 KiB gzip** across 13 chunks (shared Next/React root ~128.7; route-specific ~45.8) >120 target — FAIL; workspace routes `/today` 319.4, `/settings` 325.7, `/insights` 317.3, `/plan` 323.3, `/exams` 355.8, `/practice` 353.2 KiB gzip >260 — FAIL; ECharts named-import optimisation reduced lazy metric-detail session JS from ~708.5 KiB to ~569 KiB (latest perf script 493.5 KiB script gzip on retention detail, 23 chunks; still over 260); fonts 106,772 B pass, CLS 0 pass, ECharts 0 requests on landing/Today/Insights list/initial detail pass. Latest perf run at higher host load (load avg ~4): landing LCP 404–556 ms unthrottled, 1252 ms Slow4G; Today unthrottled LCP 608 ms/ready 572 ms; Fast4G ready 2885 ms/LCP 2960 ms; Slow4G ready 4067 ms/LCP 4140 ms; 5k-card warm ready 300–468 ms (earlier quieter audit: 151 ms median, Fast4G ready 1763 ms, Slow4G ready 3167 ms). PDF 40-page and first-AI-token timings unrun. Both host-load conditions are recorded honestly; **do not claim the JS or throttled Today budgets pass.**
 
 ---
 
@@ -228,17 +230,18 @@ Before claiming completion, confirm and record real outputs:
 1. P0 requirements meet acceptance criteria; out-of-scope items stay out.
 2. `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:coverage`, `npm run check:contrast`, `npm run check:fonts`, `npm run build` pass.
 3. `npm run test:e2e` passes across configured browsers; `npm run test:e2e:prod` passes.
-4. `supabase test db` status recorded (run or unrun with reason).
+4. SQL tests: `npm run test:rls` (159 assertions via Docker Postgres 16 + pgTAP 1.3.2) reported with result; `supabase test db` via CLI status recorded (run or unrun with reason).
 5. Stripe webhook contract/idempotency tests pass; live Stripe test reported as run or unrun.
 6. Marking calibration status reported with measured numbers or explicitly unrun. Current status: harness, fixture and scoring unit tests exist; live calibration is **unrun** (no provider key) — run `npm run test:marking` with `DEEPSEEK_API_KEY` set.
 7. No key in bundle/log/export; no NESA text; no raw model text in logs.
 8. Accessibility: axe zero serious/critical; keyboard, 200% zoom, reduced motion and 360 px checked.
-9. Performance budgets measured and reported. Current audited baseline exceeds landing/workspace JS targets and Today Slow4G timing; final numbers in `BUILD-STATE.md` — do not report budgets as passing.
+9. Performance budgets measured and reported. Final build exceeds landing (175.1 KiB) and workspace route (319–356 KiB) JS targets and throttled Today timings; fonts/CLS/ECharts-off-landing pass; PDF/first-token unrun; details in `BUILD-STATE.md` — do not report budgets as passing.
 10. Docs match reality; any unverified item named with the exact command that would verify it; owner approval recorded.
 
 ### 8.1 Open verification items at hand-off
 
-- **Unrun / external:** `supabase test db` (pgTAP 91 assertions, no CLI/pgTAP); live Supabase, Stripe sandbox/webhook and AI provider calls; WebKit E2E (host missing libicu/libxml2/flite); live marking calibration (`DEEPSEEK_API_KEY`); PDF 40-page and first-AI-token timings; field RUM.
-- **Not configured / wired:** hosted workspace repositories/data cutover; `ai_runs`/`ai_raw_responses` persistence, cross-instance chat idempotency, shared rate limits, real hosted agent tool services; server-side age gate/guardian-consent Auth hook, captcha, sign-up/reset rate limits; Sentry/monitoring/alerts; shared URL-extractor rate limit/trusted proxy config.
-- **Manual / legal:** real device and assistive-technology testing; lawyer review of legal drafts; final contact details; Phase 4 NESA research/expansion and optional landing video (not started).
+- **Run this round:** `npm run test:rls` **159/159 assertions passed** (Docker Postgres 16 + pgTAP 1.3.2 harness, minimal auth/storage stubs; 27 auth_hooks + 132 RLS/runtime); `npm run test:e2e:webkit` **34 passed, 1 skipped** in Playwright Noble Docker (evidence capture Chromium-only); Chromium + Firefox E2E **69 passed, 1 skipped**; prod E2E **4/4**; Vitest **128 files / 956 tests**; coverage thresholds pass (statements 64.79, branches 55.25, functions 59.29, lines 66.75); typecheck/lint/contrast/fonts/build pass (67 pages, 96 precache).
+- **Unrun / external:** `supabase test db` via Supabase CLI (Docker pgTAP harness now covers the SQL; minimal stubs, not a hosted project); live Supabase/Stripe/AI provider calls; live `DEEPSEEK_API_KEY` marking calibration; real device/assistive-technology testing; lawyer review; PDF 40-page and first-AI-token timings; field RUM; hosted Auth hook/CAPTCHA live execution.
+- **Not fully wired / configured:** hosted workspace data cutover (hosted repositories + mappers implemented and mock-tested; review grading/outbox wired; other workspace reads still Dexie; undo Dexie/local; multi-step ops not atomic over HTTP; no full hosted sync); live hosted agent tool services/state (tool handlers demo/in-memory); sign-up/reset server rate limits in Supabase config; Sentry/monitoring/alerts; shared URL-extractor rate limit/trusted proxy config.
+- **Manual / legal:** Phase 4 NESA research/expansion and optional landing video (not started); final contact details.
 - **Artifacts:** QA audit `/tmp/opencode/qa-audit.md`, security audit `/tmp/opencode/security-audit.md`, performance audit `/tmp/opencode/perf-audit.md`; final gate evidence in `BUILD-STATE.md`.
