@@ -73,8 +73,10 @@ export function ServiceWorkerRegistration() {
           });
         });
       })
-      .catch(() => {
-        // Registration failure is non-critical; the app stays online-first.
+      .catch((error: unknown) => {
+        // The app stays online-first, but a worker that never registers is a
+        // deploy-level defect: say so instead of swallowing it.
+        console.error("[manan-sw] registration failed", error);
       });
 
     const interval = window.setInterval(() => {

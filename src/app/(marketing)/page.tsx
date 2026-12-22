@@ -2,6 +2,7 @@ import { ContinuityScenes } from "@/features/marketing/components/continuity-sce
 import { LANDING_FAQS } from "@/features/marketing/components/content";
 import { JsonLd } from "@/features/marketing/components/json-ld";
 import { LandingFaq } from "@/features/marketing/components/landing-faq";
+import { SubjectMarquee } from "@/features/marketing/components/subject-marquee";
 import { LandingHero } from "@/features/marketing/components/landing-hero";
 import { NotebookBand } from "@/features/marketing/components/notebook-band";
 import { LandingPricing } from "@/features/marketing/components/landing-pricing";
@@ -74,6 +75,7 @@ export default function LandingPage() {
       <JsonLd data={faqLd} />
       <PageProgress />
       <LandingHero />
+      <SubjectMarquee />
       <StuckMoment />
       <NotebookBand />
       <SubjectSelector />

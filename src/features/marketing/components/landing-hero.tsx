@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 
 import { MarginNote } from "@/features/marketing/components/section";
 import { LiquidCta } from "@/features/marketing/components/motion-link";
+import { Aurora } from "@/features/marketing/components/aurora";
 import { Notebook } from "@/features/marketing/components/notebook/notebook";
 
 /**
@@ -11,8 +12,9 @@ import { Notebook } from "@/features/marketing/components/notebook/notebook";
  */
 export function LandingHero() {
   return (
-    <section aria-labelledby="hero-heading" className="w-full">
-      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
+    <section aria-labelledby="hero-heading" className="relative isolate w-full overflow-hidden">
+      <Aurora />
+      <div className="relative z-10 mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid gap-x-10 gap-y-8 pt-12 pb-14 sm:pt-16 lg:grid-cols-[3.5rem_minmax(0,1fr)_16rem] lg:pb-16" data-hero-grid>
           <div aria-hidden="true" className="hidden font-mono text-2xs text-saffron-ink/80 lg:block">
             i

@@ -1118,3 +1118,59 @@ header[data-scrolled="true"] {
 .mk-agent-chip:hover {
   border-bottom-color: color-mix(in oklch, var(--paper) 40%, transparent);
 }
+
+/* Colour fields behind the opening folio. Soft, slow, out of the way. */
+.mk-aurora {
+  position: absolute;
+  inset: -12% -6% auto;
+  z-index: 0;
+  height: 132%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mk-aurora__field {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(64px);
+  opacity: 0.62;
+  will-change: transform;
+}
+
+.mk-aurora__field--indigo {
+  top: -9rem;
+  left: 6%;
+  width: 34rem;
+  height: 30rem;
+  background: color-mix(in oklch, var(--indigo) 50%, transparent);
+  animation: mk-aurora-drift 26s ease-in-out infinite alternate;
+}
+
+.mk-aurora__field--saffron {
+  top: 3rem;
+  right: 4%;
+  width: 26rem;
+  height: 22rem;
+  background: color-mix(in oklch, var(--saffron) 38%, transparent);
+  animation: mk-aurora-drift 34s ease-in-out infinite alternate-reverse;
+}
+
+.mk-aurora__field--cream {
+  bottom: -10rem;
+  left: 30%;
+  width: 30rem;
+  height: 24rem;
+  background: color-mix(in oklch, var(--cream) 78%, transparent);
+  animation: mk-aurora-drift 40s ease-in-out infinite alternate;
+}
+
+@keyframes mk-aurora-drift {
+  from { transform: translate3d(-4%, -3%, 0) scale(1); }
+  to { transform: translate3d(6%, 5%, 0) scale(1.14); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-aurora__field {
+    animation: none;
+  }
+}

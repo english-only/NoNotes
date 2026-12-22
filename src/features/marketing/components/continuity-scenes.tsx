@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 
+import { Tilt } from "@/features/marketing/components/motion/tilt";
 import { MarginNote, Section, SectionIntro } from "@/features/marketing/components/section";
 
 type Page = {
@@ -99,7 +100,7 @@ function FlipBook({ scene }: { scene: (typeof SCENES)[number] }) {
         </span>
       </div>
 
-      <div className="mk-leaf-stage mt-4 flex-1">
+      <Tilt max={4} className="mk-leaf-stage mt-4 flex-1">
         <div className="mk-leaf__page" key={`${scene.id}-${page}`}>
           <PageFace page={shown} />
         </div>
@@ -115,7 +116,7 @@ function FlipBook({ scene }: { scene: (typeof SCENES)[number] }) {
             <span className="mk-leaf__shade" />
           </div>
         ) : null}
-      </div>
+      </Tilt>
 
       <div aria-live="polite" className="sr-only">
         {`Page ${page + 1} of ${total} in ${scene.title}: ${shown.title}`}

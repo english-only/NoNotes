@@ -8,9 +8,33 @@ const CACHE_NAME = "manan-" + BUILD_ID;
 const OFFLINE_URL = "/offline";
 const PRECACHE_URLS = __PRECACHE_URLS__;
 
+// Precache per URL, never all-or-nothing: cache.addAll rejects the whole
+// install if a single entry 404s, which silently drops the registration and
+// leaves the app with no worker at all. Vercel rewrites the generated chunk
+// paths to /_next/static/immutable/..., so those entries 404 on the host while
+// the shell routes stay valid; the runtime cache-first handler picks the chunks
+// up on first use instead.
+async function precache(cache, urls) {
+  const results = await Promise.allSettled(
+    urls.map((url) => cache.add(new Request(url, { cache: "reload" }))),
+  );
+  const failed = urls.filter((_, index) => results[index].status === "rejected");
+  if (failed.length > 0) {
+    console.warn(
+      "[manan-sw] precache skipped " +
+        failed.length +
+        "/" +
+        urls.length +
+        " entries (first: " +
+        failed[0] +
+        ")",
+    );
+  }
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)),
+    caches.open(CACHE_NAME).then((cache) => precache(cache, PRECACHE_URLS)),
   );
 });
 

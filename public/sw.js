@@ -1,14 +1,11 @@
-// Manan service worker — generated for build aHaUJxzEd3iXXt05JWPTV.
-const BUILD_ID = "aHaUJxzEd3iXXt05JWPTV";
+// Manan service worker — generated for build oD6_xHhiTFL9aP2P1MbIH.
+const BUILD_ID = "oD6_xHhiTFL9aP2P1MbIH";
 // The prefix is the cache namespace. Changing it retires every older cache on
 // activate, so bump it whenever the shell or the identity assets change.
 const CACHE_NAME = "manan-" + BUILD_ID;
 const OFFLINE_URL = "/offline";
 const PRECACHE_URLS = [
   "/",
-  "/_next/static/aHaUJxzEd3iXXt05JWPTV/_buildManifest.js",
-  "/_next/static/aHaUJxzEd3iXXt05JWPTV/_clientMiddlewareManifest.js",
-  "/_next/static/aHaUJxzEd3iXXt05JWPTV/_ssgManifest.js",
   "/_next/static/chunks/0-s5csvyq7-g5.js",
   "/_next/static/chunks/04_a1nbej6klr.js",
   "/_next/static/chunks/058d5ts56ion3.js",
@@ -17,6 +14,7 @@ const PRECACHE_URLS = [
   "/_next/static/chunks/08o_k-4cvafb7.js",
   "/_next/static/chunks/09rf4aa1j1kvy.js",
   "/_next/static/chunks/0_5fctrzwx4h4.js",
+  "/_next/static/chunks/0cjr4b_szayvt.js",
   "/_next/static/chunks/0cz1d0mv5g_q7.js",
   "/_next/static/chunks/0gobbvx02u53e.js",
   "/_next/static/chunks/0hlu1zitj062w.js",
@@ -34,13 +32,12 @@ const PRECACHE_URLS = [
   "/_next/static/chunks/0x8ydv_8lkw94.js",
   "/_next/static/chunks/0x_3h2c9c8vmy.js",
   "/_next/static/chunks/0xe_xnyt07trp.js",
+  "/_next/static/chunks/0ybx8u8kkqd0z.js",
   "/_next/static/chunks/0ylz_5c6jf1jx.js",
   "/_next/static/chunks/0z-i618h9_68i.js",
-  "/_next/static/chunks/0zavm1pqt9wgz.css",
   "/_next/static/chunks/1-5bsqok0foo2.js",
   "/_next/static/chunks/14n7po_uzmk_x.js",
   "/_next/static/chunks/17u5ouhn002-0.js",
-  "/_next/static/chunks/187uagxb4jzmv.css",
   "/_next/static/chunks/18wn85binvg0k.js",
   "/_next/static/chunks/19a04hffqss4k.js",
   "/_next/static/chunks/19ce594kvsybc.css",
@@ -82,6 +79,7 @@ const PRECACHE_URLS = [
   "/_next/static/chunks/2i6x7rvrhn330.js",
   "/_next/static/chunks/2k9mcm4xlokbj.js",
   "/_next/static/chunks/2lw7n838qrl_x.js",
+  "/_next/static/chunks/2msr8jzqhbnnf.css",
   "/_next/static/chunks/2n_hwa19upkst.js",
   "/_next/static/chunks/2nc8xuba-ozf5.js",
   "/_next/static/chunks/2oee___ukywsy.js",
@@ -89,7 +87,6 @@ const PRECACHE_URLS = [
   "/_next/static/chunks/2qlp-efq0awjj.js",
   "/_next/static/chunks/2rv5jvl35qh22.js",
   "/_next/static/chunks/2rzrfdsk1l1y1.js",
-  "/_next/static/chunks/2sarvurkdulj_.js",
   "/_next/static/chunks/2wgxdhqbifstk.js",
   "/_next/static/chunks/2z32l9cp4mkm6.js",
   "/_next/static/chunks/2zaqhzr565n3k.js",
@@ -105,7 +102,7 @@ const PRECACHE_URLS = [
   "/_next/static/chunks/3j0xqa1079dgj.js",
   "/_next/static/chunks/3n9j-zvhpnskv.js",
   "/_next/static/chunks/3o6aobfttws9b.js",
-  "/_next/static/chunks/3paaz5rlgg_2h.js",
+  "/_next/static/chunks/3rj-z8vetny17.css",
   "/_next/static/chunks/3sbszg146dswx.js",
   "/_next/static/chunks/3wes1f4_8gf02.js",
   "/_next/static/chunks/3yhej4wc098pi.js",
@@ -115,6 +112,9 @@ const PRECACHE_URLS = [
   "/_next/static/media/Figtree_Variable_latin-s.p.08sr_7r2rzxl4.woff2",
   "/_next/static/media/JetBrainsMono_Variable_latin-s.2rmhnsrc80fag.woff2",
   "/_next/static/media/TiroDevanagariHindi_Wordmark-s.3zrlq-g6s2fyj.woff2",
+  "/_next/static/oD6_xHhiTFL9aP2P1MbIH/_buildManifest.js",
+  "/_next/static/oD6_xHhiTFL9aP2P1MbIH/_clientMiddlewareManifest.js",
+  "/_next/static/oD6_xHhiTFL9aP2P1MbIH/_ssgManifest.js",
   "/favicon.svg",
   "/help",
   "/icons/apple-touch-icon.png",
@@ -134,9 +134,33 @@ const PRECACHE_URLS = [
   "/subjects"
 ];
 
+// Precache per URL, never all-or-nothing: cache.addAll rejects the whole
+// install if a single entry 404s, which silently drops the registration and
+// leaves the app with no worker at all. Vercel rewrites the generated chunk
+// paths to /_next/static/immutable/..., so those entries 404 on the host while
+// the shell routes stay valid; the runtime cache-first handler picks the chunks
+// up on first use instead.
+async function precache(cache, urls) {
+  const results = await Promise.allSettled(
+    urls.map((url) => cache.add(new Request(url, { cache: "reload" }))),
+  );
+  const failed = urls.filter((_, index) => results[index].status === "rejected");
+  if (failed.length > 0) {
+    console.warn(
+      "[manan-sw] precache skipped " +
+        failed.length +
+        "/" +
+        urls.length +
+        " entries (first: " +
+        failed[0] +
+        ")",
+    );
+  }
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)),
+    caches.open(CACHE_NAME).then((cache) => precache(cache, PRECACHE_URLS)),
   );
 });
 
