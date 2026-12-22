@@ -3,9 +3,9 @@
   "default_agent": "build",
   "instructions": [
     "AGENTS.md",
-    "lib/db/AGENTS.md",
-    "lib/ai/AGENTS.md",
-    "app/(workspace)/AGENTS.md",
+    "src/lib/database/AGENTS.md",
+    "src/lib/ai/AGENTS.md",
+    "src/app/(workspace)/AGENTS.md",
     "tests/AGENTS.md"
   ],
   "plugin": [

@@ -23,6 +23,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // Do not advertise the framework/version in responses.
   poweredByHeader: false,
+  // The dev server binds localhost; browsing it over 127.0.0.1 is a different
+  // origin, which silently blocks the HMR websocket and leaves Fast Refresh
+  // dead (stale UI, retrying sockets). Both spellings are first-party here.
+  allowedDevOrigins: ["localhost", "127.0.0.1"],
   // The dev overlay covers the lower-left rail; the shell owns that corner.
   devIndicators: false,
   async headers() {

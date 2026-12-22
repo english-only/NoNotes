@@ -2,6 +2,8 @@
 
 **Date:** 13 December 2026
 **Branch:** `manan/v1` (uncommitted working tree; nothing was pushed or deployed)
+**Status of this document:** historical. It records the v1 build against `docs/plans/manan-v1/prd/10-phases.md`, a planning package removed on 19 Dec 2026. Current authority is `docs/plans/manan-v2/`.
+
 **Scope:** R-2 to R-9 of `docs/plans/manan-v1/prd/10-phases.md`, built on the R-1 shell.
 
 This file records what exists, what was run, and what was **not** checked. A

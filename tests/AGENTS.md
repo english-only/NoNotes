@@ -2,7 +2,7 @@
 
 ## Layout
 
-- Unit/component tests are colocated: `lib/**/*.test.ts`, `app/**/_components/*.test.tsx`.
+- Unit/component tests are colocated: `src/**/*.test.ts`, `src/**/*.test.tsx`.
   This directory holds Playwright E2E (`e2e/*.spec.ts`) and shared fixtures.
 - Do not create a parallel unit-test tree here.
 
@@ -12,7 +12,7 @@
 - IndexedDB tests use `fake-indexeddb`; reset state per test.
 - Query by role/label/text, not by test id, unless there is no accessible query.
 - Coverage ratchet (`vitest.config.ts`): lines 55, functions 47, branches 47, statements
-  54 over `lib/**` + `app/**/_components/**`. **Never lower a threshold** and never add a
+  54 over `src/lib/**`, `src/features/**`, `src/components/**`. **Never lower a threshold** and never add a
   coverage ignore to get green.
 
 ## E2E

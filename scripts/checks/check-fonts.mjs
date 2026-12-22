@@ -5,19 +5,19 @@
  * Fails on:
  *  - a next/font/google import anywhere in app, components or lib;
  *  - a missing WOFF2 asset or a missing OFL licence file;
- *  - a WOFF2 file in app/fonts that is not one of the four families;
+ *  - a WOFF2 file in src/app/fonts that is not one of the four families;
  *  - a total WOFF2 size above 220 KiB.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const root = new URL("../..", import.meta.url).pathname;
-const fontsDir = join(root, "app", "fonts");
+const fontsDir = join(root, "src", "app", "fonts");
 const BUDGET = 220 * 1024;
 
 const FAMILIES = [
-  { family: "Fraunces", file: "Fraunces-Variable-latin.woff2", licence: "OFL-fraunces.txt" },
-  { family: "Public Sans", file: "PublicSans-Variable-latin.woff2", licence: "OFL-publicsans.txt" },
+  { family: "Instrument Serif", file: "InstrumentSerif-Regular-latin.ttf", licence: "OFL-instrumentserif.txt" },
+  { family: "Figtree", file: "Figtree-Variable-latin.woff2", licence: "OFL-figtree.txt" },
   { family: "JetBrains Mono", file: "JetBrainsMono-Variable-latin.woff2", licence: "OFL-jetbrainsmono.txt" },
   { family: "Tiro Devanagari Hindi", file: "TiroDevanagariHindi-Wordmark.woff2", licence: "OFL-tirodevanagarihindi.txt" },
 ];
@@ -39,7 +39,7 @@ function walk(dir) {
   }
 }
 
-for (const dir of ["app", "components", "lib"]) {
+for (const dir of ["src"]) {
   const path = join(root, dir);
   if (existsSync(path)) walk(path);
 }
@@ -57,8 +57,8 @@ const rows = [];
 for (const entry of FAMILIES) {
   const fontPath = join(fontsDir, entry.file);
   const licencePath = join(fontsDir, entry.licence);
-  if (!existsSync(fontPath)) problems.push(`Missing font: app/fonts/${entry.file}`);
-  if (!existsSync(licencePath)) problems.push(`Missing licence: app/fonts/${entry.licence}`);
+  if (!existsSync(fontPath)) problems.push(`Missing font: src/app/fonts/${entry.file}`);
+  if (!existsSync(licencePath)) problems.push(`Missing licence: src/app/fonts/${entry.licence}`);
   if (!existsSync(fontPath)) {
     rows.push([entry.family, entry.file, "-"]);
     continue;
@@ -70,7 +70,7 @@ for (const entry of FAMILIES) {
 
 for (const name of present) {
   if (name.endsWith(".woff2") && !expected.has(name)) {
-    problems.push(`Unknown font: app/fonts/${name} is not one of the four families.`);
+    problems.push(`Unknown font: src/app/fonts/${name} is not one of the four families.`);
   }
 }
 

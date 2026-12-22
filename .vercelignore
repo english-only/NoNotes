@@ -1,0 +1,52 @@
+# Upload the tree as the local build sees it, minus secrets and weight.
+#
+# Two rules learned the hard way:
+#   1. Root paths are anchored with a leading slash. An unanchored `hooks` also
+#      dropped src/hooks and broke the build with a module-not-found the local
+#      build never showed.
+#   2. TypeScript includes `**/*.ts`, so every .ts file in the upload is type
+#      checked. Dropping vitest.setup.ts removed the jest-dom matcher types and
+#      failed the deploy typecheck. Keep test setup and config in the upload.
+
+# Secrets and credentials — never uploaded, whatever their spelling
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+.npmrc
+.netrc
+
+# Agent and editor config (may carry tokens, never needed by the build)
+/.adal
+/.agents
+/.claude-plugin
+/.cloud-attachments
+/.codebuddy
+/.commandcode
+/.freebuff
+/.opencode
+/.trae
+/.vscode
+/.mcp.json
+/.github
+/hooks
+/rules
+/AGENTS.md
+
+# Local artefacts and references
+/coverage
+/test-results
+/playwright-report
+/my-video
+/docs
+/supabase
+/scripts/archive
+/.next
+/node_modules
+/.yarn
+/.yarnrc.yml

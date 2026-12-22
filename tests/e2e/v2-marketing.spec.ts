@@ -70,12 +70,13 @@ const HERO_SUBLINE =
 
 const SECTION_HEADINGS = [
   "The five minutes before you close the laptop.",
+  "A notebook that marks itself, then remembers what you missed.",
   "This is what help looks like in your subject.",
   "One workspace carries the idea across subjects.",
   "One agent across the whole workspace.",
   "The right syllabus for your cohort.",
-  "Hosted in Sydney. Not sold. Not used for training.",
-  "Start free. Bring in the full agent when you need it.",
+  "Your work stays yours.",
+  "What it costs, marked against what you get.",
   "Questions before you start.",
 ] as const;
 
@@ -120,7 +121,7 @@ test.describe("Manan v2 marketing", () => {
 
     const tablist = page.getByRole("tablist", { name: "Choose a subject demo" });
     const biology = tablist.getByRole("tab", { name: "Biology", exact: true });
-    const panel = page.getByRole("tabpanel");
+    const panel = page.getByRole("tabpanel").first();
 
     await biology.click();
     await expect(biology).toHaveAttribute("aria-selected", "true");
@@ -204,22 +205,26 @@ test.describe("Manan v2 marketing", () => {
 
     const motionStyles = await page.evaluate(() => {
       const heading = document.querySelector("h1");
-      const flip = document.querySelector(".mk-page-flip");
-      if (!heading || !flip) return null;
+      const fade = document.querySelector(".mk-fade-in");
+      const page_ = document.querySelector(".mk-sheet");
+      if (!heading || !fade || !page_) return null;
       const headingStyle = getComputedStyle(heading);
-      const flipStyle = getComputedStyle(flip);
       return {
         headingOpacity: headingStyle.opacity,
         headingTransform: headingStyle.transform,
         headingAnimation: headingStyle.animationName,
-        flipAnimation: flipStyle.animationName,
+        fadeOpacity: getComputedStyle(fade).opacity,
+        fadeAnimation: getComputedStyle(fade).animationName,
+        pageAnimation: getComputedStyle(page_).animationName,
       };
     });
     expect(motionStyles).not.toBeNull();
     expect(motionStyles?.headingOpacity).toBe("1");
     expect(motionStyles?.headingAnimation).toBe("none");
     expect(motionStyles?.headingTransform).toBe("none");
-    expect(motionStyles?.flipAnimation).toBe("none");
+    expect(motionStyles?.fadeOpacity).toBe("1");
+    expect(motionStyles?.fadeAnimation).toBe("none");
+    expect(motionStyles?.pageAnimation).toBe("none");
 
     for (const width of [1440, 390, 360]) {
       await page.setViewportSize({ width, height: 900 });
@@ -398,5 +403,41 @@ test.describe("Manan v2 marketing", () => {
     const robots = await robotsResponse.text();
     expect(robots).toMatch(/Disallow:\s*\/today/);
     expect(robots).toMatch(/Disallow:\s*\/api/);
+  });
+  test("landing stylesheet actually applies (Tailwind sources resolve)", async ({
+    page,
+  }) => {
+    // Regression guard: marketing.css declares `@source` globs for the marketing
+    // components. If one stops resolving, Tailwind emits none of their utilities
+    // and the hero collapses into a single narrow column while every copy and
+    // overflow assertion above still passes.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await waitForHydrated(page);
+
+    const layout = await page.evaluate(() => {
+      const hero = document.querySelector("[data-hero-grid]") as HTMLElement | null;
+      const folio = document.querySelector("[data-folio-grid]") as HTMLElement | null;
+      const stack = document.querySelector(".mk-book__stack") as HTMLElement | null;
+      const plate = document.querySelector(".mk-plate") as HTMLElement | null;
+      if (!hero || !folio || !stack || !plate) return null;
+      const heroGrid = getComputedStyle(hero).gridTemplateColumns.split(" ");
+      return {
+        heroTracks: heroGrid.length,
+        heroGutter: heroGrid[0],
+        folioTracks: getComputedStyle(folio).gridTemplateColumns.split(" ").length,
+        stackHeight: Math.round(stack.getBoundingClientRect().height),
+        plateBackground: getComputedStyle(plate).backgroundColor,
+      };
+    });
+
+    expect(layout, "hero and notebook elements exist").not.toBeNull();
+    expect(layout!.heroTracks, "hero resolves the folio gutter, content and margin").toBe(3);
+    expect(layout!.heroGutter, "the margin numeral gets its 3.5rem gutter").toBe("56px");
+    expect(layout!.folioTracks, "every section keeps the folio grid").toBe(3);
+    expect(layout!.stackHeight, "notebook height comes from marketing.css").toBeGreaterThan(300);
+    expect(layout!.plateBackground, "the plate is indigo, from the tokens").not.toBe(
+      "rgba(0, 0, 0, 0)",
+    );
   });
 });

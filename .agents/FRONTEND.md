@@ -22,17 +22,18 @@ The old `.agents/FRONTEND_QA_CHECKLIST.md` is no longer a standalone file; the u
 
  ### Inspect Existing
 
-1. Check `components/ui/` for existing primitives
+1. Check `components/primitives/` for existing primitives
 2. Check the relevant page `_components/` directory for reusable patterns
 3. Check `nonotes-product-design/COMPONENT_DECISION_MATRIX.md` for the authorized component source for your need
 4. Check the relevant section in `nonotes-product-design/SKILL.md` (A–AT) for what's required
 
 ## 2. Component Discovery Order
 
-1. **Existing NoNotes components** — `components/ui/`, page `_components/`
-2. **shadcn/ui official** — `npx shadcn@latest add <component>` (source-owned, customizable)
-3. **Approved external sources** — Aceternity UI / Magic UI / React Bits (copy source code only; never install as a dependency; retain license header; adapt to the design tokens in §3)
-4. **Custom build** — only if none of the above fit
+1. **Existing NoNotes primitives** — `components/primitives/` (Base UI + design tokens, source-owned; there is no shadcn registry and no CLI)
+2. **Page components** — the relevant page `_components/` directory
+3. **Build on Base UI directly** — `@base-ui/react` is the primitive layer; compose it with the tokens in §3
+4. **Approved external sources** — Aceternity UI / Magic UI / React Bits (copy source code only; never install as a dependency; retain license header; adapt to the design tokens in §3)
+5. **Custom build** — only if none of the above fit
 
 See `COMPONENT_DECISION_MATRIX.md` for the full "when I need X → use Y" table.
 

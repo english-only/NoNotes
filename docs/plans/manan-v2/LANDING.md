@@ -2,7 +2,7 @@
 
 **Status:** static landing integrated, QA-audited and final-build measured (17 December 2026); final gate evidence is in `BUILD-STATE.md`. Workspace route JS budgets now **pass** (all ≤260 KiB); landing initial JS is **152.8 KiB** and still exceeds the 120 KiB target because the shared Next/React runtime alone is ~128.7 KiB — **owner decision required on the framework-baseline budget**. Earlier throttled Today LCP/readiness misses were not re-measured after the JS pass; fonts/CLS/ECharts-off-landing pass. Phase 4 generated video/subject media is not started. Motion and layout follow SPEC §18.10 and §19.  
 **Authority:** `SPEC.md` §18, §19, §24.13, §24.20–24.22.  
-**Implementation paths:** `app/(marketing)/page.tsx`, `components/marketing/**`, `app/(marketing)/marketing.css`.
+**Implementation paths:** `src/app/(marketing)/page.tsx`, `src/features/marketing/components/**`, `src/app/(marketing)/marketing.css`.
 
 > **Deferred media rule.** The Remotion hero video and generated subject stills/OG images are **optional and deferred to Phase 4 (last)**. The static landing ships first using authored CSS/SVG and real product UI/screenshots. No generative video tool is used unless the owner explicitly approves it later. No NESA text is used anywhere on the landing.
 
@@ -62,7 +62,7 @@ Do not paraphrase the approved heading/subline without owner approval. Use secon
 - Each demo: a concrete stuck moment in the student's words, 4–6 turn agent exchange (student asks for shortcut; agent uses student's own material and asks a question; student reasons; agent gives next step), next step, and credit estimate.
 - Subject stills/demos must avoid people, AI faces, stock students and NESA text. Diagrams are authored SVG with 1.5 px strokes and one accent fill.
 - `/subjects/[slug]` pages use real HSC subject examples and catalogue topics; 24 identities listed, 23 selectable, Graphics and Multimedia Technology clearly not selectable until it has a published course number. Do not imply availability Manan cannot deliver.
-- Current demo slugs in `components/marketing/subject-demos.ts`: `biology`, `mathematics-advanced`, `software-engineering`, `enterprise-computing`, `chemistry`, `modern-history`, with fallback generation from own-words catalogue topics for other course slugs.
+- Current demo slugs in `src/features/marketing/components/subject-demos.ts`: `biology`, `mathematics-advanced`, `software-engineering`, `enterprise-computing`, `chemistry`, `modern-history`, with fallback generation from own-words catalogue topics for other course slugs.
 
 ---
 
@@ -127,7 +127,7 @@ Heavier but disciplined; always reduced-motion safe; never `transition: all`; an
 - `backdrop-filter` max 2 layers, fixed chrome only, never on a scrolling element.
 - Video (Phase 4, optional): one loop ≤2.5 MB, muted, `preload="none"`, poster, play on intersection; never scrub `currentTime` on iOS.
 - Assets now: authored CSS/SVG, real product screenshots/UI. Subject stills and textures use objects only (paper, graphite, ruler, calculator key), no stock students, no AI faces; generated imagery only for texture/light (paper grain, glass caustics, hero light) if approved; diagrams authored SVG.
-- Default OG/Twitter image: `app/opengraph-image.tsx` exists now (referenced by marketing metadata). Phase 4 per-subject generated OG images remain deferred: 1200×630, text rendered in HTML/SVG, not by the image model.
+- Default OG/Twitter image: `src/app/opengraph-image.tsx` exists now (referenced by marketing metadata). Phase 4 per-subject generated OG images remain deferred: 1200×630, text rendered in HTML/SVG, not by the image model.
 - Hero loop path (Phase 4): Remotion 4.0.550 React composition in local `my-video/`, rendered last; ≤2.5 MB, muted, poster, `preload="none"`, play on intersection; optional and may be omitted without blocking launch.
 
 ---
@@ -135,9 +135,9 @@ Heavier but disciplined; always reduced-motion safe; never `transition: all`; an
 ## 6 · SEO, PWA and metadata
 
 - Static RSC landing page.
-- `metadataBase`, title template, canonical URL, Open Graph/Twitter metadata (`components/marketing/metadata.ts`, `site.ts`). Production domain from `NEXT_PUBLIC_SITE_URL`; local fallback keeps deterministic output. Verify OG/Twitter preview before launch.
+- `metadataBase`, title template, canonical URL, Open Graph/Twitter metadata (`src/features/marketing/components/metadata.ts`, `site.ts`). Production domain from `NEXT_PUBLIC_SITE_URL`; local fallback keeps deterministic output. Verify OG/Twitter preview before launch.
 - JSON-LD: `SoftwareApplication`, `FAQPage`, `BreadcrumbList`. **No `Course` markup unless genuinely a course.** Prices in offers match A$ pricing (Free, Pro monthly A$20, Pro annual A$199).
-- `app/sitemap.ts` and `app/robots.ts` are present; `sitemap.ts` includes `/help` and the five help topics plus marketing/legal routes. Final generated-SEO preview verification remains an owner/pre-ship check.
+- `src/app/sitemap.ts` and `src/app/robots.ts` are present; `sitemap.ts` includes `/help` and the five help topics plus marketing/legal routes. Final generated-SEO preview verification remains an owner/pre-ship check.
 - Manifest: `start_url: "/today"`, `scope: "/"`, light theme/background `#FAF7F0`, `lang: "en-AU"`, icons 192/512 and maskable, PWA shortcuts (Today `/today`, Ask `/agent`, Practice `/practice`) and screenshots (`public/screenshots/today-1280x720.png`, `landing-390x844.png`) implemented. Install CTA appears only after one review or third visit. Service worker remains public-only caching.
 - Language `en-AU`; Australian English and A$ currency throughout.
 - No third-party analytics or tracking scripts; no remote font requests.
@@ -176,7 +176,7 @@ Latest final build (lead-measured; fresh production build, service workers block
 | PDF 40-page extraction ≤5 s / first AI token ≤1.5 s | Unrun | Unverified |
 | Video (if Phase 4) | Not built | Deferred |
 
-JS changes that produced this pass: workspace layout no longer imports MotionConfig/framer; toast/Today/review/plan/exams/practice-runner converted to CSS motion with reduced-motion support; AgentDrawer, CommandPalette dialog, mobile More sheet and plan/exams/practice/courses/library/settings dialogs lazy-loaded on open; exam-results/session-model route-local pure helpers avoid zod-heavy lib imports; PDF import dynamically imports `readPdf`; settings About moved to a server component; settings hosted export/import/delete helpers lazy-loaded; marketing SiteHeader native portal menu removes Base UI Sheet/Button (landing −22 KiB). Host load materially affects throttled timings; record load and both runs rather than cherry-picking. Do not claim the 120 KiB landing budget or throttled Today timings pass.
+JS changes that produced this pass: workspace layout no longer imports MotionConfig/framer; toast/Today/review/plan/exams/practice-runner converted to CSS motion with reduced-motion support; AgentDrawer, CommandPalette dialog, mobile More sheet and plan/exams/practice/courses/library/settings dialogs lazy-loaded on open; exam-results/session-model route-local pure helpers avoid zod-heavy src/lib imports; PDF import dynamically imports `readPdf`; settings About moved to a server component; settings hosted export/import/delete helpers lazy-loaded; marketing SiteHeader native portal menu removes Base UI Sheet/Button (landing −22 KiB). Host load materially affects throttled timings; record load and both runs rather than cherry-picking. Do not claim the 120 KiB landing budget or throttled Today timings pass.
 
 ---
 
@@ -202,7 +202,7 @@ JS changes that produced this pass: workspace layout no longer imports MotionCon
 - [ ] No fake testimonials, urgency, terminal windows, emojis, sparkle icons, 3-card template rows, bento grid or 3-tier pricing card row.
 - [ ] Light-only Deep Indigo tokens only; no dark theme; no pure white canvas; shadows ink-tinted; radii from token scale.
 - [ ] Glass constraints respected; motion tokens reused; reduced motion static; hover effects behind hover-capable media query.
-- [ ] Legal links work (Terms, Privacy, AI Notice, Refunds, Acceptable Use); pricing facts match `lib/billing/plans.ts` and `pricing-data.ts`.
+- [ ] Legal links work (Terms, Privacy, AI Notice, Refunds, Acceptable Use); pricing facts match `src/lib/billing/plans.ts` and `pricing-data.ts`.
 - [ ] Performance budgets measured and within target; JS/font sizes checked. **Final build: fonts 106,772 B, CLS 0, ECharts-off-landing and all workspace routes ≤260 KiB pass; landing JS 152.8 KiB still exceeds the 120 KiB target (shared Next/React runtime ~128.7 KiB — owner decision required on framework baseline); lazy metric detail ~493.5 KiB; throttled Today timings not re-measured after the JS pass and previously missed (Fast4G/Slow4G). Do not tick until the landing budget decision and re-measurement (see §7.1 and `BUILD-STATE.md`).**
 - [ ] SEO metadata, JSON-LD, canonical, sitemap/robots, OG/Twitter image preview verified. **Files exist (`sitemap.ts`, `robots.ts`, `opengraph-image.tsx`); preview verification remains.**
 - [ ] PWA manifest/install timing verified; offline shell does not cache private pages. **Manifest shortcuts/screenshots present; service worker remains public-only; final install-timing check remains.**

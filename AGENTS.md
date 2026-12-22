@@ -20,7 +20,7 @@ so instead of silently following the other.
 - **The resume point is `docs/archive/generational-makeover/EXECUTION-STATE.md`.** Read it first
   and continue from there. Do not re-run completed work.
 - The working tree is intentionally dirty: ~79 modified files, **1,163 deletions** (the
-  stripped ECC harness directories), and untracked `docs/`, `scripts/`, `app/style-tile/`.
+  stripped ECC harness directories), and untracked `docs/`, `scripts/`.
   Never `reset --hard`, `clean`, `restore`, `stash` or overwrite unrelated work. Do not
   stage files you did not change.
 - Do not commit, push or deploy unless explicitly asked.
@@ -33,7 +33,7 @@ so instead of silently following the other.
 | Styling | Tailwind CSS v4 (`@theme inline`), shadcn CLI, `base-nova` style |
 | Primitives | `@base-ui/react` (not Radix), `class-variance-authority`, `clsx`, `tailwind-merge` |
 | Icons | `lucide-react` |
-| Motion | `framer-motion` v13; helpers in `lib/motion.ts`; CSS tokens in `app/globals.css` |
+| Motion | `framer-motion` v13; helpers in `src/lib/motion.ts`; CSS tokens in `src/app/globals.css` |
 | Data | Dexie 4 / IndexedDB (`fake-indexeddb` in tests) |
 | AI | `@google/genai` + OpenAI-compatible providers; user-supplied keys |
 | Scheduling | `ts-fsrs` **5.4.1** (golden-pinned) |
@@ -66,27 +66,36 @@ matches your change before you edit:
 
 | Area | File |
 |---|---|
-| IndexedDB, schema, repositories, migrations | `lib/db/AGENTS.md` |
-| Providers, generation, keys, budgets | `lib/ai/AGENTS.md` |
-| Workspace UI, components, states, a11y | `app/(workspace)/AGENTS.md` |
+| IndexedDB, schema, repositories, migrations | `src/lib/database/AGENTS.md` |
+| Providers, generation, keys, budgets | `src/lib/ai/AGENTS.md` |
+| Workspace UI, components, states, a11y | `src/app/(workspace)/AGENTS.md` |
 | Vitest, Playwright, fixtures, golden data | `tests/AGENTS.md` |
 
 ## Architecture map
 
+Everything application-owned lives under `src/`. Routes compose features; features own their
+components, services and hooks.
+
 | Path | Responsibility |
 |---|---|
-| `app/(workspace)/**` | Authenticated app shell + routes; route-local components in `_components/` |
-| `app/page.tsx` | Marketing/landing page |
-| `app/api/extract-url/` | The only server route: SSRF-safe fetch, rate limit, text extraction |
-| `components/ui/` | shadcn-generated primitives (base-ui, not Radix) |
-| `components/layout/`, `components/search/` | Shell, navigation, command palette |
-| `lib/db/` | Dexie schema, client, repositories — all persistence goes through repositories |
-| `lib/ingestion/` | PDF/URL extraction, chunking, progress reporting |
-| `lib/ai/` | Provider registry, generation, evaluation, budgets, key vault |
-| `lib/fsrs/`, `lib/study/` | Scheduling and study-session logic |
-| `lib/search/`, `lib/analytics.ts` | Client-side search index and metrics |
-| `lib/security/` | CSRF, IP/trusted-client identity, safe fetch |
-| `tests/e2e/`, `tests/fixtures/` | Playwright journeys and fixtures |
+| `src/app/**` | Routes only: pages, layouts, route handlers, metadata. Route files stay thin |
+| `src/app/(marketing)/` | Public pages: landing, pricing, subjects, help, install, legal |
+| `src/app/(workspace)/**` | Authenticated shell + the nine areas |
+| `src/app/api/**` | Route handlers (AI proxy, uploads, Stripe, account, health, URL extraction) |
+| `src/features/<domain>/` | One folder per product capability: `auth`, `billing`, `courses`, `exams`, `insights`, `library`, `marketing`, `plan`, `practice`, `review`, `settings`, `study`, `today`, `tutor`, `welcome`, `account`, `agent`. Each holds `components/` and `services/` |
+| `src/components/ui/` | Design-system primitives (Base UI + tokens, source-owned; no shadcn registry) |
+| `src/components/layout/` | App shell, navigation rail, page frame |
+| `src/components/shared/` | Cross-feature interface pieces (command palette) |
+| `src/components/system/` | App-wide runtime registrations: Dexie init, service worker, theme sync, outbox |
+| `src/lib/database/` | Dexie schema, client, repositories — all persistence goes through repositories |
+| `src/lib/ai/` | Provider registry, generation, evaluation, budgets, key vault |
+| `src/lib/auth/`, `src/lib/billing/`, `src/lib/storage/` | Session/CSRF helpers, plan facts and Stripe wiring, hosted asset signing |
+| `src/lib/security/`, `src/lib/offline/`, `src/lib/fsrs/`, `src/lib/domain/` | Safe fetch and identity, outbox queueing, the frozen FSRS adapter, shared domain types |
+| `src/utils/` | Pure helpers: `cn`, dates, ids, clock |
+| `src/hooks/` | Cross-feature React hooks (study timer, AI key form state) |
+| `src/styles/` | Stylesheets that are not route-scoped (`ui-variants.css`) |
+| `tests/e2e/`, `tests/fixtures/`, `tests/marking/` | Playwright journeys, fixtures, golden marking data |
+| `scripts/`, `supabase/`, `public/`, `docs/` | Build/maintenance scripts, migrations and functions, static assets, documentation |
 
 Data flow: UI → repository → Dexie. AI generation runs from the client against
 user-supplied keys; the server never sees them. Keep it that way.
@@ -113,7 +122,7 @@ user-supplied keys; the server never sees them. Keep it that way.
 7. **Service worker:** bump `CACHE_NAME` whenever shell/identity assets change; never cache
    private API responses; verify offline behaviour by actually going offline.
 8. **Multi-row invariants use one transaction.** Deleting a course must cascade to decks,
-   cards and reviews (`lib/db/repositories/cascades.test.ts`).
+   cards and reviews (`src/lib/database/manan/repositories.cascades.test.ts`).
 9. **Migrations keep user data.** Add a Dexie version + migration test; never destroy or
    silently drop a table/field.
 10. **One writer per file.** Do not fan out parallel edits across the same module.
@@ -123,7 +132,7 @@ user-supplied keys; the server never sees them. Keep it that way.
 When sources disagree, use the **first applicable** one and say which you used. If the
 first has no answer, fall to the next; never blend two contradictory directions silently.
 
-1. **`app/globals.css`** — shipped semantic tokens, radii, motion layers. Non-negotiable
+1. **`src/app/globals.css`** — shipped semantic tokens, radii, motion layers. Non-negotiable
    and never overridden by a design tool or kit.
 2. **`docs/archive/generational-makeover/STYLE-TILE.md`** and the design sections of
    `docs/archive/generational-makeover/PRD-V3.md` — direction, accent, light/dark, glass material.
@@ -149,13 +158,13 @@ first has no answer, fall to the next; never blend two contradictory directions 
 - Never `transition: all` — name the properties.
 - Entrances use `--ease-out-quart` / `--motion-ease-out`; exits run at ~60% of entrance
   duration; never start an entrance at scale 0 (start ≥ 0.95).
-- Extend `lib/motion.ts` (`INSTANT`, `MICRO`, `SHORT`, `MEDIUM`, `SLOW`, `EXIT`, `fadeUp`,
+- Extend `src/lib/motion.ts` (`INSTANT`, `MICRO`, `SHORT`, `MEDIUM`, `SLOW`, `EXIT`, `fadeUp`,
   `fade`, `scaleFade`, `slideRight`, `slideUp`, `pageTransition`); do not inline variants.
 - Keep the global reduced-motion media query intact. No GSAP or second animation library.
 
 ## Testing contract
 
-- Coverage ratchet in `vitest.config.ts` over `lib/**` and `app/**/_components/**`:
+- Coverage ratchet in `vitest.config.ts` over `src/lib/**`, `src/features/**`, `src/components/**`:
   **lines 55, functions 47, branches 47, statements 54**. Never lower a threshold; raise
   it with coverage.
 - Repository tests use `fake-indexeddb`; never touch real browser storage.
@@ -172,7 +181,7 @@ Run, in order, whatever the change touches — and report the real output:
 
 1. `npm run typecheck`
 2. `npm run lint`
-3. `npm run test` (plus `npm run test:coverage` for `lib/**` or `_components/**`)
+3. `npm run test` (plus `npm run test:coverage` for `src/lib/**` or `src/features/**`)
 4. `npm run test:e2e` for user-facing journeys
 5. `npm run build` (and `npm run check:contrast` for token changes)
 
@@ -188,7 +197,7 @@ Never claim a check passed without running it. "Should work" is not evidence.
 | What states must exist? | `docs/archive/generational-makeover/STATES-MATRIX.md` |
 | Which findings are open? | `docs/archive/generational-makeover/AUDIT-REGISTER.md` |
 | What is proven? | `docs/archive/generational-makeover/M1-EVIDENCE.md`, `COVERAGE-LEDGER.md` |
-| What does it look like? | `docs/archive/generational-makeover/STYLE-TILE.md`, `app/globals.css` |
+| What does it look like? | `docs/archive/generational-makeover/STYLE-TILE.md`, `src/app/globals.css` |
 | How is the look judged? | `scripts/checks/check-contrast.mjs`, `npm run check:contrast` |
 | AI provider design | `docs/research/ai-provider-browser-direct.md`, `docs/research/` |
 

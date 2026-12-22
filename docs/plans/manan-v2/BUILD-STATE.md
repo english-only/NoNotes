@@ -4,6 +4,20 @@
 **Source of truth:** `docs/plans/manan-v2/SPEC.md` · review summary `SUMMARY.html`.
 **Branch:** `manan/v1` · commits through `7bf592f` (hosted facade, bundle cuts, atomic writes, hosted blobs/account APIs) · **not pushed, not deployed, no spend**.
 
+## Documentation maintenance (19 Dec 2026)
+
+The repository was restructured so that all application source lives under `src/`: routes in
+`src/app/`, per-domain modules in `src/features/<domain>/{components,services}` (17 modules),
+shared primitives in `src/components/{ui,layout,shared,system}`, infrastructure in `src/lib/**`,
+plus `src/hooks`, `src/utils` and `src/styles`. `components/ui/` moved to `src/components/ui/`,
+`lib/db/` to `src/lib/database/`, and the eight shadcn primitives became source-owned Base UI
+primitives with no registry, CLI or `shadcn/tailwind.css` layer.
+
+Every path reference in this folder was repointed to match. The gate results below were
+recorded before that move and were re-verified afterwards: typecheck 0 errors, lint 0,
+**142 files / 1,074 tests**, build success (60 routes, 128 precache entries), production E2E
+4/4. Nothing about the product changed — only file locations and import paths.
+
 ## Non-negotiables observed
 
 - Pre-existing dirty v1 work was committed rather than reset or discarded; no `reset`, `clean`, `stash`, force-push, deploy or spend.
@@ -15,16 +29,16 @@
 
 | # | Workstream | Status | Main paths |
 | --- | --- | --- | --- |
-| 1 | Foundation: routing move (`/` public, `/today` workspace), Deep Indigo light-only tokens, motion primitives, dependencies | Done | `app/globals.css`, `app/layout.tsx`, `app/(workspace)/today/**`, `lib/motion.ts`, `lib/theme.ts`, `scripts/checks/**`, `proxy.ts` |
-| 2 | Marketing site + auth: landing, pricing, subjects, legal, help + guides, install, metadata/OG/sitemap/robots, auth forms, optional Turnstile, native portal mobile menu | Done | `app/(marketing)/**`, `components/marketing/**`, `app/(auth)/**`, `lib/auth/**` |
-| 3 | Hosted foundation: Supabase schema/RLS + runtime/auth-hook migrations, billing/credits, Stripe, uploads, account, health | Done (live unverified) | `supabase/**`, `lib/billing/**`, `lib/storage/**`, `app/api/stripe/**`, `app/api/uploads/**`, `app/api/account/**`, `app/api/health/**` |
-| 4 | AI gateway + agent tools: two-model registry, server prompts, credit preflight/streaming, durable runs/rate limits, allowlist, audit, confirmations, BYOK policy | Done (live unverified) | `lib/ai/**`, `lib/agent/**`, `app/api/ai/**` |
-| 5 | Workspace: Today, Courses, Library, Review, Practice, Exams, Agent drawer, Plan, Insights, Settings, Billing, Account, Welcome | Done | `app/(workspace)/**`, `components/**`, `lib/domain|exams|library|plan|practice|review|insights|tutor/**` |
-| 6 | Hosted repository layer + offline review outbox: `createHostedRepositories`/mappers, active-backend resolver, facade over Dexie local implementation, hosted topics/undo/attempt helpers, outbox queue and idempotent replay; workspace + undo/exam/plan/review-source paths wired through facade; duplicate/non-atomic hosted write paths replaced by `0004_atomic_writes.sql` RPCs (note save/revisions, source+chunks, course delete fan-out, answer override, undo) | Done (live Supabase unverified) | `lib/db/hosted/**`, `supabase/migrations/0004_atomic_writes.sql`, `lib/db/manan/repositories.ts` facade + `local-repositories.ts`, `lib/db/active-backend.ts`, `lib/offline/**`, `lib/exams/store.ts`, `lib/plan/store.ts`, `lib/review/undo.ts`, `lib/review/sources.ts` |
-| 6b | Hosted media/account gaps: browser blob upload/download, `/api/uploads/download`, hosted export with media base64, hosted v2 import (strict safe-table allowlist, user_id forcing, referential validation, media magic bytes/cleanup), hosted delete-all study content (keeps account/billing), hosted `saveAiRawResponse` route; Data settings wires hosted endpoints with local fallback | Done (live Supabase unverified; import/replace not one cross-storage transaction) | `lib/storage/browser.ts`, `app/api/uploads/download/**`, `lib/db/hosted/{blobs,ai-raw,account-data}.ts`, `lib/auth/{account,account-import,account-data}.ts`, `app/api/account/{export,import,data/delete}/**`, `app/api/ai/raw/**`, `lib/db/manan/repositories.ts` facade, `app/(workspace)/settings/_components/data-*.tsx` |
-| 7 | Server auth hooks + optional CAPTCHA: `0003_auth_hooks.sql` age/guardian/disposable-domain hook; config enabled; Turnstile widget/token flow + CSP when configured | Done (SQL verified in Postgres+pgTAP; live hosted auth unverified) | `supabase/migrations/0003_auth_hooks.sql`, `supabase/config.toml`, `lib/auth/captcha.ts`, `app/(auth)/**`, `proxy.ts` |
-| 8 | QA fixes: focus traps, `/billing` axe, auth error summary/skip link/headings, Today tabs/layout stability/LCP, Sparkles/checkmark/left-stripe removal, 12px labels, touch targets | Done | auth, billing, today, agent drawer, workspace surfaces, `app/globals.css` |
-| 9 | Performance pass: all workspace routes ≤260 KiB gzip; landing reduced to 152.8 KiB; CSS motion replacing initial Framer; lazy drawers/palette/dialogs; ECharts named imports on detail | Done | `app/(workspace)/**`, `components/layout/**`, `components/manan/toast.tsx`, `components/search/**`, `components/marketing/site-header.tsx`, `app/globals.css` |
+| 1 | Foundation: routing move (`/` public, `/today` workspace), Deep Indigo light-only tokens, motion primitives, dependencies | Done | `src/app/globals.css`, `src/app/layout.tsx`, `src/app/(workspace)/today/**`, `src/lib/motion.ts`, `src/lib/theme.ts`, `scripts/checks/**`, `src/proxy.ts` |
+| 2 | Marketing site + auth: landing, pricing, subjects, legal, help + guides, install, metadata/OG/sitemap/robots, auth forms, optional Turnstile, native portal mobile menu | Done | `src/app/(marketing)/**`, `src/features/marketing/components/**`, `src/app/(auth)/**`, `src/lib/auth/**` |
+| 3 | Hosted foundation: Supabase schema/RLS + runtime/auth-hook migrations, billing/credits, Stripe, uploads, account, health | Done (live unverified) | `supabase/**`, `src/lib/billing/**`, `src/lib/storage/**`, `src/app/api/stripe/**`, `src/app/api/uploads/**`, `src/app/api/account/**`, `src/app/api/health/**` |
+| 4 | AI gateway + agent tools: two-model registry, server prompts, credit preflight/streaming, durable runs/rate limits, allowlist, audit, confirmations, BYOK policy | Done (live unverified) | `src/lib/ai/**`, `src/features/agent/services/**`, `src/app/api/ai/**` |
+| 5 | Workspace: Today, Courses, Library, Review, Practice, Exams, Agent drawer, Plan, Insights, Settings, Billing, Account, Welcome | Done | `src/app/(workspace)/**`, `src/components/**`, `src/lib/domain|exams|library|plan|practice|review|insights|tutor/**` |
+| 6 | Hosted repository layer + offline review outbox: `createHostedRepositories`/mappers, active-backend resolver, facade over Dexie local implementation, hosted topics/undo/attempt helpers, outbox queue and idempotent replay; workspace + undo/exam/plan/review-source paths wired through facade; duplicate/non-atomic hosted write paths replaced by `0004_atomic_writes.sql` RPCs (note save/revisions, source+chunks, course delete fan-out, answer override, undo) | Done (live Supabase unverified) | `src/lib/database/hosted/**`, `supabase/migrations/0004_atomic_writes.sql`, `src/lib/database/manan/repositories.ts` facade + `local-repositories.ts`, `src/lib/database/active-backend.ts`, `src/lib/offline/**`, `src/features/exams/services/store.ts`, `src/features/plan/services/store.ts`, `src/features/review/services/undo.ts`, `src/features/review/services/sources.ts` |
+| 6b | Hosted media/account gaps: browser blob upload/download, `/api/uploads/download`, hosted export with media base64, hosted v2 import (strict safe-table allowlist, user_id forcing, referential validation, media magic bytes/cleanup), hosted delete-all study content (keeps account/billing), hosted `saveAiRawResponse` route; Data settings wires hosted endpoints with local fallback | Done (live Supabase unverified; import/replace not one cross-storage transaction) | `src/lib/storage/browser.ts`, `src/app/api/uploads/download/**`, `src/lib/database/hosted/{blobs,ai-raw,account-data}.ts`, `src/lib/auth/{account,account-import,account-data}.ts`, `src/app/api/account/{export,import,data/delete}/**`, `src/app/api/ai/raw/**`, `src/lib/database/manan/repositories.ts` facade, `src/features/settings/components/data-*.tsx` |
+| 7 | Server auth hooks + optional CAPTCHA: `0003_auth_hooks.sql` age/guardian/disposable-domain hook; config enabled; Turnstile widget/token flow + CSP when configured | Done (SQL verified in Postgres+pgTAP; live hosted auth unverified) | `supabase/migrations/0003_auth_hooks.sql`, `supabase/config.toml`, `src/lib/auth/captcha.ts`, `src/app/(auth)/**`, `src/proxy.ts` |
+| 8 | QA fixes: focus traps, `/billing` axe, auth error summary/skip link/headings, Today tabs/layout stability/LCP, Sparkles/checkmark/left-stripe removal, 12px labels, touch targets | Done | auth, billing, today, agent drawer, workspace surfaces, `src/app/globals.css` |
+| 9 | Performance pass: all workspace routes ≤260 KiB gzip; landing reduced to 152.8 KiB; CSS motion replacing initial Framer; lazy drawers/palette/dialogs; ECharts named imports on detail | Done | `src/app/(workspace)/**`, `src/components/layout/**`, `src/components/ui/toast.tsx`, `src/components/shared/search/**`, `src/features/marketing/components/site-header.tsx`, `src/app/globals.css` |
 | 10 | Verification harnesses + tests: pgTAP Docker, WebKit Docker, calibration harness (live unrun), v2 E2E, PWA manifest shortcuts/screenshots, docs | Done / live calibration unrun | `scripts/checks/**`, `tests/**`, `public/**`, `docs/plans/manan-v2/**` |
 | 11 | NESA curriculum research/expansion + final landing video/media | **Not started (Phase 4, last)** | — |
 
@@ -83,7 +97,7 @@ Final measured initial JS gzip (`encodedBodySize`, fresh context per route, seed
 | `/billing` | **245.1 KiB** | ≤260 KiB | **PASS** |
 | `/account` | **249.5 KiB** | ≤260 KiB | **PASS** |
 
-- Changes that achieved this: removed Framer Motion from workspace layout/Today/Toasts/review/plan/exams/practice-runner (CSS motion with reduced-motion guards); lazy-loaded AgentDrawer, command palette dialog, mobile More sheet, and all open-only plan/exam/practice/course/library/settings dialogs; route-local pure helpers avoid zod-heavy lib imports; PDF parsing imported on file selection; settings About moved server-side; marketing mobile menu replaced Base UI Sheet/Button with a native portal dialog.
+- Changes that achieved this: removed Framer Motion from workspace layout/Today/Toasts/review/plan/exams/practice-runner (CSS motion with reduced-motion guards); lazy-loaded AgentDrawer, command palette dialog, mobile More sheet, and all open-only plan/exam/practice/course/library/settings dialogs; route-local pure helpers avoid zod-heavy src/lib imports; PDF parsing imported on file selection; settings About moved server-side; marketing mobile menu replaced Base UI Sheet/Button with a native portal dialog.
 - ECharts named-import renderer cut metric-detail session JS from ~708.5 KiB baseline to ~493.5 KiB script gzip; ECharts remains 0 requests on initial routes.
 - Fonts/CLS/ECharts-off-landing/search/pass from earlier audits; latest full lab run (under higher host load) recorded in `/tmp/opencode/perf-results.json`: landing LCP 404–556 ms unthrottled / 1252 ms Slow4G; Today unthrottled LCP 608 ms; earlier quieter audit had Fast4G ready 1763 ms / Slow4G 3167 ms and 5k-card warm 151 ms — throttled CWV varies with host load and was not re-measured after final bundle cuts.
 - PDF 40-page, first-AI-token and field RUM remain unrun/unavailable.
@@ -91,7 +105,7 @@ Final measured initial JS gzip (`encodedBodySize`, fresh context per route, seed
 ### Security outcomes
 
 - Security audit (`/tmp/opencode/security-audit.md`, baseline 0 Critical / 4 High / 8 Medium / 8 Low): H1–H4 fixed (tools credits/CSRF/durable audit/confirmations, BYOK enforcement, chat role/token/CSRF/durable runs, removed `@google/genai`); M1/M3/M4/M5/M8 fixed (Stripe paid/AUD/amount + async, CSRF/body caps, same-owner RLS parent checks, upload magic bytes, Gemini header/PBKDF2 vault); M2 durable AI runs/rate limits wired (tool handlers still demo adapters); M6 server auth hook + optional CAPTCHA wiring added (live hosted project still unverified; signup/reset server rate limits unconfigured); M7 URL limiter remains per-instance in-memory.
-- `npm audit --omit=dev`: **0 critical, 0 high, 1 moderate (`semver`)**; dev tree has MCP SDK via `shadcn` only.
+- `npm audit --omit=dev`: **0 critical, 0 high, 1 moderate (`semver`)**; `shadcn` was removed on 19 Dec 2026, so the MCP SDK is no longer in the tree at all; the remaining moderate is `semver` via `sharp`.
 - No secrets found in source/fixtures/docs; no `.env` present (only empty `.env.example`).
 
 ### Remaining open items / owner decisions

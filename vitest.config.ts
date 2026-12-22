@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 const rootDir = fileURLToPath(new URL(".", import.meta.url));
+const srcDir = fileURLToPath(new URL("./src", import.meta.url));
 
 export default defineConfig({
   test: {
@@ -19,7 +20,7 @@ export default defineConfig({
       // app/_components is measured for the feature components covered by
       // RTL tests (dialogs + study session); routes/pages join the ratchet
       // as they gain tests. Thresholds sit just below that combined baseline.
-      include: ["lib/**", "app/**/_components/**"],
+      include: ["src/lib/**", "src/features/**", "src/components/**", "src/utils/**"],
       exclude: [
         "**/*.test.ts",
         "**/*.test.tsx",
@@ -44,7 +45,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      "@": rootDir,
+      "@": srcDir,
     },
   },
 });

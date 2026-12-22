@@ -2,7 +2,7 @@
 
 **Status:** interim v1 own-words catalogue remains shipped for the integrated build (17 December 2026); Phase 4 NESA research/expansion has not started. Catalogue/resolver tests remain green as part of the final Vitest run (142 files / 1073 tests); final gate evidence is in `BUILD-STATE.md`.  
 **Authority:** `SPEC.md` §6, §21.5, §24.21, §29 rows 15–16.  
-**Implementation:** `lib/curriculum/catalogue.ts`, `lib/curriculum/types.ts`, topic files `topics-english.ts`, `topics-maths.ts`, `topics-science.ts`, `topics-hsie.ts`, `topics-tas.ts`, tests `lib/curriculum/catalogue.test.ts`.
+**Implementation:** `src/features/courses/services/curriculum/catalogue.ts`, `src/features/courses/services/curriculum/types.ts`, topic files `topics-english.ts`, `topics-maths.ts`, `topics-science.ts`, `topics-hsie.ts`, `topics-tas.ts`, tests `src/features/courses/services/curriculum/catalogue.test.ts`.
 
 > **Deferred-last rule.** NESA syllabus research, cohort-matrix expansion, official-source verification and the final curriculum seed/import are **deliberately deferred to the last workstream (Phase 4)**. They start only after core app, AI gateway, credits, billing and Phase 3 gates pass. This phase ships the existing v1 catalogue unchanged as interim data. Do not start new NESA research or invent NESA data. Never copy NESA text.
 
@@ -10,7 +10,7 @@
 
 ## 1 · Interim catalogue counts (current state)
 
-The v1 catalogue is the contract for this phase, asserted by `lib/curriculum/catalogue.test.ts`:
+The v1 catalogue is the contract for this phase, asserted by `src/features/courses/services/curriculum/catalogue.test.ts`:
 
 | Count | Value | Meaning |
 | --- | ---: | --- |
@@ -80,13 +80,13 @@ Design rules:
 
 ### 3.1 Current implementation helpers
 
-`lib/curriculum/catalogue.ts` exports the interim resolver used by the picker and landing:
+`src/features/courses/services/curriculum/catalogue.ts` exports the interim resolver used by the picker and landing:
 
 - `currentSyllabusForCourse(slug, cohortYear)` returns the version a course uses; English/Mathematics cohorts at or before 2026 resolve to the superseded 2017 document, forward cohorts select the latest non-superseded row whose `firstHscYear <= cohortYear`, and a course whose document starts later returns that future document so the UI can say when it starts.
 - `cohortSupport(slug, cohortYear)` returns `{ supported, availableFrom, message }`: unknown course fails, unselectable Graphics blocks, a document starting after the cohort returns `Available from HSC {year}`, otherwise the version summary.
 - `courseSeed(slug, cohortYear)` composes the seed for a user course.
 
-**Verification note:** the SPEC prescribes the general rule in §6.3. The interim catalogue and resolver remain shipped and tested (`lib/curriculum/catalogue.test.ts` asserts counts, provenance and cohort resolver behaviour). Before the final curriculum workstream, audit the interim resolver against every cohort in scope (especially English/Mathematics 2026 and later, Biology 2028, Chemistry 2029, Engineering Studies 2029 and Graphics); add table-driven tests for every combination as needed and do not assume the interim helper is the final cohort matrix. Phase 4 NESA research, cohort-matrix expansion, official-source re-verification and final seed/import are **deferred and not started** (see §6).
+**Verification note:** the SPEC prescribes the general rule in §6.3. The interim catalogue and resolver remain shipped and tested (`src/features/courses/services/curriculum/catalogue.test.ts` asserts counts, provenance and cohort resolver behaviour). Before the final curriculum workstream, audit the interim resolver against every cohort in scope (especially English/Mathematics 2026 and later, Biology 2028, Chemistry 2029, Engineering Studies 2029 and Graphics); add table-driven tests for every combination as needed and do not assume the interim helper is the final cohort matrix. Phase 4 NESA research, cohort-matrix expansion, official-source re-verification and final seed/import are **deferred and not started** (see §6).
 
 ---
 

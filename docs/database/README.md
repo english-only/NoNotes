@@ -23,5 +23,5 @@ There are no server-side SQL migration files in the repository yet; v2's hosted 
 
 | Document | Scope |
 | --- | --- |
-| [`../plans/manan-v1/DATA_MODEL.md`](../plans/manan-v1/DATA_MODEL.md) | v1 Dexie data model: tables, indexes, identifiers and migration rules. |
+| [`../plans/manan-v2/DATA_MODEL.md`](../plans/manan-v2/DATA_MODEL.md) | Postgres schema, RLS, RPCs, and the local/Dexie adapter used in demo mode. |
 | [`../plans/manan-v2/SPEC.md`](../plans/manan-v2/SPEC.md) §15–§16 | Proposed v2 hosted Postgres/Supabase data model, row ownership, RLS, storage, cascades and indexes. Awaiting approval. |

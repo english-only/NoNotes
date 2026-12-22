@@ -3,7 +3,7 @@
  * L10 marking calibration runner (SPEC §14.8, §20.1).
  *
  * Self-contained ESM, no dependencies. Mirrors the validation and scoring rules
- * in lib/practice/calibration.ts so the CLI and unit tests use one gate:
+ * in src/features/practice/services/calibration.ts so the CLI and unit tests use one gate:
  * - |awarded - referenceMark| <= 1 counts a criterion as within tolerance.
  * - Overall agreement = marks-weighted % of criteria within ±1; gate >= 80%.
  * - Per-question agreement = same calculation inside one case; gate >= 50%.

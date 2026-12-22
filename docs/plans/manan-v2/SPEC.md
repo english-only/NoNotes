@@ -2,7 +2,7 @@
 
 **Status:** APPROVED — owner approved the SPEC on 17 December 2026. v2 build in progress.
 **Owner:** Raghav · **Agent lead:** DeepSeek V4.1 Flash Fast · **Date:** 17 December 2026
-**Supersedes:** the v1 planning package in `docs/plans/manan-v1/` (README, SPEC, REVIEW, DECISIONS, ARCHITECTURE, DATA_MODEL, TEST_PLAN, PRD, RECONCILIATION, `prd/01…11`).
+**Supersedes:** the v1 planning package (`docs/plans/manan-v1/`, 20 documents), removed from the repository on 19 Dec 2026 once this SPEC was the only planning authority.
 **Deliverable after approval:** this SPEC, plus a compact visual summary `SUMMARY.html`.
 
 ---
@@ -812,7 +812,7 @@ This is the heart of v2. Everything else exists to serve it.
 
 ### 14.3 · Prompt system
 
-- All prompts are versioned and stored in a server-only module (`lib/ai/prompts.ts` or a dedicated server module).
+- All prompts are versioned and stored in a server-only module (`src/lib/ai/server-prompts.ts` or a dedicated server module).
 - Provider keys are secret. The full Manan tutor/socratic persona, learning-pattern adaptation and agent system prompt are hosted product IP: they stay server-side and are never shipped to or used by the BYOK client.
 - BYOK receives only a minimal basic assistant/marking prompt and the shared safety rules, not the crafted Manan tutor/agent prompt.
 - Prompt injection is treated as an attack: untrusted content is fenced and never interpreted as instructions.
@@ -1084,7 +1084,7 @@ create policy notes_select on public.notes
 - Custom SMTP from day one (Resend or Brevo) because built-in SMTP is capped at 2 emails/hour.
 - Branded templates.
 - Auth hooks: disposable-domain block, age gate.
-- Use `@supabase/ssr`, `proxy.ts` in Next 16.
+- Use `@supabase/ssr`, `src/proxy.ts` in Next 16.
 - `supabase.auth.getClaims()` for JWT; never trust `getSession()` server-side.
 - Verify entitlement from the database, not the JWT.
 - Turnstile/hCaptcha on signup.
@@ -1246,7 +1246,7 @@ At 100 active users, 30% conversion, 70% AI utilisation, 30% top-up attach, the 
 
 ### 18.2 · Tokens
 
-- Semantic tokens in `app/globals.css`.
+- Semantic tokens in `src/app/globals.css`.
 - Keep the existing token architecture, naming, and gates.
 - Add `--accent`, `--accent-soft`, `--attention`, `--input`, `--border`, `--focus`, chart palette.
 - Use existing glass tiers: `frosted`, `veiled`, `overlay`; glass is warm white (`rgba(255,253,248,0.8)` standard, `0.95` strong).
@@ -1674,7 +1674,7 @@ Each risk has a mitigation and a verification gate.
 - design-taste-frontend, frontend-design, design-engineering, motion-ui.
 - Playwright MCP / playwright-cli / browser MCP.
 - Context7 for docs.
-- shadcn MCP.
+- shadcn MCP — **retired 19 Dec 2026**; shadcn was removed from the project and its primitives are source-owned (`src/components/ui/`).
 - generate_image for stills if approved; generate_video optional only if explicitly approved later.
 - Remotion 4.0.550 (local project at `my-video/`) for code-authored landing video, rendered last.
 - gstack (review/QA/ship).
@@ -1847,7 +1847,7 @@ Covered in §21 and §29.
 - Better Design (may be quota-limited)
 - Playwright / browser
 - Context7
-- shadcn
+- shadcn — retired (see §23)
 - generate_image (optional stills; only if approved)
 - Remotion local CLI/project (not an MCP; optional video, last)
 - gstack
@@ -1918,20 +1918,20 @@ Covered in §21 and §29.
 
 | # | Workstream | Owner | Files | Gate |
 | --- | --- | --- | --- | --- |
-| 1 | Foundation / schema | lead + build agent | supabase migrations, lib/db | supabase test db green |
-| 2 | Landing page | design agent | app/(marketing) | LCP/INP/CLS budgets, axe |
-| 3 | Auth + session | lead | app/(auth), lib/auth | E2E signup |
-| 4 | Core surfaces | lead + general | app/(workspace) | E2E |
-| 5 | AI gateway | lead | app/api/ai | stream + credits tests |
-| 6 | Agent tools | lead | lib/agent | tool audit test |
-| 7 | Billing | lead | app/api/stripe | webhook tests |
-| 8 | Review/Practice/Exams | general | app/(workspace)/review/practice/exams | E2E |
-| 9 | Plan/Insights | general | app/(workspace)/plan/insights | E2E |
-| 10 | Settings/Billing UI | general | app/(workspace)/settings | E2E |
-| 11 | Design system | design agent | app/globals.css, components/ui | contrast + fonts |
-| 12 | PWA/offline | lead | public/sw.js, lib/offline | offline E2E |
+| 1 | Foundation / schema | lead + build agent | supabase migrations, src/lib/database | supabase test db green |
+| 2 | Landing page | design agent | src/app/(marketing) | LCP/INP/CLS budgets, axe |
+| 3 | Auth + session | lead | src/app/(auth), src/lib/auth | E2E signup |
+| 4 | Core surfaces | lead + general | src/app/(workspace) | E2E |
+| 5 | AI gateway | lead | src/app/api/ai | stream + credits tests |
+| 6 | Agent tools | lead | src/features/agent/services | tool audit test |
+| 7 | Billing | lead | src/app/api/stripe | webhook tests |
+| 8 | Review/Practice/Exams | general | src/app/(workspace)/review/practice/exams | E2E |
+| 9 | Plan/Insights | general | src/app/(workspace)/plan/insights | E2E |
+| 10 | Settings/Billing UI | general | src/app/(workspace)/settings | E2E |
+| 11 | Design system | design agent | src/app/globals.css, src/components/ui | contrast + fonts |
+| 12 | PWA/offline | lead | public/sw.js, src/lib/offline | offline E2E |
 | 13 | QA | lead | tests | all gates |
-| 14 | Docs | lead | docs/plans/manan-v1/v2 | docs accurate |
+| 14 | Docs | lead | docs/plans/manan-v2 | docs accurate |
 | 15 | NESA syllabus/curriculum research + verification — **last** | lead | docs/plans/manan-v2/CURRICULUM.md, supabase seeds | official-source verification; tests; starts only after row 13 passes |
 | 16 | Remotion landing video + generated media — **last, optional** | design agent | my-video/ → rendered assets in public/ | size/LCP/INP/CLS budgets; starts only after row 13 passes |
 
@@ -2054,7 +2054,7 @@ This table makes sure nothing from the owner's original direction is lost.
 The owner asked for codebase hygiene first. The v2 structure is feature-first, thin routes, pure domain logic and one database boundary.
 
 ```text
-app/
+src/app/
   (marketing)/
     page.tsx                 public landing
     pricing/page.tsx
@@ -2101,7 +2101,7 @@ app/
   offline/page.tsx
   global-error.tsx
 
-components/
+src/components/
   ui/                       base-ui primitives, CVA, cn()
   layout/                   shell, sidebar, mobile nav, command palette shell
   editor/                   block editor, image block
@@ -2113,7 +2113,7 @@ features/
   agent/ plan/ insights/ settings/ billing/ onboarding/
   each: components, hooks, server actions, schemas, *.test.ts(x)
 
-lib/
+src/lib/
   auth/                     session helpers
   db/                       supabase clients + repositories + RLS helpers
   ai/                       gateway, prompts, models, schemas, providers
@@ -2154,15 +2154,15 @@ docs/plans/manan-v2/
 ```
 
 Rules:
-- Route files are thin; business logic lives in `features/` or `lib/`.
-- `lib/` never imports React.
-- `components/ui/` are primitives only.
-- `app/(workspace)/AGENTS.md` points to v2 docs, not old NoNotes docs.
+- Route files are thin; business logic lives in `features/` or `src/lib/`.
+- `src/lib/` never imports React.
+- `src/components/ui/` are primitives only.
+- `src/app/(workspace)/AGENTS.md` points to v2 docs, not old NoNotes docs.
 - One writer per file; no parallel edits to the same module.
-- No `lib/db/manan` Dexie domain tables remain in v2.
+- No `src/lib/database/manan` Dexie domain tables remain in v2.
 - Existing pure modules can be moved into the new structure without changing their logic.
 - No new dependency without a decision entry and licence check.
-- `app/globals.css` is the only token source.
+- `src/app/globals.css` is the only token source.
 
 ---
 

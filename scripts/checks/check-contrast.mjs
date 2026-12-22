@@ -2,7 +2,7 @@
 /**
  * Contrast gate for the Manan token layer.
  *
- * Reads app/globals.css and measures the real tokens, in both themes, for
+ * Reads src/app/globals.css and measures the real tokens, in both themes, for
  * every pairing the design system relies on. Exits non-zero if any pairing
  * misses its WCAG 2.2 target, so the floor cannot drift silently as the
  * palette evolves.
@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const CSS_PATH = join(ROOT, "app", "globals.css");
+const CSS_PATH = join(ROOT, "src", "app", "globals.css");
 
 const VERBOSE = process.argv.includes("--verbose");
 

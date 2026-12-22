@@ -18,7 +18,6 @@ This is the starting point for finding anything in the Manan repository.
 | [`plans/manan-v2/TEST_PLAN.md`](plans/manan-v2/TEST_PLAN.md) | Test layers, commands, budgets and evidence rules. |
 | [`plans/manan-v2/PRIVACY.md`](plans/manan-v2/PRIVACY.md) | Privacy, children's privacy posture, retention and subprocessors. |
 | [`plans/manan-v2/LANDING.md`](plans/manan-v2/LANDING.md) | Landing page structure, copy, motion, SEO/PWA and performance blueprint. |
-| [`plans/manan-v1/`](plans/manan-v1/README.md) | Complete v1 planning package (historical reference). |
 | [`research/manan-v2-evidence.md`](research/manan-v2-evidence.md) | Research dossier and sources behind the v2 SPEC. |
 | [`research/manan-owner-brief.md`](research/manan-owner-brief.md) | Owner's original v2 product brief and improvement thoughts. |
 | [`research/ai-provider-browser-direct.md`](research/ai-provider-browser-direct.md) | Browser-direct BYO-key provider design notes. |
@@ -29,69 +28,62 @@ This is the starting point for finding anything in the Manan repository.
 | [`evidence/manan-v1/`](evidence/manan-v1/IMPLEMENTATION-STATUS.md) | v1 implementation status and screenshot evidence (history). |
 | [`archive/`](archive/) | Historical NoNotes / generational-makeover material. Historical only — not current authority. |
 
-The v1 PRD is generated from its parts. After editing `docs/plans/manan-v1/prd/*.md`, run:
-
-```bash
-npm run docs:prd
-node scripts/docs/check-prd.mjs
-```
+The v1 planning package was removed on 19 Dec 2026. `docs/plans/manan-v2/` is the only
+planning authority; `docs/evidence/manan-v1/` keeps the v1 implementation screenshots.
 
 ## Code layout
 
-Next.js owns the top-level `app/` tree; domain logic is grouped by feature in `lib/`.
+All application source lives under `src/`. Routes stay thin and compose features; each
+product capability owns its components and services beside each other.
 
 ```text
-app/
+src/app/                  routes only: pages, layouts, handlers, metadata
   (marketing)/            public landing, pricing, subjects, legal, help + guides, install
   (auth)/, auth/          sign-in/up/reset/verify and PKCE/OTP callback
-  (workspace)/            workspace shell and routes; route-local _components/
+  (workspace)/            workspace shell and the nine areas
   api/                    AI gateway/tools/confirm, Stripe, account, uploads, extract-url, health
   offline/                offline fallback page
   fonts/                  self-hosted OFL font files
-components/
-  ui/                     base-ui + shadcn primitives
-  layout/                 shell, sidebar, mobile navigation
-  agent/                  persistent agent drawer, thread, composer, mark
-  marketing/              landing sections, subject demos, motion links
-  editor/                 note editor and image block
-  search/                 command palette
-  manan/                  Manan-specific shared UI (toast)
-lib/
-  ai/                     hosted gateway, models, server prompts, BYOK policy/client, legacy vault
-  agent/                  tool allowlist, audit, confirmation tokens
+src/features/<domain>/    account agent auth billing courses exams insights library
+                          marketing plan practice review settings study today tutor welcome
+  components/             UI for that capability
+  services/               domain logic, loaders, stores, schemas for that capability
+src/components/
+  ui/                     Base UI primitives + tokens (source-owned, no registry)
+  layout/                 shell, rail, mobile navigation, page frame
+  shared/                 cross-feature UI (command palette)
+  system/                 Dexie init, service worker registration, theme sync, offline outbox
+src/lib/                  infrastructure, never React
+  ai/                     hosted gateway, models, server prompts, BYOK policy/client
   auth/                   Supabase adapters, validation, client helpers, demo mode
   billing/                plans, ledger, hosted ledger/store, Stripe events
-  curriculum/             interim NSW HSC course catalogue and own-words topic trees
-  db/manan/               Dexie database, repositories, seed, settings (local/demo mode)
-  db/hosted/              Supabase clients and row types
-  domain/                 topic state, coverage, exams
-  exams/                  paper import, timing, marking, results
+  database/               Dexie schema + repositories (manan/), hosted clients (hosted/)
+  domain/                 shared topic state and coverage types
   fsrs/                   FSRS scheduler and golden tests
-  insights/               13 metrics, loaders and detail model
-  library/                notes, blocks, PDF/URL import, search
-  plan/                   plan generation, fit, forecast, next action
-  practice/               question generation, marking, sessions, calibration
-  review/                 review queue, sessions, undo, sources
+  offline/                durable outbox and review replay
   security/               CSRF, IP, safe-fetch guards
-  storage/                upload validation and magic-byte checks
-  study/                  study timer rules
-  tutor/                  tutor context, basic client prompts and threads
+  storage/                upload validation, magic-byte checks, browser blobs
+src/hooks/                cross-feature React hooks
+src/utils/                cn, dates, ids, clock
+src/styles/               ui-variants.css (Base UI state variants)
+src/proxy.ts              proxy/middleware entry
 public/                   icons, images, screenshots, manifest and generated service worker
 scripts/
   build/                  service-worker generation
-  checks/                 contrast and font gates
+  checks/                 contrast, font, pgTAP and Docker harnesses
   marking/                calibration runner
-  docs/                   v1 PRD assembly and structural checks
   research/               provider CORS probe
   archive/overnight/      historical redesign capture/perf harness
-supabase/                 migration, pgTAP RLS tests, config, seed
+supabase/                 migrations, pgTAP RLS tests, config, seed
 tests/
   e2e/                    Playwright journeys (v1 + v2 + production checks)
   fixtures/               versioned test fixtures
   marking/                24-question own-words calibration corpus
 ```
 
-Unit and component tests live beside the code they test (`*.test.ts` / `*.test.tsx`). Scoped `AGENTS.md` files in `lib/db/`, `lib/ai/`, `app/(workspace)/` and `tests/` carry the rules for those areas.
+Unit and component tests live beside the code they test (`*.test.ts` / `*.test.tsx`). Scoped
+`AGENTS.md` files in `src/lib/database/`, `src/lib/ai/`, `src/app/(workspace)/` and `tests/` carry
+the rules for those areas.
 
 ## Current state
 

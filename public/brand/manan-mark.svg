@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-48 -34 740 706" role="img" aria-label="Manan">
+  <title>Manan</title>
+  <g fill="#191827" transform="matrix(1,0,0,-1,0,620)">
+    <path d="M78 310H132L133 545H6L-28 610V620H606L640 555V545H523L525 -10H515L435 42L436 235H217V163Q217 138 194 138Q179 138 155.5 153.5Q132 169 108.5 193.0Q85 217 69.0 242.5Q53 268 53 287Q53 296 59.0 303.0Q65 310 78 310ZM439 545H215L216 310H437Z" transform="translate(0 0)"/>
+  </g>
+  <path fill="#1F1D52" d="M0.0 -6 H526.0 V82.0 H0.0 A44.0 44.0 0 0 1 0.0 -6 Z"/>
+  <path fill="#1F1D52" d="M526.0 -6 L680.0 38.0 L526.0 82.0 Z"/>
+  <rect x="57" y="-4.0" width="22" height="84.0" fill="#C9862B"/>
+  <circle cx="473" cy="38.0" r="7.5" fill="#FAF7F0"/>
+  <rect x="484" y="36.4" width="111" height="3.2" fill="#FAF7F0"/>
+</svg>
