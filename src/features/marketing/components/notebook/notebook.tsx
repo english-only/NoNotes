@@ -71,6 +71,8 @@ const SCENARIOS: Scenario[] = [
 ];
 
 /** Two sheets, four faces: one scenario per side, like a real sketchbook. */
+const RINGS = Array.from({ length: 11 }, (_, index) => index);
+
 const SHEETS = [
   { front: SCENARIOS[0], back: SCENARIOS[1] },
   { front: SCENARIOS[2], back: SCENARIOS[3] },
@@ -131,13 +133,18 @@ export function Notebook() {
       {/* Phones get one page at a time: a two-page spread at 390 px would clip
           the copy, so the same four scenarios render as a stack of cards. */}
       <div className="md:hidden">
-        <div className="relative overflow-hidden rounded-2xl border border-border bg-card shadow-[0_20px_50px_-36px_color-mix(in_oklch,var(--indigo-deep)_50%,transparent)]">
+        <div className="mk-book--mobile relative overflow-hidden rounded-2xl border border-border bg-card shadow-[0_20px_50px_-36px_color-mix(in_oklch,var(--indigo-deep)_50%,transparent)]">
+          <div className="mk-book__binder mk-book__binder--mobile" aria-hidden="true">
+            {RINGS.map((ring) => (
+              <span className="mk-book__ring" key={ring} />
+            ))}
+          </div>
           <div
             className="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
             style={{ transform: `translate3d(-${mobilePage * 100}%, 0, 0)` }}
           >
             {SCENARIOS.map((scenario) => (
-              <div className="w-full shrink-0" key={scenario.id}>
+              <div className="w-full shrink-0 pl-7" key={scenario.id}>
                 <PageBody scenario={scenario} />
               </div>
             ))}
@@ -284,7 +291,16 @@ export function Notebook() {
             />
           </div>
 
+          <div className="mk-book__pages mk-book__pages--left" aria-hidden="true" />
+          <div className="mk-book__pages mk-book__pages--right" aria-hidden="true" />
+
           <div className="mk-book__spine" aria-hidden="true" />
+
+          <div className="mk-book__binder" aria-hidden="true">
+            {RINGS.map((ring) => (
+              <span className="mk-book__ring" key={ring} />
+            ))}
+          </div>
         </div>
 
         <div className="mt-6 flex items-center justify-between gap-3">
