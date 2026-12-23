@@ -18,7 +18,7 @@ import { absoluteUrl } from "@/features/marketing/components/site";
 export const metadata = pageMetadata({
   title: "Manan — Learn. Reflect. Master.",
   description:
-    "Notes, cards, timed papers and marking feedback for the HSC — hosted, not on-device.",
+    "Notes, cards, timed papers and marking feedback for the HSC.",
   path: "/",
   absoluteTitle: true,
 });

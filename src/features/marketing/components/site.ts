@@ -28,4 +28,4 @@ export const LEGAL_NAV = [
 ] as const;
 
 export const SITE_DESCRIPTION =
-  "Notes, cards, timed papers and marking feedback for the HSC — hosted, not on-device.";
+  "Notes, cards, timed papers and marking feedback for the HSC.";

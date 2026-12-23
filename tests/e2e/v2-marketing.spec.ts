@@ -66,7 +66,7 @@ function expectClean(errors: ErrorLog): void {
 }
 
 const HERO_SUBLINE =
-  "Notes, cards, timed papers and marking feedback for the HSC — hosted, not on-device.";
+  "Notes, cards, timed papers and marking feedback for the HSC.";
 
 const SECTION_HEADINGS = [
   "The five minutes before you close the laptop.",

@@ -1,11 +1,14 @@
-// Manan service worker — generated for build oD6_xHhiTFL9aP2P1MbIH.
-const BUILD_ID = "oD6_xHhiTFL9aP2P1MbIH";
+// Manan service worker — generated for build RarWGh8EidKqO519dUqEn.
+const BUILD_ID = "RarWGh8EidKqO519dUqEn";
 // The prefix is the cache namespace. Changing it retires every older cache on
 // activate, so bump it whenever the shell or the identity assets change.
 const CACHE_NAME = "manan-" + BUILD_ID;
 const OFFLINE_URL = "/offline";
 const PRECACHE_URLS = [
   "/",
+  "/_next/static/RarWGh8EidKqO519dUqEn/_buildManifest.js",
+  "/_next/static/RarWGh8EidKqO519dUqEn/_clientMiddlewareManifest.js",
+  "/_next/static/RarWGh8EidKqO519dUqEn/_ssgManifest.js",
   "/_next/static/chunks/0-s5csvyq7-g5.js",
   "/_next/static/chunks/04_a1nbej6klr.js",
   "/_next/static/chunks/058d5ts56ion3.js",
@@ -112,9 +115,6 @@ const PRECACHE_URLS = [
   "/_next/static/media/Figtree_Variable_latin-s.p.08sr_7r2rzxl4.woff2",
   "/_next/static/media/JetBrainsMono_Variable_latin-s.2rmhnsrc80fag.woff2",
   "/_next/static/media/TiroDevanagariHindi_Wordmark-s.3zrlq-g6s2fyj.woff2",
-  "/_next/static/oD6_xHhiTFL9aP2P1MbIH/_buildManifest.js",
-  "/_next/static/oD6_xHhiTFL9aP2P1MbIH/_clientMiddlewareManifest.js",
-  "/_next/static/oD6_xHhiTFL9aP2P1MbIH/_ssgManifest.js",
   "/favicon.svg",
   "/help",
   "/icons/apple-touch-icon.png",

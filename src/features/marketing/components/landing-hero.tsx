@@ -37,7 +37,7 @@ export function LandingHero() {
             </h1>
 
             <p className="mt-7 max-w-[46ch] text-[1.0625rem] leading-8 text-ink-soft">
-              Notes, cards, timed papers and marking feedback for the HSC — hosted, not on-device.
+              Notes, cards, timed papers and marking feedback for the HSC.
             </p>
             <p className="mt-2 max-w-[46ch] text-[0.9375rem] leading-7 text-ink-soft/85">
               One workspace carries a subject from the first note to the last mark.

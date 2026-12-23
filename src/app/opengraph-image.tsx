@@ -95,8 +95,7 @@ export default function OpenGraphImage() {
               maxWidth: 900,
             }}
           >
-            Notes, cards, timed papers and marking feedback for the HSC —
-            hosted, not on-device.
+            Notes, cards, timed papers and marking feedback for the HSC.
           </div>
         </div>
 
