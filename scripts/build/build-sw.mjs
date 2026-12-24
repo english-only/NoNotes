@@ -16,21 +16,10 @@ if (!existsSync(buildIdPath)) {
 }
 const buildId = readFileSync(buildIdPath, "utf8").trim();
 
-const assets = [];
-const staticRoot = join(root, ".next", "static");
-function walk(dir) {
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
-    const stat = statSync(path);
-    if (stat.isDirectory()) walk(path);
-    else if (/\.(js|css|woff2)$/.test(name) && !name.includes("pdf.worker")) {
-      assets.push(
-        "/_next/static/" + relative(staticRoot, path).replaceAll("\\", "/"),
-      );
-    }
-  }
-}
-walk(staticRoot);
+// Hashed chunk URLs are a deploy-time concern: Vercel rewrites /_next/static/ to
+// /_next/static/immutable/, so a build-time manifest of chunk paths 404s on the
+// host. Nothing from .next/static is precached; the fetch handler caches chunks
+// and fonts at runtime as the page loads them.
 
 // Public shell only. Authenticated workspace HTML/RSC is never precached
 // (SPEC §16.7); the offline fallback stays static.
@@ -54,7 +43,7 @@ const shellRoutes = [
   "/icons/icon-512.png",
   "/icons/apple-touch-icon.png",
 ];
-const precache = [...new Set([...shellRoutes, ...assets])].sort();
+const precache = [...new Set(shellRoutes)].sort();
 
 const worker = template
   .replaceAll("__BUILD_ID__", buildId)
@@ -63,6 +52,6 @@ const worker = template
 writeFileSync(join(root, "public", "sw.js"), worker);
 writeFileSync(
   join(root, "public", "sw-manifest.json"),
-  JSON.stringify({ buildId, assets: precache }, null, 2) + "\n",
+  JSON.stringify({ buildId, precache, runtime: ["/_next/static/", "fonts"] }, null, 2) + "\n",
 );
 console.log(`Generated public/sw.js for ${buildId}: ${precache.length} precache entries.`);

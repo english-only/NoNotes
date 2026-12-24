@@ -124,8 +124,10 @@ self.addEventListener("fetch", (event) => {
   if (
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/icons/") ||
+    url.pathname.startsWith("/fonts/") ||
     url.pathname === "/manifest.json" ||
-    url.pathname === "/favicon.svg"
+    url.pathname === "/favicon.svg" ||
+    request.destination === "font"
   ) {
     event.respondWith(cacheFirst(request));
   }
