@@ -4,7 +4,6 @@ import { JsonLd } from "@/features/marketing/components/json-ld";
 import { LandingFaq } from "@/features/marketing/components/landing-faq";
 import { SubjectMarquee } from "@/features/marketing/components/subject-marquee";
 import { LandingHero } from "@/features/marketing/components/landing-hero";
-import { NotebookBand } from "@/features/marketing/components/notebook-band";
 import { LandingPricing } from "@/features/marketing/components/landing-pricing";
 import { pageMetadata } from "@/features/marketing/components/metadata";
 import { PageProgress } from "@/features/marketing/components/page-progress";
@@ -77,7 +76,6 @@ export default function LandingPage() {
       <LandingHero />
       <SubjectMarquee />
       <StuckMoment />
-      <NotebookBand />
       <SubjectSelector />
       <ContinuityScenes />
       <UniversalAgent />

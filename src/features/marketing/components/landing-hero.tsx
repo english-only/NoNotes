@@ -1,92 +1,80 @@
 import { ArrowRight } from "lucide-react";
 
-import { MarginNote } from "@/features/marketing/components/section";
-import { LiquidCta } from "@/features/marketing/components/motion-link";
 import { Aurora } from "@/features/marketing/components/aurora";
-import { Notebook } from "@/features/marketing/components/notebook/notebook";
+import { LiveSurface } from "@/features/marketing/components/live-surface";
+import { Tilt } from "@/features/marketing/components/motion/tilt";
+import { LiquidCta } from "@/features/marketing/components/motion-link";
+
+const HEADLINE = [["Learn.", "Reflect."], ["Master."]];
 
 /**
- * The opening folio. One measured column of type on the left, the marginal
- * layer on the right, then an indigo plate where the notebook is the argument:
- * white paper, indigo field, saffron only where marks are counted.
+ * The opening screen: one bold statement on the left, the product itself on the
+ * right. The surface is live — every tab, row and button in it is a real branch
+ * of the component, which is the whole argument in one screen.
  */
 export function LandingHero() {
   return (
-    <section aria-labelledby="hero-heading" className="relative isolate w-full overflow-hidden">
+    <section
+      aria-labelledby="hero-heading"
+      className="relative w-full overflow-hidden border-b border-border bg-background"
+    >
       <Aurora />
-      <div className="relative z-10 mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="grid gap-x-10 gap-y-8 pt-12 pb-14 sm:pt-16 lg:grid-cols-[3.5rem_minmax(0,1fr)_16rem] lg:pb-16" data-hero-grid>
-          <div aria-hidden="true" className="hidden font-mono text-2xs text-saffron-ink/80 lg:block">
-            i
-          </div>
+      <div
+        aria-hidden="true"
+        className="mk-paper-grain pointer-events-none absolute inset-0 opacity-40"
+      />
 
-          <div className="min-w-0 max-w-[58ch]">
-            <p className="font-mono text-[10px] tracking-[0.18em] text-ink-soft uppercase">
-              Manan · HSC study workspace · Sydney
+      <div
+        className="relative mx-auto w-full max-w-6xl px-4 pt-14 pb-16 sm:px-6 sm:pt-20 lg:px-8 lg:pt-24 lg:pb-24"
+        data-hero-grid
+      >
+        <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,31rem)] lg:gap-16">
+          <div className="min-w-0">
+            <p className="mk-enter mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-card/70 px-3 py-1 text-[11px] font-medium tracking-[0.16em] text-ink-soft uppercase">
+              Built for the HSC
             </p>
 
             <h1
-              className="mt-5 font-heading text-[3rem] leading-[0.96] tracking-[-0.02em] text-ink sm:text-[3.9rem] lg:text-[4.3rem]"
+              className="font-heading text-[3.1rem] leading-[0.95] font-normal tracking-[-0.02em] text-ink sm:text-[4.2rem] lg:text-[4.8rem]"
               id="hero-heading"
             >
-              Learn.
-              <br />
-              Reflect.
-              <br />
-              Master.
+              {HEADLINE.map((line, index) => (
+                <span className="mk-words" key={index}>
+                  {index > 0 ? <br /> : null}
+                  {line.map((word) => (
+                    <span className="mk-word" key={word}>
+                      <span className="mk-word__inner">{word}</span>{" "}
+                    </span>
+                  ))}
+                </span>
+              ))}
             </h1>
 
-            <p className="mt-7 max-w-[46ch] text-[1.0625rem] leading-8 text-ink-soft">
+            <p className="mk-rise mk-delay-1 mt-7 max-w-xl text-lg leading-8 text-ink-soft sm:text-xl">
               Notes, cards, timed papers and marking feedback for the HSC.
             </p>
-            <p className="mt-2 max-w-[46ch] text-[0.9375rem] leading-7 text-ink-soft/85">
-              One workspace carries a subject from the first note to the last mark.
-            </p>
 
-            <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <div className="mk-enter mk-delay-2 mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
               <LiquidCta href="/sign-up">Start free</LiquidCta>
               <a
-                className="mk-link inline-flex items-center gap-1.5 text-sm font-medium text-ink"
-                href="#notebook"
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-medium text-ink transition-colors duration-200 hover:border-ink/30 hover:bg-secondary"
+                href="#demo"
               >
-                See a page of it
+                See it work
                 <ArrowRight aria-hidden="true" className="size-4" />
               </a>
             </div>
 
-            <p className="mt-6 text-sm leading-6 text-muted-foreground">
-              Free includes 30 credits a month. Pro is A$20 a month or A$199 a year
-              with 2,000 credits. The 14-day trial takes no card.
+            <p className="mk-enter mk-delay-3 mt-5 max-w-md text-sm text-muted-foreground">
+              Free includes 30 credits a month. The 14-day trial takes no card.
             </p>
           </div>
 
-          <aside className="min-w-0 lg:border-l lg:border-rule/70 lg:pl-5">
-            <dl>
-              <MarginNote term="मनन · manana">
-                Reflection — the pondering that gives the product its name.
-              </MarginNote>
-              <MarginNote term="Courses">
-                24 HSC subjects, 23 enrolable. Built from the syllabus, not guesswork.
-              </MarginNote>
-              <MarginNote term="Marking">
-                Every answer marked against the paper&apos;s own rubric, with your
-                working quoted.
-              </MarginNote>
-              <MarginNote term="Credits">
-                A marked six-marker costs four credits. Every spend is receipted.
-              </MarginNote>
-            </dl>
-          </aside>
-        </div>
-      </div>
-
-      {/* The plate: the product on indigo, where the colour does the work. */}
-      <div className="mk-plate bg-primary" id="notebook">
-        <div className="mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-          <p className="mb-8 flex items-baseline justify-between gap-4 font-mono text-[10px] tracking-[0.18em] text-paper/60 uppercase">
-            <span>Plate I · One spread of the workspace</span>
-          </p>
-          <Notebook />
+          <div className="mk-enter mk-delay-2 min-w-0 scroll-mt-24" id="demo">
+            <Tilt max={5}>
+              <LiveSurface />
+            </Tilt>
+          </div>
         </div>
       </div>
     </section>

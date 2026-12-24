@@ -70,7 +70,6 @@ const HERO_SUBLINE =
 
 const SECTION_HEADINGS = [
   "The five minutes before you close the laptop.",
-  "A notebook that marks itself, then remembers what you missed.",
   "This is what help looks like in your subject.",
   "One workspace carries the idea across subjects.",
   "One agent across the whole workspace.",
@@ -121,7 +120,10 @@ test.describe("Manan v2 marketing", () => {
 
     const tablist = page.getByRole("tablist", { name: "Choose a subject demo" });
     const biology = tablist.getByRole("tab", { name: "Biology", exact: true });
-    const panel = page.getByRole("tabpanel").first();
+    const panel = page
+      .locator('section[aria-labelledby="subjects-heading"]')
+      .getByRole("tabpanel")
+      .first();
 
     await biology.click();
     await expect(biology).toHaveAttribute("aria-selected", "true");
@@ -206,8 +208,8 @@ test.describe("Manan v2 marketing", () => {
     const motionStyles = await page.evaluate(() => {
       const heading = document.querySelector("h1");
       const fade = document.querySelector(".mk-fade-in");
-      const page_ = document.querySelector(".mk-sheet");
-      if (!heading || !fade || !page_) return null;
+      const surface = document.querySelector("[data-live-surface]");
+      if (!heading || !fade || !surface) return null;
       const headingStyle = getComputedStyle(heading);
       return {
         headingOpacity: headingStyle.opacity,
@@ -215,7 +217,7 @@ test.describe("Manan v2 marketing", () => {
         headingAnimation: headingStyle.animationName,
         fadeOpacity: getComputedStyle(fade).opacity,
         fadeAnimation: getComputedStyle(fade).animationName,
-        pageAnimation: getComputedStyle(page_).animationName,
+        surfacePresent: Boolean(surface),
       };
     });
     expect(motionStyles).not.toBeNull();
@@ -224,7 +226,7 @@ test.describe("Manan v2 marketing", () => {
     expect(motionStyles?.headingTransform).toBe("none");
     expect(motionStyles?.fadeOpacity).toBe("1");
     expect(motionStyles?.fadeAnimation).toBe("none");
-    expect(motionStyles?.pageAnimation).toBe("none");
+    expect(motionStyles?.surfacePresent).toBe(true);
 
     for (const width of [1440, 390, 360]) {
       await page.setViewportSize({ width, height: 900 });
@@ -404,6 +406,31 @@ test.describe("Manan v2 marketing", () => {
     expect(robots).toMatch(/Disallow:\s*\/today/);
     expect(robots).toMatch(/Disallow:\s*\/api/);
   });
+  test("hero surface switches steps and receipts a run", async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto("/");
+    await waitForHydrated(page);
+
+    const tour = page.getByRole("tablist", { name: "A short tour of the workspace" });
+    const panel = page.locator("[data-live-surface] [role=tabpanel]");
+
+    await expect(panel).toContainText("Mark a 6-mark question on exchange surfaces");
+
+    await tour.getByRole("tab", { name: /Marking/ }).click();
+    await expect(panel).toContainText("Explain how exchange surfaces stay efficient");
+    await expect(panel).toContainText("Names the ratio between surface area and volume");
+
+    await panel.getByRole("button", { name: /Run marking/ }).click();
+    await expect(panel).toContainText("Receipted · 4 credits");
+
+    await tour.getByRole("tab", { name: /Cards/ }).click();
+    await expect(panel).toContainText("Why does a villus have folds?");
+    await panel.getByRole("button", { name: "Good", exact: true }).click();
+    await expect(panel).toContainText("Graded Good");
+
+    expectClean(errors);
+  });
+
   test("landing stylesheet actually applies (Tailwind sources resolve)", async ({
     page,
   }) => {
@@ -417,27 +444,22 @@ test.describe("Manan v2 marketing", () => {
 
     const layout = await page.evaluate(() => {
       const hero = document.querySelector("[data-hero-grid]") as HTMLElement | null;
-      const folio = document.querySelector("[data-folio-grid]") as HTMLElement | null;
-      const stack = document.querySelector(".mk-book__stack") as HTMLElement | null;
-      const plate = document.querySelector(".mk-plate") as HTMLElement | null;
-      if (!hero || !folio || !stack || !plate) return null;
-      const heroGrid = getComputedStyle(hero).gridTemplateColumns.split(" ");
+      const surface = document.querySelector("[data-live-surface]") as HTMLElement | null;
+      const aurora = document.querySelector(".mk-aurora__field") as HTMLElement | null;
+      if (!hero || !surface || !aurora) return null;
+      const grid = hero.firstElementChild as HTMLElement | null;
       return {
-        heroTracks: heroGrid.length,
-        heroGutter: heroGrid[0],
-        folioTracks: getComputedStyle(folio).gridTemplateColumns.split(" ").length,
-        stackHeight: Math.round(stack.getBoundingClientRect().height),
-        plateBackground: getComputedStyle(plate).backgroundColor,
+        heroTracks: grid ? getComputedStyle(grid).gridTemplateColumns.split(" ").length : 0,
+        maxWidth: getComputedStyle(hero).maxWidth,
+        surfaceHeight: Math.round(surface.getBoundingClientRect().height),
+        auroraOpacity: getComputedStyle(aurora).opacity,
       };
     });
 
-    expect(layout, "hero and notebook elements exist").not.toBeNull();
-    expect(layout!.heroTracks, "hero resolves the folio gutter, content and margin").toBe(3);
-    expect(layout!.heroGutter, "the margin numeral gets its 3.5rem gutter").toBe("56px");
-    expect(layout!.folioTracks, "every section keeps the folio grid").toBe(3);
-    expect(layout!.stackHeight, "notebook height comes from marketing.css").toBeGreaterThan(300);
-    expect(layout!.plateBackground, "the plate is indigo, from the tokens").not.toBe(
-      "rgba(0, 0, 0, 0)",
-    );
+    expect(layout, "hero, aurora and the live surface exist").not.toBeNull();
+    expect(layout!.maxWidth, "hero container width resolved from marketing.css").not.toBe("none");
+    expect(layout!.heroTracks, "the hero resolves to the statement and surface columns").toBe(2);
+    expect(layout!.surfaceHeight, "the surface fills the hero column").toBeGreaterThan(300);
+    expect(Number(layout!.auroraOpacity), "the colour fields paint").toBeGreaterThan(0);
   });
 });
