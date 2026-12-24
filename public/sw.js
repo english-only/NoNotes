@@ -1,5 +1,5 @@
-// Manan service worker — generated for build ElruJ_UoP2Iu1d1Eor4zg.
-const BUILD_ID = "ElruJ_UoP2Iu1d1Eor4zg";
+// Manan service worker — generated for build kkONTId-z8OIx8IYiG_bs.
+const BUILD_ID = "kkONTId-z8OIx8IYiG_bs";
 // The prefix is the cache namespace. Changing it retires every older cache on
 // activate, so bump it whenever the shell or the identity assets change.
 const CACHE_NAME = "manan-" + BUILD_ID;

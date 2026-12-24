@@ -406,6 +406,45 @@ test.describe("Manan v2 marketing", () => {
     expect(robots).toMatch(/Disallow:\s*\/today/);
     expect(robots).toMatch(/Disallow:\s*\/api/);
   });
+  test("choosing a course leaves the page where it was", async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto("/");
+    await waitForHydrated(page);
+
+    await page.evaluate(() => window.scrollTo({ top: 1200, behavior: "instant" }));
+    await page.waitForTimeout(250);
+    const before = await page.evaluate(() => window.scrollY);
+    expect(before, "the page is scrolled before the test starts").toBeGreaterThan(0);
+
+    const tablist = page.getByRole("tablist", { name: "Choose a subject demo" });
+
+    // Keyboard: focus moves to the next tab, the page must not follow it.
+    await tablist.getByRole("tab", { name: "Biology", exact: true }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(
+      tablist.getByRole("tab", { name: "Mathematics Advanced", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect
+      .poll(async () => page.evaluate(() => window.scrollY))
+      .toBe(before);
+
+    // Pointer: neither named course may jump the page.
+    for (const name of ["Software Engineering", "Enterprise Computing"]) {
+      const box = await tablist
+        .getByRole("tab", { name, exact: true })
+        .boundingBox();
+      await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      await expect(
+        tablist.getByRole("tab", { name, exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
+      await expect
+        .poll(async () => page.evaluate(() => window.scrollY))
+        .toBe(before);
+    }
+
+    expectClean(errors);
+  });
+
   test("hero surface switches steps and receipts a run", async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto("/");

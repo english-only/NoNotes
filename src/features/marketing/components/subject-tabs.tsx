@@ -25,7 +25,9 @@ export function SubjectTabs({ demos }: SubjectTabsProps) {
   const focusTab = (index: number) => {
     const next = (index + demos.length) % demos.length;
     setActive(next);
-    tabRefs.current[next]?.focus();
+    // Focus moves, the page does not: without preventScroll the browser brings
+    // the newly focused tab into view and the page jumps on every arrow key.
+    tabRefs.current[next]?.focus({ preventScroll: true });
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -88,7 +90,7 @@ export function SubjectTabs({ demos }: SubjectTabsProps) {
 
       <div
         aria-labelledby={`${baseId}-tab-${active}`}
-        className="mt-5"
+        className="mt-5 min-h-[26rem] [overflow-anchor:none]"
         id={`${baseId}-panel`}
         role="tabpanel"
         tabIndex={0}
