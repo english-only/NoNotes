@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
+
 type Scenario = {
   id: string;
   label: string;
@@ -71,8 +72,6 @@ const SCENARIOS: Scenario[] = [
 ];
 
 /** Two sheets, four faces: one scenario per side, like a real sketchbook. */
-const RINGS = Array.from({ length: 11 }, (_, index) => index);
-
 const SHEETS = [
   { front: SCENARIOS[0], back: SCENARIOS[1] },
   { front: SCENARIOS[2], back: SCENARIOS[3] },
@@ -135,9 +134,7 @@ export function Notebook() {
       <div className="md:hidden">
         <div className="mk-book--mobile relative overflow-hidden rounded-2xl border border-border bg-card shadow-[0_20px_50px_-36px_color-mix(in_oklch,var(--indigo-deep)_50%,transparent)]">
           <div className="mk-book__binder mk-book__binder--mobile" aria-hidden="true">
-            {RINGS.map((ring) => (
-              <span className="mk-book__ring" key={ring} />
-            ))}
+            <span className="mk-book__rings" />
           </div>
           <div
             className="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -297,9 +294,7 @@ export function Notebook() {
           <div className="mk-book__spine" aria-hidden="true" />
 
           <div className="mk-book__binder" aria-hidden="true">
-            {RINGS.map((ring) => (
-              <span className="mk-book__ring" key={ring} />
-            ))}
+            <span className="mk-book__rings" />
           </div>
         </div>
 

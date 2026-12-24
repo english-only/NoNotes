@@ -1340,3 +1340,96 @@ header[data-scrolled="true"] {
 .mk-book__pages {
   width: 10px;
 }
+
+/* The binder SVG fills the gutter; rings are drawn, so they keep their chrome
+   and their cast shadow at any scale. */
+.mk-book__binder {
+  top: 1.5%;
+  bottom: 1.5%;
+  width: 3.4rem;
+}
+
+.mk-binder {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 6px 8px color-mix(in oklch, var(--indigo-deep) 45%, transparent));
+}
+
+.mk-book__binder--mobile {
+  top: 4%;
+  bottom: 4%;
+  left: 0.25rem;
+  width: 1.5rem;
+}
+
+/* Laid-paper fibre, drawn by the browser: turbulence at a fine frequency and
+   almost no opacity, so it reads as texture rather than noise. */
+.mk-sheet__face {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)' opacity='0.055'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+/* Curvature: the page bends toward the fold and lifts at the outer edge. */
+.mk-sheet__face--front {
+  background-image:
+    linear-gradient(
+      90deg,
+      color-mix(in oklch, var(--ink) 16%, transparent) 0%,
+      color-mix(in oklch, var(--ink) 3%, transparent) 9%,
+      transparent 22%,
+      transparent 74%,
+      color-mix(in oklch, white 55%, transparent) 92%,
+      color-mix(in oklch, var(--ink) 7%, transparent) 100%
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)' opacity='0.055'/%3E%3C/svg%3E");
+}
+
+.mk-sheet__face--back {
+  background-image:
+    linear-gradient(
+      90deg,
+      color-mix(in oklch, var(--ink) 7%, transparent) 0%,
+      color-mix(in oklch, white 55%, transparent) 8%,
+      transparent 26%,
+      transparent 78%,
+      color-mix(in oklch, var(--ink) 3%, transparent) 91%,
+      color-mix(in oklch, var(--ink) 16%, transparent) 100%
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)' opacity='0.055'/%3E%3C/svg%3E");
+}
+
+/* The binding is a photograph of a real wire spiral, stripped from a CC0-free
+   source and levelled so the paper grid falls away: the chrome, the punched
+   holes and the cast shadow are all lens, not CSS. Multiply lets the white of
+   the photo disappear into the page paper. */
+.mk-book__binder {
+  top: 0;
+  bottom: 0;
+  width: 3rem;
+  overflow: hidden;
+}
+
+.mk-book__rings {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: url("/images/notebook-rings.webp") center / 100% 100% no-repeat;
+  mix-blend-mode: multiply;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 24%, #000 74%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 24%, #000 74%, transparent 100%);
+}
+
+.mk-book__binder--mobile {
+  top: 0;
+  bottom: 0;
+  left: -0.35rem;
+  width: 2.1rem;
+}
+
+.mk-book__binder--mobile .mk-book__rings {
+  background-size: 100% 100%;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 90%, transparent 100%);
+}

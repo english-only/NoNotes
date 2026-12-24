@@ -1,14 +1,14 @@
-// Manan service worker — generated for build CiKpy07pAMABBOw7CR8Bm.
-const BUILD_ID = "CiKpy07pAMABBOw7CR8Bm";
+// Manan service worker — generated for build TZOOhl-ZwY5x2EbD9SYI9.
+const BUILD_ID = "TZOOhl-ZwY5x2EbD9SYI9";
 // The prefix is the cache namespace. Changing it retires every older cache on
 // activate, so bump it whenever the shell or the identity assets change.
 const CACHE_NAME = "manan-" + BUILD_ID;
 const OFFLINE_URL = "/offline";
 const PRECACHE_URLS = [
   "/",
-  "/_next/static/CiKpy07pAMABBOw7CR8Bm/_buildManifest.js",
-  "/_next/static/CiKpy07pAMABBOw7CR8Bm/_clientMiddlewareManifest.js",
-  "/_next/static/CiKpy07pAMABBOw7CR8Bm/_ssgManifest.js",
+  "/_next/static/TZOOhl-ZwY5x2EbD9SYI9/_buildManifest.js",
+  "/_next/static/TZOOhl-ZwY5x2EbD9SYI9/_clientMiddlewareManifest.js",
+  "/_next/static/TZOOhl-ZwY5x2EbD9SYI9/_ssgManifest.js",
   "/_next/static/chunks/0-s5csvyq7-g5.js",
   "/_next/static/chunks/04_a1nbej6klr.js",
   "/_next/static/chunks/058d5ts56ion3.js",
@@ -38,6 +38,7 @@ const PRECACHE_URLS = [
   "/_next/static/chunks/0ybx8u8kkqd0z.js",
   "/_next/static/chunks/0ylz_5c6jf1jx.js",
   "/_next/static/chunks/0z-i618h9_68i.js",
+  "/_next/static/chunks/0z_idb8mgxf_i.js",
   "/_next/static/chunks/1-5bsqok0foo2.js",
   "/_next/static/chunks/14n7po_uzmk_x.js",
   "/_next/static/chunks/17u5ouhn002-0.js",
@@ -89,9 +90,9 @@ const PRECACHE_URLS = [
   "/_next/static/chunks/2qlp-efq0awjj.js",
   "/_next/static/chunks/2rv5jvl35qh22.js",
   "/_next/static/chunks/2rzrfdsk1l1y1.js",
+  "/_next/static/chunks/2tubbr_-d5b5b.css",
   "/_next/static/chunks/2wgxdhqbifstk.js",
   "/_next/static/chunks/2z32l9cp4mkm6.js",
-  "/_next/static/chunks/2z3e5dqs-kis1.css",
   "/_next/static/chunks/2zaqhzr565n3k.js",
   "/_next/static/chunks/30agjf68n6-1x.js",
   "/_next/static/chunks/35emezcbiamur.js",
@@ -109,7 +110,6 @@ const PRECACHE_URLS = [
   "/_next/static/chunks/3wes1f4_8gf02.js",
   "/_next/static/chunks/3yhej4wc098pi.js",
   "/_next/static/chunks/3zt_16xndew4w.js",
-  "/_next/static/chunks/40jj1mzxcr-9m.js",
   "/_next/static/chunks/41r7rjayvuyfv.js",
   "/_next/static/chunks/turbopack-077hmtqrhcoji.js",
   "/_next/static/media/Figtree_Variable_latin-s.p.08sr_7r2rzxl4.woff2",
